@@ -132,7 +132,8 @@ def rotate_autosave_generations(app):
 
 
 def sync_project_from_ui(app):
-    """UI にしか無い状態(フォルダ構造、サブプロットの行数と列数)を、保存や比較の前に ProjectModel へ移す。"""
+    """UI にしか無い状態(フォルダ構造、サブプロットの行数と列数、プラグインの編集中の内容)を、保存や比較の前に ProjectModel へ移す。"""
+    app._notify_plugins_project_saving()
     app.project.dataset_group_tree = app._capture_dataset_group_tree()
     app.project.layout_rows = app.subplot_rows_spinbox.value()
     app.project.layout_cols = app.subplot_cols_spinbox.value()
@@ -153,9 +154,12 @@ def document_title(app):
 
 
 def has_unsaved_changes(app):
-    """データセットが無く、ファイルとも対応していない新しいタブは False。"""
+    """データセットもプラグインのデータも無く、ファイルとも対応していない新しいタブは False。"""
     if not app.project.datasets and not app._current_project_path:
-        return False
+        # プラグインの画面にだけ内容があるかもしれない
+        app._notify_plugins_project_saving()
+        if not app.project.plugin_data:
+            return False
     if app._saved_content_fingerprint is None:
         return True
     app._sync_project_from_ui()
@@ -294,6 +298,9 @@ def load_project_from_path(app, filepath, add_to_recent=True):
         # マウスで変えた表示範囲は前の文書のもの
         app.view_navigation.forget_all_views()
         app._forget_default_style_template()
+        # 描き直しと下の _remember_saved_content より前に知らせる(後だと、開いたままのプラグインの画面が
+        # 前の文書のデータを新しい文書へ書いてしまう)
+        app._notify_plugins_project_loaded()
 
         app.property_panel.update_ui_state()
         app._update_plot()

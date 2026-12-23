@@ -827,6 +827,14 @@ class PlotterApp(QMainWindow, UISetupMixin,
         for context in self._plugin_contexts.values():
             context._notify_selection_changed(current)
 
+    def _notify_plugins_project_saving(self):
+        for context in list(self._plugin_contexts.values()):
+            context._notify_project_saving()
+
+    def _notify_plugins_project_loaded(self):
+        for context in list(self._plugin_contexts.values()):
+            context._notify_project_loaded()
+
     def _run_plugin_menu_action(self, menu_action):
         try:
             menu_action.callback(self.plugin_context(menu_action.plugin_name))

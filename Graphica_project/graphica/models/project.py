@@ -83,6 +83,9 @@ class ProjectModel(QObject):
         self.share_x_axis = False
         self.share_y_axis = False
 
+        # プラグイン名 -> JSON にできる値(PluginContext.set_project_data)。入っていないプラグインの分も消さずに持ち回る
+        self.plugin_data = {}
+
     def notify_changed(self):
         self.changed.emit()
 
@@ -164,7 +167,7 @@ class ProjectModel(QObject):
 
     def _json_payload(self):
         """.graphica に書き出す辞書(保存と content_fingerprint で共有)。"""
-        return {
+        payload = {
             'format_version': CURRENT_FORMAT_VERSION,
             'datasets': [ds.to_dict() for ds in self.datasets],
             'dataset_group_tree': self._tree_to_json(self.dataset_group_tree),
@@ -177,6 +180,10 @@ class ProjectModel(QObject):
             'share_x_axis': self.share_x_axis,
             'share_y_axis': self.share_y_axis,
         }
+        # 使っていないプロジェクトのファイルは今までと同じ中身にする
+        if self.plugin_data:
+            payload['plugin_data'] = self.plugin_data
+        return payload
 
     def _save_project_json(self, filepath):
         data = self._json_payload()
@@ -213,3 +220,8 @@ class ProjectModel(QObject):
         self.panel_labels_enabled = data.get('panel_labels_enabled', False)
         self.share_x_axis = data.get('share_x_axis', False)
         self.share_y_axis = data.get('share_y_axis', False)
+        plugin_data = data.get('plugin_data', {})
+        if not isinstance(plugin_data, dict):
+            logger.warning("plugin_data の形が不正なため、プラグインのデータを読み飛ばします")
+            plugin_data = {}
+        self.plugin_data = plugin_data

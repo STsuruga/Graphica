@@ -1,4 +1,5 @@
 """PluginContext の本体側の実装。1つのタブ(PlotterApp)と1つのプラグインの組ごとに作る。"""
+import copy
 import logging
 import weakref
 from contextlib import contextmanager
@@ -10,6 +11,7 @@ from graphica.core.app_paths import get_plugin_data_dir
 from graphica.core.color_palettes import normalize_palettes
 from graphica.core.commands import SetDatasetPropertiesCommand
 from graphica.core.dataset import Dataset
+from graphica.core.json_utils import to_plain_json
 from graphica.core.named_colors import add_named_color, load_named_colors, save_named_colors
 from graphica.core.plugin_context import PluginContext
 
@@ -26,6 +28,8 @@ class TabPluginContext(PluginContext):
         self._plugin_name = plugin_name
         self._datasets_changed_callbacks = []
         self._selection_changed_callbacks = []
+        self._project_saving_callbacks = []
+        self._project_loaded_callbacks = []
         # undo_group の中なら {"description", "started"}。マクロは最初の変更で始める(空のマクロも Undo 1回分になる)
         self._undo_group = None
 
@@ -102,6 +106,31 @@ class TabPluginContext(PluginContext):
     def _notify_selection_changed(self, dataset):
         for callback in list(self._selection_changed_callbacks):
             self._call_isolated(callback, dataset)
+
+    def project_data(self):
+        return copy.deepcopy(self._app.project.plugin_data.get(self._plugin_name))
+
+    def set_project_data(self, data):
+        # ここで確かめないと、保存のときに失敗してプロジェクト全体が保存できなくなる
+        plain = to_plain_json(data)
+        if plain is None:
+            self._app.project.plugin_data.pop(self._plugin_name, None)
+        else:
+            self._app.project.plugin_data[self._plugin_name] = plain
+
+    def on_project_saving(self, callback):
+        self._project_saving_callbacks.append(callback)
+
+    def on_project_loaded(self, callback):
+        self._project_loaded_callbacks.append(callback)
+
+    def _notify_project_saving(self):
+        for callback in list(self._project_saving_callbacks):
+            self._call_isolated(callback)
+
+    def _notify_project_loaded(self):
+        for callback in list(self._project_loaded_callbacks):
+            self._call_isolated(callback)
 
     def _call_isolated(self, callback, *args):
         # 通知先のプラグインが失敗しても、描画や選択の処理を止めない。
