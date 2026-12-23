@@ -80,6 +80,7 @@
    "source_plugin": null,
    "source_file": "<CASE>/book.xlsx",
    "source_sheet": "one",
+   "source_read_settings": null,
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

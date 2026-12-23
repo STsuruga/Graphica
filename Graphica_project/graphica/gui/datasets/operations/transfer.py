@@ -165,10 +165,37 @@ def paste_style(op):
             op.host.push_property_change(dataset, old_values, dict(copied_style), description="スタイルの貼り付け")
 
 
+def read_source_table(dataset, settings):
+    from graphica.gui.workers import read_data_file, read_excel_sheet, rename_columns, take_detected_header_row
+
+    if dataset.source_sheet:
+        df = read_excel_sheet(dataset.source_file, sheet_name=dataset.source_sheet,
+                              header_row=settings.get("header_row"))
+        rename_columns(df, settings.get("column_names"))
+    else:
+        df = read_data_file(dataset.source_file, settings)
+    take_detected_header_row(df)
+    # データセットの列名は文字列にそろえてあるので、読み直した表もそろえてから比べる
+    return with_string_columns(df)
+
+
+def missing_columns(df, required_columns):
+    return [col for col in required_columns if col and col not in df.columns]
+
+
+def read_source_table_as_before(dataset, settings, required_columns):
+    """1行目を列名として読むと使っている列がそろうなら、その表。そろわなければ None。"""
+    try:
+        df = read_source_table(dataset, {**settings, "header_row": 1})
+    except ValueError:
+        return None
+    return None if missing_columns(df, required_columns) else df
+
+
 def reload_from_source(op):
     """
     元のファイルを読み直して df だけを差し替える。書式・注釈・使う列の選択はそのまま。
-    取り込みウィザードでの調整(文字コード・区切り等)は保存していないので、自動判定で読み直す。
+    列の選択で変えた読み方(source_read_settings)は同じにし、ほかは自動判定で読み直す。
     使っている列が無くなっていたら何も変えずに止める。除外した行は古いデータの行番号なので消す。
     """
     dataset = op.current_dataset()
@@ -178,21 +205,20 @@ def reload_from_source(op):
     if not os.path.exists(dataset.source_file):
         op.stop_with_warning(f"元ファイルが見つかりません:\n{dataset.source_file}")
 
-    from graphica.gui.workers import read_data_file, excel_engine_for
+    required_columns = [getattr(dataset, name) for name in COLUMN_REFERENCE_FIELDS]
+    settings = dataset.source_read_settings or {}
     try:
-        if dataset.source_sheet:
-            new_df = pd.read_excel(dataset.source_file, sheet_name=dataset.source_sheet,
-                                   engine=excel_engine_for(dataset.source_file))
-        else:
-            new_df = read_data_file(dataset.source_file)
+        new_df = read_source_table(dataset, settings)
+        missing = missing_columns(new_df, required_columns)
+        if missing and "header_row" not in settings:
+            # 見出しの有無の判定が読み込んだときと違うことがある(1行目の数値を列名にして読んだ古いプロジェクトなど)
+            other_df = read_source_table_as_before(dataset, settings, required_columns)
+            if other_df is not None:
+                new_df, missing = other_df, []
     except Exception as e:
         logger.exception("元ファイルからの再読み込みに失敗しました")
         op.stop_with_warning(f"ファイルの読み込みに失敗しました:\n{e}")
 
-    # データセットの列名は文字列にそろえてあるので、読み直した表もそろえてから比べる
-    new_df = with_string_columns(new_df)
-    required_columns = [getattr(dataset, name) for name in COLUMN_REFERENCE_FIELDS]
-    missing = [col for col in required_columns if col and col not in new_df.columns]
     if missing:
         op.stop_with_warning(
             "再読み込みしたファイルに、現在使用中の列が見つかりませんでした:\n"

@@ -110,6 +110,7 @@
    "source_plugin": null,
    "source_file": null,
    "source_sheet": null,
+   "source_read_settings": null,
    "nan_policy": "gap",
    "provenance": {
     "operation": "normalize",
@@ -298,7 +299,7 @@
  ],
  "undo_count": 0,
  "file": {
-  "sha256": "87dd498808cd3849397da3f25ab9ce44089888f515452a31a01d4a461ca604e2",
+  "sha256": "818fff843ae8d37fa92e09a26f7d9a69c5c76789afac9f140d1c932523b81d55",
   "content": {
    "format_version": 1,
    "datasets": [
@@ -346,6 +347,7 @@
      "source_plugin": null,
      "source_file": null,
      "source_sheet": null,
+     "source_read_settings": null,
      "nan_policy": "gap",
      "provenance": {
       "operation": "normalize",

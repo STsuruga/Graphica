@@ -46,7 +46,7 @@ class _FakeAcceptedColumnPreviewDialog:
     常に「先頭2列をX/Y軸として選択し、OKした」ものとして振る舞う。
     """
 
-    def __init__(self, df, file_name, parent=None, file_path=None):
+    def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
         self._df = df
         self.sheet_combo = None
 
@@ -59,11 +59,14 @@ class _FakeAcceptedColumnPreviewDialog:
     def get_dataframe(self):
         return self._df
 
+    def get_read_settings(self):
+        return None
+
 
 class _FakeRejectedColumnPreviewDialog:
     """ColumnPreviewDialog の代わりに使う、常にキャンセルされたものとして振る舞うダブル。"""
 
-    def __init__(self, df, file_name, parent=None, file_path=None):
+    def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
         self._df = df
         self.sheet_combo = None
 
@@ -115,7 +118,7 @@ class _FakeSheetCombo:
 class _FakeColumnPreviewDialogWithSheetCombo:
     """sheet_comboを持つ点だけが_FakeAcceptedColumnPreviewDialogと異なるダブル。"""
 
-    def __init__(self, df, file_name, parent=None, file_path=None):
+    def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
         self._df = df
         self.sheet_combo = _FakeSheetCombo()
 
@@ -127,6 +130,9 @@ class _FakeColumnPreviewDialogWithSheetCombo:
 
     def get_dataframe(self):
         return self._df
+
+    def get_read_settings(self):
+        return None
 
 
 def _write_multi_sheet_excel(path, sheet_data):
@@ -2766,7 +2772,7 @@ def test_paste_from_clipboard_auto_detects_comma_delimiter(tmp_path, monkeypatch
     captured = {}
 
     class _CapturingColumnPreviewDialog(_FakeAcceptedColumnPreviewDialog):
-        def __init__(self, df, file_name, parent=None, file_path=None):
+        def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
             captured['df'] = df
             super().__init__(df, file_name, parent=parent, file_path=file_path)
 
@@ -2784,7 +2790,7 @@ def test_paste_from_clipboard_auto_detects_semicolon_delimiter(tmp_path, monkeyp
     captured = {}
 
     class _CapturingColumnPreviewDialog(_FakeAcceptedColumnPreviewDialog):
-        def __init__(self, df, file_name, parent=None, file_path=None):
+        def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
             captured['df'] = df
             super().__init__(df, file_name, parent=parent, file_path=file_path)
 

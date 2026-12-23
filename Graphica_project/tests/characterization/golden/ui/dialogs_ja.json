@@ -1422,7 +1422,7 @@
    "children": [
     {
      "class": "QLabel",
-     "text": "3行 × 3列 が見つかりました。プレビューを確認し、X軸・Y軸に使う列を選択してください。",
+     "text": "3行 × 3列 が見つかりました。プレビューを確認し、X軸・Y軸に使う列を選択してください。\n列名は、表の見出しをダブルクリックすると書き換えられます。",
      "visible": true,
      "enabled": true
     },
@@ -1454,6 +1454,7 @@
        "class": "QHeaderView",
        "visible": true,
        "enabled": true,
+       "tooltip": "ダブルクリックで列名を書き換えられます",
        "children": [
         {
          "class": "QWidget",

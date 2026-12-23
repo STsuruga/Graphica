@@ -170,6 +170,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -348,6 +349,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -467,6 +469,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "split_by_column",
@@ -597,6 +600,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "split_by_column",

@@ -19,11 +19,18 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
+from graphica.core.dataset import column_key
+from graphica.core.i18n import tr
 from graphica.gui import notify
 from graphica.gui.theme import apply_form_spacing
+from graphica.gui.widget_translation import translate_widget_texts
+from graphica.gui.workers import NO_HEADER_ROW, take_detected_header_row
 
 logger = logging.getLogger(__name__)
+
+# 列名の入力欄の最小の幅(px)。数値の列は見出しが狭い
+COLUMN_NAME_EDITOR_MIN_WIDTH = 120
 
 
 def _mixes_text_and_other_values(column):
@@ -41,10 +48,31 @@ def _mixes_text_and_other_values(column):
     return False
 
 
+class _ColumnNameEditor(QLineEdit):
+    """表の見出しに重ねる入力欄。Enter / フォーカスを外すと確定(True)、Esc で取り消し(False)。"""
+
+    finished = Signal(bool)
+
+    def keyPressEvent(self, event):
+        # 既定の処理に渡すと、ダイアログの OK / キャンセルまで動く
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self.finished.emit(True)
+        elif event.key() == Qt.Key.Key_Escape:
+            self.finished.emit(False)
+        else:
+            super().keyPressEvent(event)
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        if event.reason() != Qt.FocusReason.PopupFocusReason:  # 右クリックのメニュー
+            self.finished.emit(True)
+
+
 class ColumnPreviewDialog(QDialog):
     """読み込む前に内容を見せて X/Y の列を選ばせる(列の多いファイルで意図しない列が選ばれないように)。
 
     Excel はシートとヘッダー行、CSV は文字コード・区切り文字・ヘッダー行・固定長を変えられ、変えるたびにファイルから読み直す。
+    列名は表の見出しで書き換えられる。
     """
 
     # 表示名 -> read_csv の sep。「空白」は空白の連続を区切りとする正規表現なので python エンジンで読む
@@ -65,14 +93,21 @@ class ColumnPreviewDialog(QDialog):
     }
     _AUTO_LABEL = "自動判定"
 
-    def __init__(self, df, file_name, parent=None, file_path=None):
-        """df は先頭のシート・1行目をヘッダーとして読んだもの。file_path は設定を変えたときの読み直しに使う。"""
+    def __init__(self, df, file_name, parent=None, file_path=None, pasted_text=None):
+        """df は自動判定で読んだもの。file_path(貼り付けでは pasted_text)は設定を変えたときの読み直しに使う。"""
         super().__init__(parent)
-        self.setWindowTitle(f"列の選択: {file_name}")
-        self.resize(600, 480)
+        self.setWindowTitle(tr("列の選択: {name}").format(name=file_name))
+        self.resize(600, 660)
 
         self.file_path = file_path
+        self.pasted_text = pasted_text
         self.current_df = df
+        self._read_columns = [column_key(c) for c in df.columns]
+        # {元の列名: 付けた列名}。読み直しても、同じ名前の列があれば当て直す
+        self.column_names = {}
+        self._name_editor = None
+        self._detected_header_row = take_detected_header_row(df)
+        self._header_row_chosen = False
         from graphica.gui.workers import is_delimited_text_file, is_excel_file
         self.is_excel = is_excel_file(file_path)
         # 組み込みの CSV の読み込みを通ったファイルだけ(プラグインで読んだ形式や貼り付けは対象外)。.txt も CSV と同じ
@@ -116,11 +151,8 @@ class ColumnPreviewDialog(QDialog):
             else:
                 self.sheet_combo = None
 
-            self.header_row_spinbox = QSpinBox()
-            self.header_row_spinbox.setRange(1, 100)
-            self.header_row_spinbox.setValue(1)
-            self.header_row_spinbox.setToolTip("列名として使う行を指定します(データの上に説明行がある場合など)")
-            self.header_row_spinbox.valueChanged.connect(self._on_sheet_or_header_changed)
+            self.header_row_spinbox = self._make_header_row_spinbox(
+                "列名として使う行を指定します(データの上に説明行がある場合など)。見出しの行が無いときは「なし」(0)にします")
             excel_form.addRow("ヘッダー行", self.header_row_spinbox)
 
             # usecols は "A,C:E" のような Excel の列表記をそのまま受け付ける
@@ -133,7 +165,7 @@ class ColumnPreviewDialog(QDialog):
             self.nrows_spinbox = QSpinBox()
             self.nrows_spinbox.setRange(0, 10_000_000)
             self.nrows_spinbox.setValue(0)
-            self.nrows_spinbox.setSpecialValueText("全行")
+            self.nrows_spinbox.setSpecialValueText(tr("全行"))
             self.nrows_spinbox.setToolTip("ヘッダー行より下で読み込む最大行数(0で全行)")
             self.nrows_spinbox.valueChanged.connect(self._on_sheet_or_header_changed)
             excel_form.addRow("読み込む最大行数", self.nrows_spinbox)
@@ -153,19 +185,20 @@ class ColumnPreviewDialog(QDialog):
             csv_form = QFormLayout()
 
             self.encoding_combo = QComboBox()
-            self.encoding_combo.addItems([self._AUTO_LABEL] + list(self._ENCODING_CHOICES.keys()))
+            for label in [self._AUTO_LABEL, *self._ENCODING_CHOICES]:
+                self.encoding_combo.addItem(tr(label), label)
             self.encoding_combo.setToolTip(
-                "文字化けする場合は手動で選択してください(自動判定は"
-                f"「{self._detected_encoding}」と判定しました)"
+                tr("文字化けする場合は手動で選択してください(自動判定は「{encoding}」と判定しました)")
+                .format(encoding=self._detected_encoding)
             )
             csv_form.addRow("文字コード", self.encoding_combo)
 
             self.delimiter_combo = QComboBox()
-            self.delimiter_combo.addItems(
-                [self._AUTO_LABEL] + list(self._DELIMITER_CHOICES.keys()) + [self._DELIMITER_CUSTOM_LABEL]
-            )
+            for label in [self._AUTO_LABEL, *self._DELIMITER_CHOICES, self._DELIMITER_CUSTOM_LABEL]:
+                self.delimiter_combo.addItem(tr(label), label)
             self.delimiter_combo.setToolTip(
-                f"自動判定は「{self._describe_delimiter(self._detected_delimiter)}」と判定しました"
+                tr("自動判定は「{delimiter}」と判定しました")
+                .format(delimiter=self._describe_delimiter(self._detected_delimiter))
             )
             csv_form.addRow("区切り文字", self.delimiter_combo)
 
@@ -176,12 +209,9 @@ class ColumnPreviewDialog(QDialog):
             self.custom_delimiter_label.setVisible(False)
             self.custom_delimiter_edit.setVisible(False)
 
-            self.csv_header_row_spinbox = QSpinBox()
-            self.csv_header_row_spinbox.setRange(1, 100)
-            self.csv_header_row_spinbox.setValue(1)
-            self.csv_header_row_spinbox.setToolTip(
+            self.csv_header_row_spinbox = self._make_header_row_spinbox(
                 "列名として使う行を指定します(装置が出力する説明文などの前文がある場合は、"
-                "その行数分だけ後ろにずらしてください)"
+                "その行数分だけ後ろにずらしてください)。見出しの行が無いときは「なし」(0)にします"
             )
             csv_form.addRow("ヘッダー行", self.csv_header_row_spinbox)
 
@@ -199,7 +229,7 @@ class ColumnPreviewDialog(QDialog):
             self.csv_nrows_spinbox = QSpinBox()
             self.csv_nrows_spinbox.setRange(0, 10_000_000)
             self.csv_nrows_spinbox.setValue(0)
-            self.csv_nrows_spinbox.setSpecialValueText("全行")
+            self.csv_nrows_spinbox.setSpecialValueText(tr("全行"))
             self.csv_nrows_spinbox.setToolTip("ヘッダー行より下で読み込む最大行数(0で全行)")
             csv_form.addRow("読み込む最大行数", self.csv_nrows_spinbox)
 
@@ -212,7 +242,6 @@ class ColumnPreviewDialog(QDialog):
             self.encoding_combo.currentIndexChanged.connect(self._reload_csv_preview)
             self.delimiter_combo.currentIndexChanged.connect(self._on_delimiter_combo_changed)
             self.custom_delimiter_edit.editingFinished.connect(self._reload_csv_preview)
-            self.csv_header_row_spinbox.valueChanged.connect(self._reload_csv_preview)
             self.fixed_width_checkbox.toggled.connect(self._on_fixed_width_toggled)
             self.fixed_width_edit.editingFinished.connect(self._reload_csv_preview)
             self.csv_nrows_spinbox.valueChanged.connect(self._reload_csv_preview)
@@ -225,11 +254,25 @@ class ColumnPreviewDialog(QDialog):
             self.fixed_width_edit = None
             self.csv_nrows_spinbox = None
 
+        if pasted_text is not None:
+            pasted_form = QFormLayout()
+            self.pasted_header_row_spinbox = self._make_header_row_spinbox(
+                "列名として使う行を指定します。見出しの行が無いときは「なし」(0)にします")
+            pasted_form.addRow("ヘッダー行", self.pasted_header_row_spinbox)
+            layout.addLayout(pasted_form)
+        else:
+            self.pasted_header_row_spinbox = None
+
         self.info_label = QLabel()
+        self.info_label.setWordWrap(True)
         layout.addWidget(self.info_label)
 
         self.table = QTableWidget()
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        header = self.table.horizontalHeader()
+        header.setToolTip("ダブルクリックで列名を書き換えられます")
+        header.sectionDoubleClicked.connect(self._start_editing_column_name)
+        self.table.horizontalScrollBar().valueChanged.connect(lambda _value: self._finish_editing_column_name(True))
         layout.addWidget(self.table)
 
         form = QFormLayout()
@@ -246,6 +289,7 @@ class ColumnPreviewDialog(QDialog):
         layout.addWidget(button_box)
 
         apply_form_spacing(self)
+        translate_widget_texts(self)
 
         if self.is_csv:
             # 最初に読んだ df はカンマ区切りなので、区切りが違うと1列に潰れている。判定した設定で読み直す
@@ -253,33 +297,70 @@ class ColumnPreviewDialog(QDialog):
         else:
             self._rebuild_preview_table()
 
+    def _make_header_row_spinbox(self, tooltip):
+        spinbox = QSpinBox()
+        spinbox.setRange(NO_HEADER_ROW, 100)
+        spinbox.setSpecialValueText(tr("なし"))
+        spinbox.setValue(self._detected_header_row)
+        spinbox.setToolTip(tooltip)
+        spinbox.valueChanged.connect(self._on_header_row_edited)
+        return spinbox
+
+    def _header_spinbox(self):
+        """いま使っている「ヘッダー行」の欄。プラグインで読んだ形式には無い。"""
+        return self.header_row_spinbox or self.csv_header_row_spinbox or self.pasted_header_row_spinbox
+
+    def _on_header_row_edited(self, _value):
+        self._header_row_chosen = True
+        if self.is_excel:
+            self._on_sheet_or_header_changed()
+        elif self.is_csv:
+            self._reload_csv_preview()
+        else:
+            self._reload_pasted_text()
+
+    def _set_detected_header_row(self, header_row):
+        """利用者がヘッダー行を選んだあとは、判定が変わっても欄の値は変えない。"""
+        self._detected_header_row = header_row
+        if not self._header_row_chosen:
+            spinbox = self._header_spinbox()
+            spinbox.blockSignals(True)
+            spinbox.setValue(header_row)
+            spinbox.blockSignals(False)
+
     @staticmethod
     def _describe_delimiter(delimiter):
-        labels = {',': 'カンマ', '\t': 'タブ', ';': 'セミコロン', r'\s+': '空白'}
+        labels = {',': tr('カンマ'), '\t': tr('タブ'), ';': tr('セミコロン'), ' ': tr('空白'), r'\s+': tr('空白')}
         return labels.get(delimiter, repr(delimiter))
 
     def _resolve_csv_encoding(self):
-        text = self.encoding_combo.currentText()
+        text = self.encoding_combo.currentData()
         if text == self._AUTO_LABEL:
             return self._detected_encoding or 'utf-8-sig'
         return self._ENCODING_CHOICES.get(text, 'utf-8-sig')
 
     def _resolve_csv_delimiter(self):
-        text = self.delimiter_combo.currentText()
+        text = self.delimiter_combo.currentData()
         if text == self._AUTO_LABEL:
             return self._detected_delimiter or ','
         if text == self._DELIMITER_CUSTOM_LABEL:
             return self.custom_delimiter_edit.text() or ','
         return self._DELIMITER_CHOICES.get(text, ',')
 
+    def _resolve_column_widths(self):
+        """固定長でなければ None、列幅が空欄なら空のリスト(自動推測)。"""
+        if not self.fixed_width_checkbox.isChecked():
+            return None
+        return [int(w.strip()) for w in self.fixed_width_edit.text().split(',') if w.strip()]
+
     def _csv_settings_are_automatic(self):
         """区切り・ヘッダー行・固定長を利用者が指定していない(指定したらその通りに読む)。"""
-        return (self.delimiter_combo.currentText() == self._AUTO_LABEL
-                and self.csv_header_row_spinbox.value() == 1
+        return (self.delimiter_combo.currentData() == self._AUTO_LABEL
+                and self.csv_header_row_spinbox.value() == self._detected_header_row
                 and not self.fixed_width_checkbox.isChecked())
 
     def _on_delimiter_combo_changed(self, _index=None):
-        is_custom = self.delimiter_combo.currentText() == self._DELIMITER_CUSTOM_LABEL
+        is_custom = self.delimiter_combo.currentData() == self._DELIMITER_CUSTOM_LABEL
         self.custom_delimiter_label.setVisible(is_custom)
         self.custom_delimiter_edit.setVisible(is_custom)
         self._reload_csv_preview()
@@ -293,28 +374,17 @@ class ColumnPreviewDialog(QDialog):
 
     def _reload_csv_preview(self, *_args):
         """CSV の設定が変わったら読み直す。区切りが正規表現のことがあるので python エンジンで読む。"""
-        from graphica.gui.workers import has_numeric_column, read_numeric_table
+        from graphica.gui.workers import (detect_header_row, has_numeric_column, read_numeric_table,
+                                          read_with_header_row, text_table_reader)
 
         encoding = self._resolve_csv_encoding()
-        header_row = self.csv_header_row_spinbox.value() - 1  # 画面は1始まり
         nrows = self.csv_nrows_spinbox.value() or None
         new_df, error = None, None
         try:
-            if self.fixed_width_checkbox.isChecked():
-                widths_text = self.fixed_width_edit.text().strip()
-                read_kwargs = {'header': header_row, 'encoding': encoding, 'nrows': nrows}
-                if widths_text:
-                    read_kwargs['widths'] = [int(w.strip()) for w in widths_text.split(',') if w.strip()]
-                new_df = pd.read_fwf(self.file_path, **read_kwargs)
-            else:
-                from graphica.gui.workers import pandas_separator
-                delimiter = self._resolve_csv_delimiter()
-                # 推測が「空白」なら、最初の読み込みと同じく空白の連続を1つの区切りとみなす
-                sep, _engine = pandas_separator(delimiter) if delimiter == ' ' else (delimiter, 'python')
-                new_df = pd.read_csv(
-                    self.file_path, sep=sep, header=header_row,
-                    encoding=encoding, engine='python', nrows=nrows
-                )
+            read = text_table_reader(self.file_path, encoding, self._resolve_csv_delimiter(),
+                                     column_widths=self._resolve_column_widths(), engine='python', nrows=nrows)
+            self._set_detected_header_row(detect_header_row(read))
+            new_df = read_with_header_row(read, self.csv_header_row_spinbox.value())
         except Exception as e:
             error = e
 
@@ -329,9 +399,9 @@ class ColumnPreviewDialog(QDialog):
             if found is not None:
                 table_df, table = found
                 new_df, error = (table_df.head(nrows) if nrows else table_df), None
-                self._numeric_table_note = (
-                    f"前後の説明の行を除き、{table.first_line + 1}〜{table.stop_line} 行目の数値の表を読み込みました。"
-                )
+                self._numeric_table_note = tr(
+                    "前後の説明の行を除き、{first}〜{last} 行目の数値の表を読み込みました。"
+                ).format(first=table.first_line + 1, last=table.stop_line)
 
         if error is not None:
             logger.error("CSV のプレビューを読み込めませんでした", exc_info=error)
@@ -340,22 +410,47 @@ class ColumnPreviewDialog(QDialog):
                 f"指定した条件(文字コード/区切り文字/ヘッダー行/固定長)では読み込めませんでした:\n{error}"
             )
             return
-        self.current_df = new_df
+        self._show_reloaded(new_df)
+
+    def _reload_pasted_text(self):
+        from graphica.gui.workers import read_pasted_text
+
+        try:
+            new_df = read_pasted_text(self.pasted_text, self.pasted_header_row_spinbox.value())
+        except ValueError as e:
+            logger.exception("貼り付けた表のプレビューを読み込めませんでした")
+            notify.warning(self, "読み込みエラー", f"指定したヘッダー行では読み込めませんでした:\n{e}")
+            return
+        self._show_reloaded(new_df)
+
+    def _show_reloaded(self, df):
+        """読み直した表に、付けた列名と列の型を当て直して見せる。"""
+        self._read_columns = [column_key(c) for c in df.columns]
+        names = list(self._read_columns)
+        for index, original in enumerate(self._read_columns):
+            name = self.column_names.get(original)
+            if name is not None and name not in names:
+                names[index] = name
+        self._set_columns(df, names)
         self._apply_type_overrides()
         self._rebuild_preview_table()
+
+    def _set_columns(self, df, names):
+        if names != [column_key(c) for c in df.columns]:
+            df = df.copy(deep=False)  # 渡された表の列名は変えない
+            df.columns = names
+        self.current_df = df
 
     def _on_sheet_or_header_changed(self):
         """シート・ヘッダー行・使う列・最大行数が変わったら読み直す。"""
         sheet_name = self.sheet_combo.currentText() if self.sheet_combo else 0
-        header_row = self.header_row_spinbox.value() - 1  # 画面は1始まり
+        header_row = self.header_row_spinbox.value() if self._header_row_chosen else None
         usecols = self.usecols_edit.text().strip() or None if self.usecols_edit else None
         nrows = (self.nrows_spinbox.value() or None) if self.nrows_spinbox else None
         try:
-            from graphica.gui.workers import excel_engine_for
-            new_df = pd.read_excel(
-                self.file_path, sheet_name=sheet_name, header=header_row,
-                usecols=usecols, nrows=nrows, engine=excel_engine_for(self.file_path)
-            )
+            from graphica.gui.workers import read_excel_sheet
+            new_df = read_excel_sheet(self.file_path, sheet_name=sheet_name, header_row=header_row,
+                                      usecols=usecols, nrows=nrows)
         except Exception as e:
             logger.exception("Excel のプレビューを読み込めませんでした")
             notify.warning(
@@ -363,9 +458,9 @@ class ColumnPreviewDialog(QDialog):
                 f"指定した条件(シート/ヘッダー行/使用する列/最大行数)では読み込めませんでした:\n{e}"
             )
             return
-        self.current_df = new_df
-        self._apply_type_overrides()
-        self._rebuild_preview_table()
+        if header_row is None:
+            self._set_detected_header_row(take_detected_header_row(new_df))
+        self._show_reloaded(new_df)
 
     def _on_check_column_types(self):
         dialog = ColumnTypeDialog(self.current_df, self)
@@ -393,11 +488,17 @@ class ColumnPreviewDialog(QDialog):
         df = self.current_df
         columns = [str(c) for c in df.columns]
 
-        self.info_label.setText(
-            f"{len(df)}行 × {len(columns)}列 が見つかりました。"
-            "プレビューを確認し、X軸・Y軸に使う列を選択してください。"
-            + (f"\n{self._numeric_table_note}" if self._numeric_table_note else "")
-        )
+        lines = [
+            tr("{rows}行 × {columns}列 が見つかりました。"
+               "プレビューを確認し、X軸・Y軸に使う列を選択してください。").format(rows=len(df), columns=len(columns)),
+            tr("列名は、表の見出しをダブルクリックすると書き換えられます。"),
+        ]
+        if self._numeric_table_note:
+            lines.append(self._numeric_table_note)
+        elif not self._header_row_chosen and self._detected_header_row == NO_HEADER_ROW:
+            lines.append(tr("1行目がすべて数値なので、見出しの行が無いデータとして読み込みました。\n"
+                            "1行目を列名にするときは、「ヘッダー行」を 1 にしてください。"))
+        self.info_label.setText("\n".join(lines))
 
         preview_row_count = min(len(df), 20)
         self.table.clear()
@@ -431,7 +532,52 @@ class ColumnPreviewDialog(QDialog):
         self.x_col_combo.blockSignals(False)
         self.y_col_combo.blockSignals(False)
 
+    def _start_editing_column_name(self, index):
+        self._finish_editing_column_name(True)
+        header = self.table.horizontalHeader()
+        editor = _ColumnNameEditor(column_key(self.current_df.columns[index]), header.viewport())
+        editor.setGeometry(header.sectionViewportPosition(index), 0,
+                           max(header.sectionSize(index), COLUMN_NAME_EDITOR_MIN_WIDTH), header.height())
+        editor.finished.connect(self._finish_editing_column_name)
+        self._name_editor = (editor, index)
+        editor.selectAll()
+        editor.show()
+        editor.setFocus()
+
+    def _finish_editing_column_name(self, commit):
+        """入力中の列名を確定する。使えない名前なら警告して元の名前に戻し、False を返す。"""
+        if self._name_editor is None:
+            return True
+        # 欄を隠すとフォーカスが外れて、もう一度ここに来る
+        (editor, index), self._name_editor = self._name_editor, None
+        editor.hide()
+        editor.deleteLater()
+        return self.rename_column(index, editor.text()) if commit else True
+
+    def rename_column(self, index, name):
+        """空欄にすると読み込んだときの列名に戻す。ほかの列と同じ名前には変えられない。"""
+        names = [column_key(c) for c in self.current_df.columns]
+        original, current = self._read_columns[index], names[index]
+        name = name.strip() or original
+        if name == current:
+            return True
+        if name in names:
+            notify.warning(self, tr("列名"), tr("列名「{name}」は、ほかの列で使われています。").format(name=name))
+            return False
+        self.column_names[original] = name
+        if current in self.type_overrides:
+            self.type_overrides[name] = self.type_overrides.pop(current)
+        names[index] = name
+        self._set_columns(self.current_df, names)
+        selected = self.x_col_combo.currentIndex(), self.y_col_combo.currentIndex()
+        self._rebuild_preview_table()
+        self.x_col_combo.setCurrentIndex(selected[0])
+        self.y_col_combo.setCurrentIndex(selected[1])
+        return True
+
     def accept(self):
+        if not self._finish_editing_column_name(True):
+            return
         # 文字と数値(や空欄)が混ざった Y の列は、描画の途中で matplotlib が例外を出す。その前に理由を伝える
         _x_col, y_col = self.get_selected_columns()
         if y_col in self.current_df.columns and _mixes_text_and_other_values(self.current_df[y_col]):
@@ -450,6 +596,27 @@ class ColumnPreviewDialog(QDialog):
     def get_dataframe(self):
         """いま見せている DataFrame(シートなどを変えていればそれを反映したもの)。"""
         return self.current_df
+
+    def get_read_settings(self):
+        """自動判定から変えた読み方(Dataset.source_read_settings)。すべて自動なら None。"""
+        settings = {}
+        spinbox = self._header_spinbox()
+        # Excel はシートごとに判定が違うので、選んだ値を必ず残す
+        if self._header_row_chosen and (self.is_excel or spinbox.value() != self._detected_header_row):
+            settings["header_row"] = spinbox.value()
+        if self.is_csv:
+            if self.encoding_combo.currentData() != self._AUTO_LABEL:
+                settings["encoding"] = self._resolve_csv_encoding()
+            if self.fixed_width_checkbox.isChecked():
+                settings["column_widths"] = self._resolve_column_widths()
+            elif self.delimiter_combo.currentData() != self._AUTO_LABEL:
+                settings["delimiter"] = self._resolve_csv_delimiter()
+        names = {original: column_key(name)
+                 for original, name in zip(self._read_columns, self.current_df.columns)
+                 if column_key(name) != original}
+        if names:
+            settings["column_names"] = names
+        return settings or None
 
 
 class ColumnTypeDialog(QDialog):
