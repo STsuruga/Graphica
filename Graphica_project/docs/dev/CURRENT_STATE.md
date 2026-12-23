@@ -13,7 +13,15 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-11-26): v2.7.0(長い名前の見切れ・第2Y軸の目盛・枠の外の切り落とし)を公開した
+## 現在地(2026-12-23): 見出しの行が無いファイルの読み込み(ブランチ `feat/headerless-files`、未マージ)
+
+- worktree `dev\Graphica\Graphica-headerless` で作業。CHANGELOG の「未リリース」に記載。**画面の確認とマージはユーザー待ち。リリースしない。**
+- ユーザーの決定: 1行目がすべて数値なら自動で見出し無し(CSV・テキスト・Excel・貼り付け)、列名は「列1」「列2」…、
+  列の選択の表の見出しをダブルクリックして列名を書き換えられる。数値を見出しにした表は「ヘッダー行」を 1 に戻す。
+- `Dataset.source_read_settings`(既定 None)に、列の選択で変えた読み方を残し、「再読み込み」が同じ読み方をする。
+- 見つけて直していないもの: CSV の日付の列は `read_data_file()` では日付になるが、列の選択の画面が読み直すときに文字に戻る(前から)。
+
+## 以前の現在地(2026-11-26): v2.7.0(長い名前の見切れ・第2Y軸の目盛・枠の外の切り落とし)を公開した
 
 - **v2.7.0 を公開済み**(タグ `v2.7.0` = `783f4de`、PR #168)。PyPI に `graphica-plot` 2.7.0(wheel・sdist)、GitHub Releases に
   `Graphica-2.7.0-setup.exe`・`Graphica-windows.zip`・`Graphica-macos.zip`(zip 2つに `LICENSE` と `THIRD_PARTY_LICENSES.md`)。
