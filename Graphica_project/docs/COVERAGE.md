@@ -1,6 +1,6 @@
 # テストカバレッジ
 
-計測日: 2026-11-26  
+計測日: 2026-12-24  
 対象: `graphica`(設定は `pyproject.toml` の `[tool.coverage.*]`)
 
 このファイルは `bash scripts/run_coverage.sh` が自動生成する。手で編集しても次回の実行で上書きされる。
@@ -12,8 +12,8 @@ CI が master への push ごとに更新する。このファイルの数字は
 
 | 指標 | 値 |
 |---|---|
-| 行カバレッジ | **94.7%** (21,826 / 22,702 行) |
-| 分岐カバレッジ | 89.0% (4,952 / 5,566) |
+| 行カバレッジ | **94.7%** (22,108 / 22,998 行) |
+| 分岐カバレッジ | 89.1% (5,044 / 5,662) |
 | 対象ファイル数 | 173 |
 
 ## パッケージ別
@@ -27,7 +27,7 @@ CI が master への push ごとに更新する。このファイルの数字は
 | `graphica/gui` | 46 | 95.4% |
 | `graphica/gui/builders` | 9 | 98.6% |
 | `graphica/gui/datasets` | 12 | 97.6% |
-| `graphica/gui/datasets/operations` | 6 | 96.3% |
+| `graphica/gui/datasets/operations` | 6 | 96.2% |
 | `graphica/gui/dialogs` | 7 | 97.6% |
 | `graphica/gui/mixins` | 6 | 94.8% |
 | `graphica/gui/panels` | 3 | 92.7% |

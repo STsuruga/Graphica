@@ -1,10 +1,10 @@
 # テストカバレッジ詳細
 
-計測日: 2026-11-26  
+計測日: 2026-12-24  
 要約は [`COVERAGE.md`](COVERAGE.md)。このファイルも `bash scripts/run_coverage.sh` が自動生成する。
 ソースと並べた色付き表示は https://stsuruga.github.io/Graphica/coverage/ (CI が master の push ごとに更新)。
 
-全体: 行 **94.7%** / 分岐 89.0%
+全体: 行 **94.7%** / 分岐 89.1%
 
 ## モジュール別
 
@@ -14,9 +14,9 @@
 |---|---:|---:|---:|---:|---:|---:|
 | `graphica/__main__.py` | 72 | 49 | 27.4% | 12 | 0 | 0.0% |
 | `graphica/plugins/example_plugin/__init__.py` | 15 | 5 | 64.7% | 2 | 1 | 50.0% |
+| `graphica/gui/plugin_update_flow.py` | 124 | 31 | 70.9% | 34 | 13 | 55.9% |
 | `graphica/gui/single_instance.py` | 101 | 21 | 74.4% | 28 | 8 | 57.1% |
 | `graphica/core/color_palettes.py` | 23 | 4 | 75.8% | 10 | 4 | 60.0% |
-| `graphica/gui/plugin_update_flow.py` | 124 | 24 | 75.9% | 34 | 12 | 58.8% |
 | `graphica/gui/color_picker_widget.py` | 160 | 32 | 77.1% | 32 | 2 | 62.5% |
 | `graphica/gui/widgets/eye_toggle.py` | 45 | 8 | 81.6% | 4 | 1 | 75.0% |
 | `graphica/gui/file_association.py` | 67 | 12 | 82.3% | 12 | 2 | 83.3% |
@@ -31,12 +31,12 @@
 | `graphica/core/plugin_updates.py` | 96 | 12 | 88.1% | 30 | 3 | 90.0% |
 | `graphica/gui/tools/slice_extraction.py` | 131 | 13 | 88.6% | 36 | 6 | 83.3% |
 | `graphica/gui/mathtext_preview.py` | 109 | 11 | 88.7% | 24 | 2 | 83.3% |
-| `graphica/core/json_utils.py` | 12 | 1 | 88.9% | 6 | 1 | 83.3% |
 | `graphica/core/label_utils.py` | 12 | 1 | 88.9% | 6 | 1 | 83.3% |
 | `graphica/gui/tools/__init__.py` | 28 | 2 | 88.9% | 8 | 2 | 75.0% |
 | `graphica/gui/shell/settings_popover.py` | 198 | 20 | 89.4% | 18 | 1 | 83.3% |
 | `graphica/gui/tools/layout_edit.py` | 181 | 11 | 89.9% | 56 | 13 | 76.8% |
 | `graphica/gui/mixins/ui_setup_mixin.py` | 123 | 6 | 89.9% | 56 | 12 | 78.6% |
+| `graphica/core/json_utils.py` | 14 | 1 | 90.0% | 6 | 1 | 83.3% |
 | `graphica/gui/mixins/export_mixin.py` | 310 | 22 | 90.2% | 68 | 13 | 77.9% |
 | `graphica/gui/tools/view_navigation.py` | 348 | 22 | 90.3% | 148 | 26 | 82.4% |
 | `graphica/gui/datasets/colors.py` | 142 | 10 | 90.9% | 66 | 5 | 86.4% |
@@ -71,27 +71,27 @@
 | `graphica/gui/data_editor.py` | 527 | 23 | 94.8% | 144 | 12 | 91.7% |
 | `graphica/core/script_export.py` | 186 | 7 | 95.0% | 96 | 7 | 92.7% |
 | `graphica/gui/shell/bottom_panel.py` | 312 | 9 | 95.3% | 50 | 8 | 84.0% |
-| `graphica/gui/workers.py` | 197 | 8 | 95.4% | 64 | 4 | 93.8% |
 | `graphica/gui/datasets/property_panel.py` | 396 | 10 | 95.4% | 108 | 13 | 88.0% |
 | `graphica/gui/shell/rail.py` | 114 | 3 | 95.5% | 18 | 3 | 83.3% |
-| `graphica/gui/dialogs/data_import.py` | 467 | 18 | 95.5% | 88 | 7 | 92.0% |
 | `graphica/gui/widgets/segmented.py` | 210 | 7 | 95.7% | 44 | 4 | 90.9% |
+| `graphica/gui/dialogs/data_import.py` | 604 | 22 | 95.7% | 138 | 8 | 92.8% |
 | `graphica/gui/minimap_widget.py` | 95 | 5 | 95.7% | 22 | 0 | 100.0% |
 | `graphica/gui/panels/dataset_tree.py` | 267 | 5 | 95.8% | 86 | 10 | 88.4% |
 | `graphica/core/marker_style.py` | 50 | 1 | 96.1% | 26 | 2 | 92.3% |
-| `graphica/gui/project_files.py` | 254 | 10 | 96.1% | 78 | 3 | 96.2% |
 | `graphica/gui/export_size.py` | 98 | 2 | 96.2% | 32 | 3 | 90.6% |
+| `graphica/gui/project_files.py` | 258 | 10 | 96.2% | 80 | 3 | 96.2% |
 | `graphica/plugin/ui.py` | 22 | 0 | 96.2% | 4 | 1 | 75.0% |
 | `graphica/core/analysis.py` | 744 | 21 | 96.2% | 284 | 18 | 93.7% |
 | `graphica/gui/dock_layout.py` | 106 | 0 | 96.3% | 28 | 5 | 82.1% |
 | `graphica/gui/menu_bar.py` | 184 | 3 | 96.3% | 62 | 6 | 90.3% |
+| `graphica/gui/workers.py` | 271 | 9 | 96.4% | 86 | 4 | 95.3% |
 | `graphica/gui/shell/header.py` | 155 | 3 | 96.4% | 10 | 1 | 70.0% |
 | `graphica/gui/dataset_style_icon.py` | 110 | 2 | 96.5% | 32 | 3 | 90.6% |
-| `graphica/gui/data_import_flow.py` | 236 | 5 | 96.5% | 82 | 6 | 92.7% |
+| `graphica/gui/data_import_flow.py` | 233 | 5 | 96.5% | 82 | 6 | 92.7% |
 | `graphica/gui/log_axis_notes.py` | 42 | 1 | 96.6% | 16 | 1 | 93.8% |
 | `graphica/gui/datasets/overlays.py` | 48 | 2 | 96.7% | 12 | 0 | 100.0% |
 | `graphica/gui/datasets/host.py` | 107 | 2 | 96.7% | 14 | 2 | 85.7% |
-| `graphica/core/dataset.py` | 298 | 6 | 96.7% | 96 | 7 | 92.7% |
+| `graphica/core/dataset.py` | 299 | 6 | 96.7% | 96 | 7 | 92.7% |
 | `graphica/core/named_colors.py` | 89 | 2 | 96.7% | 34 | 2 | 94.1% |
 | `graphica/gui/shell/side_pages.py` | 172 | 2 | 96.8% | 14 | 4 | 71.4% |
 | `graphica/core/plugin_install.py` | 46 | 1 | 96.9% | 18 | 1 | 94.4% |
@@ -100,18 +100,18 @@
 | `graphica/gui/builders/property_widgets.py` | 129 | 2 | 97.2% | 12 | 2 | 83.3% |
 | `graphica/gui/datasets/operations/peaks.py` | 59 | 1 | 97.3% | 14 | 1 | 92.9% |
 | `graphica/gui/dialogs/app.py` | 786 | 11 | 97.3% | 140 | 14 | 90.0% |
-| `graphica/gui/main_window.py` | 785 | 17 | 97.3% | 118 | 7 | 94.1% |
+| `graphica/gui/main_window.py` | 791 | 17 | 97.4% | 122 | 7 | 94.3% |
 | `graphica/gui/export_preview_panel.py` | 316 | 4 | 97.4% | 70 | 6 | 91.4% |
-| `graphica/gui/plugin_context.py` | 102 | 2 | 97.5% | 18 | 1 | 94.4% |
 | `graphica/gui/builders/common.py` | 104 | 2 | 97.5% | 18 | 1 | 94.4% |
 | `graphica/gui/updater.py` | 73 | 2 | 97.7% | 14 | 0 | 100.0% |
 | `graphica/gui/shell/inspector.py` | 120 | 2 | 97.7% | 12 | 1 | 91.7% |
 | `graphica/gui/dialogs/export.py` | 207 | 3 | 97.8% | 16 | 0 | 87.5% |
 | `graphica/gui/plot_type_drawers.py` | 71 | 1 | 97.8% | 20 | 1 | 95.0% |
 | `graphica/gui/theme.py` | 296 | 3 | 97.8% | 74 | 5 | 93.2% |
-| `graphica/core/plugin_testing.py` | 150 | 4 | 97.9% | 38 | 0 | 100.0% |
+| `graphica/gui/plugin_context.py` | 123 | 2 | 98.0% | 24 | 1 | 95.8% |
 | `graphica/gui/widgets/slider_spin.py` | 47 | 0 | 98.0% | 4 | 1 | 75.0% |
 | `graphica/core/plugin_api.py` | 221 | 3 | 98.1% | 46 | 2 | 95.7% |
+| `graphica/core/plugin_testing.py` | 174 | 4 | 98.1% | 42 | 0 | 100.0% |
 | `graphica/gui/axis_bindings.py` | 48 | 0 | 98.1% | 6 | 1 | 83.3% |
 | `graphica/gui/mixins/quick_access_mixin.py` | 122 | 0 | 98.2% | 42 | 3 | 92.9% |
 | `graphica/gui/dialogs/analysis.py` | 887 | 7 | 98.4% | 84 | 9 | 89.3% |
@@ -119,14 +119,14 @@
 | `graphica/gui/theme_color.py` | 61 | 0 | 98.5% | 6 | 1 | 83.3% |
 | `graphica/gui/canvas.py` | 338 | 3 | 98.6% | 80 | 3 | 96.2% |
 | `graphica/gui/rendering/appearance.py` | 257 | 1 | 98.6% | 92 | 4 | 95.7% |
-| `graphica/models/project.py` | 119 | 1 | 98.7% | 32 | 1 | 96.9% |
+| `graphica/gui/datasets/operations/transfer.py` | 164 | 2 | 98.6% | 56 | 1 | 98.2% |
+| `graphica/models/project.py` | 128 | 1 | 98.8% | 36 | 1 | 97.2% |
 | `graphica/gui/datasets/operations/processing.py` | 364 | 3 | 99.2% | 114 | 1 | 99.1% |
 | `graphica/gui/rendering/common.py` | 186 | 1 | 99.2% | 60 | 1 | 98.3% |
 | `graphica/gui/binding.py` | 97 | 1 | 99.2% | 30 | 0 | 100.0% |
 | `graphica/gui/widgets/type_tiles.py` | 102 | 1 | 99.2% | 26 | 0 | 100.0% |
 | `graphica/core/fit_models.py` | 222 | 1 | 99.3% | 52 | 1 | 98.1% |
 | `graphica/gui/rendering/annotations.py` | 219 | 1 | 99.4% | 90 | 1 | 98.9% |
-| `graphica/gui/datasets/operations/transfer.py` | 147 | 0 | 99.5% | 52 | 1 | 98.1% |
 | `graphica/gui/builders/dataset_panel.py` | 395 | 1 | 99.5% | 20 | 1 | 95.0% |
 | `graphica/__init__.py` | 0 | 0 | 100.0% | 0 | 0 | — |
 | `graphica/assets/__init__.py` | 0 | 0 | 100.0% | 0 | 0 | — |
@@ -139,7 +139,7 @@
 | `graphica/core/cvd_simulation.py` | 16 | 0 | 100.0% | 2 | 0 | 100.0% |
 | `graphica/core/grid_data.py` | 70 | 0 | 100.0% | 20 | 0 | 100.0% |
 | `graphica/core/i18n.py` | 21 | 0 | 100.0% | 4 | 0 | 100.0% |
-| `graphica/core/plugin_context.py` | 24 | 0 | 100.0% | 0 | 0 | — |
+| `graphica/core/plugin_context.py` | 28 | 0 | 100.0% | 0 | 0 | — |
 | `graphica/core/plugin_manifest.py` | 33 | 0 | 100.0% | 10 | 0 | 100.0% |
 | `graphica/core/plugin_types.py` | 79 | 0 | 100.0% | 0 | 0 | — |
 | `graphica/core/provenance.py` | 4 | 0 | 100.0% | 0 | 0 | — |
@@ -204,7 +204,7 @@
 
 ### `graphica/core/dataset.py` (6 行)
 
-461-462, 474-475, 502-503
+464-465, 477-478, 505-506
 
 ### `graphica/core/diagnostics.py` (4 行)
 
@@ -248,7 +248,7 @@
 
 ### `graphica/core/plugin_testing.py` (4 行)
 
-186, 208, 214, 232
+193, 242, 248, 266
 
 ### `graphica/core/plugin_updates.py` (12 行)
 
@@ -308,7 +308,7 @@
 
 ### `graphica/gui/data_import_flow.py` (5 行)
 
-261, 266, 286-288
+262, 267, 287-289
 
 ### `graphica/gui/data_table_model.py` (8 行)
 
@@ -342,6 +342,10 @@
 
 347, 544-545
 
+### `graphica/gui/datasets/operations/transfer.py` (2 行)
+
+190-191
+
 ### `graphica/gui/datasets/order.py` (2 行)
 
 35, 161
@@ -366,9 +370,9 @@
 
 201, 221, 226-229, 395, 534, 538, 545, 549-551, 555-560, 562-570, 575-576, 579-581, 587, 590-591, 710-712, 742
 
-### `graphica/gui/dialogs/data_import.py` (18 行)
+### `graphica/gui/dialogs/data_import.py` (22 行)
 
-32, 89-90, 98-100, 103-105, 117, 273, 326-328, 389-390, 612-613
+63, 66-68, 126-127, 135-137, 140-142, 154, 350, 398-400, 493-494, 572, 788-789
 
 ### `graphica/gui/dialogs/export.py` (3 行)
 
@@ -400,7 +404,7 @@
 
 ### `graphica/gui/main_window.py` (17 行)
 
-30, 597-598, 609-610, 618-626, 807, 1071, 1147
+30, 597-598, 609-610, 618-626, 807, 1079, 1155
 
 ### `graphica/gui/mathtext_preview.py` (11 行)
 
@@ -456,15 +460,15 @@
 
 ### `graphica/gui/plugin_context.py` (2 行)
 
-36, 121
+40, 150
 
-### `graphica/gui/plugin_update_flow.py` (24 行)
+### `graphica/gui/plugin_update_flow.py` (31 行)
 
-29, 54-55, 66, 71-73, 77, 85, 96, 98, 104, 116-117, 140-143, 145, 150-152, 163-164
+29, 54-55, 66, 71-73, 77, 85, 96, 98, 104, 116-117, 140-143, 145, 150-152, 160-168
 
 ### `graphica/gui/project_files.py` (10 行)
 
-72-73, 85, 199-201, 277-278, 346, 348
+72-73, 85, 203-205, 281-282, 353, 355
 
 ### `graphica/gui/rendering/annotations.py` (1 行)
 
@@ -610,9 +614,9 @@
 
 101
 
-### `graphica/gui/workers.py` (8 行)
+### `graphica/gui/workers.py` (9 行)
 
-39, 72, 98-99, 208-209, 253-254
+43, 180, 206-207, 316-317, 369, 372-373
 
 ### `graphica/models/project.py` (1 行)
 
