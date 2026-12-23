@@ -22,22 +22,22 @@
 | `graphica/gui/file_association.py` | 67 | 12 | 82.3% | 12 | 2 | 83.3% |
 | `graphica/gui/widgets/cards.py` | 53 | 9 | 82.5% | 4 | 1 | 75.0% |
 | `graphica/gui/tools/pointer.py` | 28 | 4 | 82.6% | 18 | 4 | 77.8% |
-| `graphica/gui/export_settings.py` | 239 | 32 | 84.0% | 80 | 15 | 76.2% |
 | `graphica/gui/tools/region_highlight.py` | 161 | 20 | 84.9% | 58 | 13 | 77.6% |
 | `graphica/gui/panels/axis_settings.py` | 439 | 47 | 85.4% | 116 | 16 | 70.7% |
+| `graphica/gui/export_settings.py` | 310 | 33 | 86.5% | 104 | 19 | 77.9% |
 | `graphica/gui/datasets/operations/fitting.py` | 240 | 29 | 86.6% | 52 | 4 | 80.8% |
 | `graphica/gui/shell/layout_popover.py` | 44 | 4 | 87.0% | 2 | 0 | 0.0% |
 | `graphica/gui/motion.py` | 332 | 32 | 87.6% | 88 | 16 | 77.3% |
 | `graphica/core/plugin_updates.py` | 96 | 12 | 88.1% | 30 | 3 | 90.0% |
 | `graphica/gui/tools/slice_extraction.py` | 131 | 13 | 88.6% | 36 | 6 | 83.3% |
-| `graphica/gui/mathtext_preview.py` | 109 | 11 | 88.7% | 24 | 2 | 83.3% |
 | `graphica/core/label_utils.py` | 12 | 1 | 88.9% | 6 | 1 | 83.3% |
 | `graphica/gui/tools/__init__.py` | 28 | 2 | 88.9% | 8 | 2 | 75.0% |
 | `graphica/gui/shell/settings_popover.py` | 198 | 20 | 89.4% | 18 | 1 | 83.3% |
+| `graphica/gui/mathtext_preview.py` | 116 | 11 | 89.4% | 26 | 2 | 84.6% |
+| `graphica/gui/mixins/export_mixin.py` | 293 | 22 | 89.7% | 66 | 13 | 77.3% |
 | `graphica/gui/tools/layout_edit.py` | 181 | 11 | 89.9% | 56 | 13 | 76.8% |
 | `graphica/gui/mixins/ui_setup_mixin.py` | 123 | 6 | 89.9% | 56 | 12 | 78.6% |
 | `graphica/core/json_utils.py` | 14 | 1 | 90.0% | 6 | 1 | 83.3% |
-| `graphica/gui/mixins/export_mixin.py` | 310 | 22 | 90.2% | 68 | 13 | 77.9% |
 | `graphica/gui/tools/view_navigation.py` | 348 | 22 | 90.3% | 148 | 26 | 82.4% |
 | `graphica/gui/datasets/colors.py` | 142 | 10 | 90.9% | 66 | 5 | 86.4% |
 | `graphica/gui/widget_translation.py` | 33 | 2 | 91.0% | 34 | 4 | 88.2% |
@@ -100,8 +100,8 @@
 | `graphica/gui/builders/property_widgets.py` | 129 | 2 | 97.2% | 12 | 2 | 83.3% |
 | `graphica/gui/datasets/operations/peaks.py` | 59 | 1 | 97.3% | 14 | 1 | 92.9% |
 | `graphica/gui/dialogs/app.py` | 786 | 11 | 97.3% | 140 | 14 | 90.0% |
+| `graphica/gui/export_preview_panel.py` | 308 | 4 | 97.3% | 66 | 6 | 90.9% |
 | `graphica/gui/main_window.py` | 791 | 17 | 97.4% | 122 | 7 | 94.3% |
-| `graphica/gui/export_preview_panel.py` | 316 | 4 | 97.4% | 70 | 6 | 91.4% |
 | `graphica/gui/builders/common.py` | 104 | 2 | 97.5% | 18 | 1 | 94.4% |
 | `graphica/gui/updater.py` | 73 | 2 | 97.7% | 14 | 0 | 100.0% |
 | `graphica/gui/shell/inspector.py` | 120 | 2 | 97.7% | 12 | 1 | 91.7% |
@@ -380,11 +380,11 @@
 
 ### `graphica/gui/export_preview_panel.py` (4 行)
 
-210, 278, 464-465
+208, 276, 460-461
 
-### `graphica/gui/export_settings.py` (32 行)
+### `graphica/gui/export_settings.py` (33 行)
 
-53, 104, 151, 171-172, 176, 197, 200, 205-206, 212-213, 216-217, 241-244, 265-266, 289-290, 299-300, 302-309
+50, 157, 208, 255, 275-276, 280, 301, 304, 309-310, 316-317, 320-321, 345-348, 369-370, 393-394, 403-404, 406-413
 
 ### `graphica/gui/export_size.py` (2 行)
 
@@ -408,7 +408,7 @@
 
 ### `graphica/gui/mathtext_preview.py` (11 行)
 
-42, 80-83, 98-102, 104
+42, 93-96, 111-115, 117
 
 ### `graphica/gui/menu_bar.py` (3 行)
 
@@ -420,7 +420,7 @@
 
 ### `graphica/gui/mixins/export_mixin.py` (22 行)
 
-119-120, 124-125, 199-201, 212, 252, 265, 269-271, 282, 292-295, 299, 311-313
+106-107, 111-112, 186-188, 199, 233, 246, 250-252, 263, 273-276, 280, 292-294
 
 ### `graphica/gui/mixins/help_mixin.py` (9 行)
 
