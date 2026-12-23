@@ -29,7 +29,7 @@ ALLOWED = {
     "graphica/gui/export_preview_panel.py": 4,
     "graphica/gui/main_window.py": 2,
     "graphica/gui/minimap_widget.py": 2,
-    "graphica/gui/mixins/export_mixin.py": 8,
+    "graphica/gui/mixins/export_mixin.py": 7,
     "graphica/gui/mixins/help_mixin.py": 1,
     "graphica/gui/mixins/project_io_mixin.py": 4,
     "graphica/gui/panels/axis_settings.py": 1,

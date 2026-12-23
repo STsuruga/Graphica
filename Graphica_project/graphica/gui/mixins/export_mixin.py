@@ -9,7 +9,7 @@ import logging
 import matplotlib as mpl
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QPainter, QImage
-from PySide6.QtWidgets import QApplication, QDialog, QProgressDialog
+from PySide6.QtWidgets import QDialog, QProgressDialog
 from PySide6.QtPrintSupport import QPrinter, QPrintDialog
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_pdf import PdfPages
@@ -19,7 +19,7 @@ from graphica.gui import dialog_dirs
 from graphica.core.axis_settings import axis_setting
 from graphica.gui.dialogs import BatchExportDialog, CaptionGeneratorDialog, CVDSimulationDialog
 from graphica.gui.canvas import _HeadlessRenderCanvas
-from graphica.gui.export_settings import export_rc_params, is_croppable_format, outside_frame_cropped
+from graphica.gui.export_settings import export_rc_params, save_figure
 from graphica.gui.export_size import size_in_inches
 from graphica.gui.task_runner import TaskRunner
 from graphica.models.project import ProjectModel
@@ -60,21 +60,8 @@ class ExportMixin:
             self._update_plot(light=True)
 
     def _on_copy_plot_to_clipboard(self):
-        buf = io.BytesIO()
-        try:
-            with self._screen_figure_in_output_colors():
-                self.canvas.fig.savefig(buf, format='png', dpi=CLIPBOARD_COPY_DPI, bbox_inches='tight')
-        except Exception as e:
-            logger.exception("グラフのクリップボードコピーに失敗しました。")
-            notify.warning(self, "コピーエラー", f"グラフのコピー中にエラーが発生しました:\n{e}")
-            return
-        buf.seek(0)
-
-        pixmap = QPixmap()
-        pixmap.loadFromData(buf.read())
-        buf.close()
-
-        QApplication.clipboard().setPixmap(pixmap)
+        """「エクスポート」タブの設定でコピーする(画面の図のままだと、貼った大きさがウィンドウの大きさで変わる)。"""
+        self.export_preview_panel.copy_to_clipboard()
 
     def _on_show_cvd_simulation(self):
         """今のグラフを1回だけ PNG にし、ダイアログはその画像を変換して見せる(グラフは描き直さない)。"""
@@ -217,10 +204,7 @@ class ExportMixin:
         notify.information(self, "バッチエクスポート完了", message)
 
     def _save_figure_with_options(self, fig, out_path, options):
-        """bbox_inches='tight' で保存する。rc の設定は export_rc_params(SVG の文字の扱い、PDF の TrueType 埋め込み)。
-
-        形式がプラグインの書き出しの名前なら、プラグインの writer を呼ぶ。
-        """
+        """図の大きさどおりに保存する(save_figure)。形式がプラグインの書き出しの名前なら、プラグインの writer を呼ぶ。"""
         api = get_plugin_api()
         exporter = api.get_exporter(options['format']) if api is not None else None
         if exporter is not None:
@@ -230,12 +214,9 @@ class ExportMixin:
                 raise PluginExecutionError(exporter.name, f"「{out_path}」への書き出しに失敗しました: {e}") from e
             return
 
-        save_kwargs = {'transparent': options.get('transparent', True), 'bbox_inches': 'tight'}
-        if options['format'] not in ('pdf', 'svg'):
-            save_kwargs['dpi'] = options['dpi']
-        crop = options.get('crop_outside_frame', False) and is_croppable_format(options['format'])
-        with mpl.rc_context(export_rc_params(options['format'], options.get('svg_text_as_path', False))),                 outside_frame_cropped(fig, crop):
-            fig.savefig(out_path, **save_kwargs)
+        save_figure(fig, out_path, options['format'], dpi=options['dpi'], transparent=options.get('transparent', True),
+                    svg_text_as_path=options.get('svg_text_as_path', False),
+                    crop_outside_frame=options.get('crop_outside_frame', False))
 
     def _batch_export_subplots(self, indices, options, report_progress=None, is_cancelled=None):
         """サブプロットを1枚ずつ書き出す。1x1 の一時キャンバスなので、subplot_target を 0 にした写しを渡す。

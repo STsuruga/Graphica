@@ -1,9 +1,11 @@
 """書き出しの経路で共有するもの。matplotlib の rcParams は、書き出しの経路すべてがこれを使うこと。"""
 from contextlib import ExitStack, contextmanager
 
+import matplotlib as mpl
 import numpy as np
 from matplotlib.cbook import STEP_LOOKUP_MAP
-from matplotlib.collections import LineCollection, PathCollection, PolyCollection
+from matplotlib.collections import LineCollection, PathCollection, PolyCollection, QuadMesh
+from matplotlib.contour import ContourSet
 from matplotlib.lines import Line2D
 from matplotlib.patches import Polygon, Rectangle
 from matplotlib.path import Path
@@ -11,6 +13,14 @@ from matplotlib.transforms import Bbox
 
 # 枠を切り落とすのはベクター形式だけ(ラスタは枠の外を描かないので同じ)
 CROPPABLE_FORMATS = ('svg', 'pdf', 'eps', 'ps')
+
+# これより小さいはみ出し(インチ)は無視する
+_OVERFLOW_TOLERANCE_IN = 1e-3
+_FRAME_MAX_PASSES = 8
+# はみ出しに合わせて図を縮める下限(元の大きさに対する割合)
+_FRAME_MIN_SCALE = 0.3
+# 2D マップのマスの境目を覆う縁の太さ(ポイント)
+_MESH_SEAM_WIDTH = 0.4
 
 
 def export_rc_params(fmt, svg_text_as_path=False):
@@ -30,6 +40,100 @@ def export_rc_params(fmt, svg_text_as_path=False):
 
 def is_croppable_format(fmt):
     return (fmt or '').lower().lstrip('.') in CROPPABLE_FORMATS
+
+
+def _overflow(figure):
+    """図の外にはみ出している幅(左, 下, 右, 上。インチ)。"""
+    width, height = figure.get_size_inches()
+    box = figure.get_tightbbox()
+    if box is None or not np.all(np.isfinite(box.extents)):
+        return 0.0, 0.0, 0.0, 0.0
+    sides = (-box.x0, -box.y0, box.x1 - width, box.y1 - height)
+    return tuple(float(side) if side > _OVERFLOW_TOLERANCE_IN else 0.0 for side in sides)
+
+
+@contextmanager
+def exact_output_frame(figure, raster_dpi=None):
+    """図の大きさぴったりに書き出すための savefig の bbox_inches を渡す(抜けたら図を元の大きさに戻す)。
+
+    bbox_inches='tight' は余白を詰めるので、指定した大きさより数ミリ小さくなる。ここでは余白を残し、枠の外に置いた凡例や
+    自由配置の軸ラベルのようにはみ出すものがあるときだけ、図を縮めて全体が指定した大きさに入るようにする。
+    とても小さい図で縮めても収まらないときは、切り落とさずに大きくする。raster_dpi を渡すと画素の端数を丸める。
+    """
+    figure.draw_without_rendering()
+    original = tuple(float(v) for v in figure.get_size_inches())
+    target = original
+    if raster_dpi:
+        # Agg は画素数を切り捨てるので、わずかに足しておく
+        target = tuple((round(v * raster_dpi) + 0.01) / raster_dpi for v in original)
+    refit = getattr(figure.canvas, '_fit_layout', None)
+    resized = False
+    try:
+        for _ in range(_FRAME_MAX_PASSES):
+            left, bottom, right, top = _overflow(figure)
+            width, height = figure.get_size_inches()
+            spare_x = target[0] - (width + left + right)
+            spare_y = target[1] - (height + bottom + top)
+            if spare_x >= -_OVERFLOW_TOLERANCE_IN and spare_y >= -_OVERFLOW_TOLERANCE_IN:
+                break
+            new_size = (width + min(spare_x, 0.0), height + min(spare_y, 0.0))
+            if any(new < full * _FRAME_MIN_SCALE for new, full in zip(new_size, target)):
+                break
+            # forward=False: 画面のウィジェットの大きさは変えない
+            figure.set_size_inches(*new_size, forward=False)
+            resized = True
+            if refit is not None:
+                refit()
+            figure.draw_without_rendering()
+        left, bottom, right, top = _overflow(figure)
+        width, height = figure.get_size_inches()
+        spare_x = max(target[0] - (width + left + right), 0.0)
+        spare_y = max(target[1] - (height + bottom + top), 0.0)
+        x0, y0 = -left - spare_x / 2, -bottom - spare_y / 2
+        yield Bbox.from_bounds(x0, y0, max(target[0], width + left + right), max(target[1], height + bottom + top))
+    finally:
+        if resized:
+            figure.set_size_inches(*original, forward=False)
+            if refit is not None:
+                refit()
+
+
+@contextmanager
+def mesh_seams_covered(figure, enabled=True):
+    """2D マップのマスの境目に、ベクター形式でだけ見える白い細い線が出ないようにする(抜けたら元に戻す)。
+
+    隣り合う塗りの縁を表示側がぼかすので、すき間から下地が透ける。マスを同じ色の細い縁で覆う。
+    半透明だと縁が重なって濃くなるので、そのときはその部分だけ画像にする。
+    """
+    if not enabled:
+        yield
+        return
+    with ExitStack() as restore:
+        for mesh in figure.findobj(lambda a: isinstance(a, QuadMesh) or (isinstance(a, ContourSet) and a.filled)):
+            alpha = mesh.get_alpha()
+            if alpha is None or np.all(np.asarray(alpha) == 1):
+                # 色は描くときに 'face' から決まるので、元の指定そのものを戻す
+                restore.callback(mesh.set_edgecolor, mesh._original_edgecolor)
+                restore.callback(mesh.set_linewidth, mesh.get_linewidth())
+                mesh.set_edgecolor('face')
+                mesh.set_linewidth(_MESH_SEAM_WIDTH)
+            else:
+                restore.callback(mesh.set_rasterized, mesh.get_rasterized())
+                mesh.set_rasterized(True)
+        yield
+
+
+def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False, crop_outside_frame=False):
+    """図の大きさどおりに書き出す。保存・コピー・一括書き出しは、形式によらずすべてここを通る。"""
+    is_vector = is_croppable_format(fmt)
+    save_kwargs = {'transparent': transparent}
+    if not is_vector:
+        save_kwargs['dpi'] = dpi
+    with mpl.rc_context(export_rc_params(fmt, svg_text_as_path)), \
+            exact_output_frame(figure, None if is_vector else dpi) as frame, \
+            outside_frame_cropped(figure, crop_outside_frame and is_vector), \
+            mesh_seams_covered(figure, is_vector):
+        figure.savefig(target, format=(fmt or '').lower().lstrip('.') or None, bbox_inches=frame, **save_kwargs)
 
 
 @contextmanager
