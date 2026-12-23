@@ -198,7 +198,7 @@ def test_copy_plot_to_clipboard_shows_warning_on_savefig_failure(tmp_path, monke
     def broken_savefig(*a, **k):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(window.canvas.fig, "savefig", broken_savefig)
+    monkeypatch.setattr(Figure, "savefig", broken_savefig)
     warn_calls = []
     monkeypatch.setattr(notify_module.QMessageBox, "warning",
                          staticmethod(lambda *a, **k: warn_calls.append(a)))
@@ -1190,18 +1190,10 @@ def test_the_export_tab_draws_its_figure_in_light_colors_unless_turned_off(tmp_p
     assert temp_canvas.dark_mode is expected_dark
 
 
-def test_copying_the_screen_figure_in_dark_mode_draws_it_light_and_restores_the_screen(tmp_path, monkeypatch):
+def test_using_the_screen_figure_in_dark_mode_draws_it_light_and_restores_the_screen(tmp_path, monkeypatch):
     window = _dark_window(tmp_path, monkeypatch)
-    seen = []
-    original_savefig = window.canvas.fig.savefig
-
-    def spy_savefig(*args, **kwargs):
-        seen.append(window.canvas.dark_mode)
-        return original_savefig(*args, **kwargs)
-
-    monkeypatch.setattr(window.canvas.fig, "savefig", spy_savefig)
-    window._on_copy_plot_to_clipboard()
-    assert seen == [False]
+    with window._screen_figure_in_output_colors():
+        assert window.canvas.dark_mode is False
     assert window.canvas.dark_mode is True
 
 

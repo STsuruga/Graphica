@@ -55,6 +55,19 @@ def families_for_texts(texts, families):
     return families
 
 
+def with_japanese_fallback(font_kwargs):
+    """字体の辞書の候補の末尾に、日本語を描けるフォントを足して返す(元は変えない)。
+
+    フォントのダイアログで選ぶと候補はその 1 つだけになり、日本語を持たない Times New Roman などでは □ になる。
+    """
+    families = font_kwargs.get('family') if font_kwargs else None
+    if not families:
+        return font_kwargs
+    families = [families] if isinstance(families, str) else list(families)
+    missing = [f for f in _JAPANESE_FONT_FAMILIES if f not in families]
+    return dict(font_kwargs, family=families + missing) if missing else font_kwargs
+
+
 def font_kwargs_for_text(text, font_kwargs):
     """ax.set_title(text, **font_kwargs) などに渡す字体の辞書を、families_for_text() に合わせて返す(元は変えない)。"""
     family = font_kwargs.get('family') if font_kwargs else None

@@ -12,8 +12,8 @@ CI が master への push ごとに更新する。このファイルの数字は
 
 | 指標 | 値 |
 |---|---|
-| 行カバレッジ | **94.7%** (22,108 / 22,998 行) |
-| 分岐カバレッジ | 89.1% (5,044 / 5,662) |
+| 行カバレッジ | **94.7%** (22,160 / 23,051 行) |
+| 分岐カバレッジ | 89.1% (5,060 / 5,682) |
 | 対象ファイル数 | 173 |
 
 ## パッケージ別
@@ -29,7 +29,7 @@ CI が master への push ごとに更新する。このファイルの数字は
 | `graphica/gui/datasets` | 12 | 97.6% |
 | `graphica/gui/datasets/operations` | 6 | 96.2% |
 | `graphica/gui/dialogs` | 7 | 97.6% |
-| `graphica/gui/mixins` | 6 | 94.8% |
+| `graphica/gui/mixins` | 6 | 94.7% |
 | `graphica/gui/panels` | 3 | 92.7% |
 | `graphica/gui/rendering` | 6 | 98.8% |
 | `graphica/gui/shell` | 14 | 96.8% |

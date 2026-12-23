@@ -4,7 +4,7 @@ import matplotlib.ticker as ticker
 import numpy as np
 from graphica.core.axis_settings import axis_inverted, axis_setting, manual_axis_range
 from graphica.core.unit_conversion import X_AXIS_UNIT_LABELS, X_AXIS_UNIT_NONE, convert_x_axis_unit
-from graphica.gui.mathtext_preview import families_for_texts, font_kwargs_for_text
+from graphica.gui.mathtext_preview import families_for_texts, font_kwargs_for_text, with_japanese_fallback
 from graphica.gui.rendering.common import (
     DARK_AXES_FACECOLOR, DARK_GRID_COLOR, DARK_LEGEND_EDGECOLOR, DARK_LEGEND_FACECOLOR, LIGHT_AXES_FACECOLOR,
     LIGHT_GRID_COLOR, LIGHT_LEGEND_EDGECOLOR, LIGHT_LEGEND_FACECOLOR, _AxisStyle, _LOG_MINOR_SUBS_PRESETS,
@@ -152,8 +152,8 @@ def axis_text_and_line_style(canvas, settings):
     """文字と線の見た目のうち、軸・第2軸・カラーバーで共通に使うもの(ダークモードの色の読み替え後)。"""
     major_tick_length, minor_tick_length = _resolve_tick_lengths(settings)
     return _AxisStyle(
-        tick_font=axis_setting(settings, 'tick_font'),
-        label_font=axis_setting(settings, 'axis_label_font'),
+        tick_font=with_japanese_fallback(axis_setting(settings, 'tick_font')),
+        label_font=with_japanese_fallback(axis_setting(settings, 'axis_label_font')),
         tick_color=canvas._effective_text_color(axis_setting(settings, 'tick_color')),
         label_color=canvas._effective_text_color(axis_setting(settings, 'axis_label_color')),
         spine_width=axis_setting(settings, 'spine_width'),
@@ -222,7 +222,7 @@ def apply_legend(canvas, ax, secondary_ax, settings):
     dragged_position = _legend_position_from_settings(settings)
     if dragged_position is not None:
         loc_code = dragged_position
-    legend_font_dict = axis_setting(settings, 'legend_font')
+    legend_font_dict = with_japanese_fallback(axis_setting(settings, 'legend_font'))
     legend_color = canvas._effective_text_color(axis_setting(settings, 'legend_color'))
     legend_font_prop = FontProperties(
         family=families_for_texts(labels_primary + labels_secondary, legend_font_dict.get('family')),

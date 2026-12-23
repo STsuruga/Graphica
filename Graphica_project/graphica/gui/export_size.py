@@ -60,7 +60,7 @@ def convert_length(value, from_unit, to_unit, dpi):
 
 
 def output_pixel_size(width_in, height_in, dpi):
-    """ラスタで書き出したときの画素数(余白を詰める前のおおよその大きさ)。"""
+    """ラスタで書き出したときの画素数。"""
     return round(width_in * dpi), round(height_in * dpi)
 
 

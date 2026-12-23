@@ -6,7 +6,6 @@ import copy
 import io
 import os
 import logging
-import matplotlib as mpl
 
 from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData
 from PySide6.QtGui import QPixmap
@@ -20,8 +19,7 @@ from graphica.gui import dialog_dirs
 from graphica.gui.canvas import MplCanvas
 from graphica.core.plugin_api import get_plugin_api, get_registered_exporters
 from graphica.core.plugin_types import PluginExecutionError
-from graphica.gui.export_settings import (export_rc_params, is_croppable_format, outside_frame_cropped,
-                                          project_has_raster_gradient_fill)
+from graphica.gui.export_settings import project_has_raster_gradient_fill, save_figure
 from graphica.gui.export_size import ExportSizeFields, confirm_output_size, preview_dpi, preview_too_large_text
 from graphica.gui.builders.property_sections import build_section
 from graphica.gui.widgets import ComboMirror, SegmentedControl
@@ -314,10 +312,7 @@ class ExportPreviewPanel(QWidget):
                 return None
             try:
                 buf = io.BytesIO()
-                temp_canvas.fig.savefig(
-                    buf, format='png', dpi=dpi, bbox_inches='tight',
-                    facecolor=temp_canvas.fig.get_facecolor()
-                )
+                save_figure(temp_canvas.fig, buf, 'png', dpi=dpi, transparent=False)
                 buf.seek(0)
                 pixmap = QPixmap()
                 pixmap.loadFromData(buf.read())
@@ -338,11 +333,8 @@ class ExportPreviewPanel(QWidget):
                 return None
             try:
                 buf = io.BytesIO()
-                save_kwargs = {'format': fmt, 'bbox_inches': 'tight', 'transparent': transparent}
-                if fmt != 'svg':
-                    save_kwargs['dpi'] = dpi
-                with mpl.rc_context(export_rc_params(fmt, svg_text_as_path)),                         outside_frame_cropped(temp_canvas.fig, crop_outside_frame and is_croppable_format(fmt)):
-                    temp_canvas.fig.savefig(buf, **save_kwargs)
+                save_figure(temp_canvas.fig, buf, fmt, dpi=dpi, transparent=transparent,
+                            svg_text_as_path=svg_text_as_path, crop_outside_frame=crop_outside_frame)
                 buf.seek(0)
                 data = buf.read()
                 buf.close()
@@ -354,6 +346,10 @@ class ExportPreviewPanel(QWidget):
             return None
 
     def _on_copy_clicked(self):
+        self.copy_to_clipboard()
+
+    def copy_to_clipboard(self):
+        """このタブの設定でコピーする(メニューの「グラフをコピー」もここを通る)。"""
         options = self.get_options()
         width_in, height_in = self.main_window._calculate_size_in_inches(options)
         if width_in <= 0 or height_in <= 0:
@@ -465,12 +461,10 @@ class ExportPreviewPanel(QWidget):
                     raise PluginExecutionError(
                         exporter.name, f"「{file_path}」への書き出しに失敗しました: {e}") from e
             else:
-                save_kwargs = {'transparent': options["transparent"], 'bbox_inches': 'tight'}
-                if file_ext not in ('.pdf', '.svg'):
-                    save_kwargs['dpi'] = options["dpi"]
-                crop = options.get("crop_outside_frame", False) and is_croppable_format(file_ext)
-                with mpl.rc_context(export_rc_params(file_ext, options.get("svg_text_as_path", False))),                         outside_frame_cropped(temp_canvas.fig, crop):
-                    temp_canvas.fig.savefig(file_path, **save_kwargs)
+                save_figure(temp_canvas.fig, file_path, file_ext, dpi=options["dpi"],
+                            transparent=options["transparent"],
+                            svg_text_as_path=options.get("svg_text_as_path", False),
+                            crop_outside_frame=options.get("crop_outside_frame", False))
             mw.statusBar().showMessage(f"保存しました: {file_path}", 3000)
             motion.toast(mw, tr("書き出しました"))
         except Exception as e:
