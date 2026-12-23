@@ -148,7 +148,7 @@ def test_the_text_preview_starts_at_none_and_can_go_back_to_a_header(tmp_path):
 def test_none_can_be_chosen_when_the_first_row_is_not_numeric(tmp_path):
     dialog = _preview(_write(tmp_path, "a.csv", "2026-01-01,1\n2026-01-02,2\n"))
     dialog.csv_header_row_spinbox.setValue(0)
-    assert dialog.get_dataframe()["列1"].tolist() == ["2026-01-01", "2026-01-02"]
+    assert dialog.get_dataframe()["列1"].tolist() == [pd.Timestamp("2026-01-01"), pd.Timestamp("2026-01-02")]
     assert dialog.get_read_settings() == {"header_row": 0}
 
 

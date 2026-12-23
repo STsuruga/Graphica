@@ -114,6 +114,8 @@ class ColumnPreviewDialog(QDialog):
         self.is_csv = not self.is_excel and is_delimited_text_file(file_path)
         # {列名: "数値" / "文字列" / "日付"}
         self.type_overrides = {}
+        # 自動で日付にした列 {元の列名: (ファイルにあった文字, 日付)}。型の上書きは日付ではなく、この文字から変換する
+        self._date_columns = {}
         self._numeric_table_note = ""
 
         self.sheet_names = []
@@ -374,8 +376,8 @@ class ColumnPreviewDialog(QDialog):
 
     def _reload_csv_preview(self, *_args):
         """CSV の設定が変わったら読み直す。区切りが正規表現のことがあるので python エンジンで読む。"""
-        from graphica.gui.workers import (detect_header_row, has_numeric_column, read_numeric_table,
-                                          read_with_header_row, text_table_reader)
+        from graphica.gui.workers import (detect_header_row, has_numeric_column, parse_date_columns,
+                                          read_numeric_table, read_with_header_row, text_table_reader)
 
         encoding = self._resolve_csv_encoding()
         nrows = self.csv_nrows_spinbox.value() or None
@@ -410,6 +412,10 @@ class ColumnPreviewDialog(QDialog):
                 f"指定した条件(文字コード/区切り文字/ヘッダー行/固定長)では読み込めませんでした:\n{error}"
             )
             return
+        texts = new_df.copy(deep=False)
+        new_df = parse_date_columns(new_df)
+        self._date_columns = {column_key(c): (texts[c], new_df[c]) for c in new_df.columns
+                              if new_df[c].dtype != texts[c].dtype}
         self._show_reloaded(new_df)
 
     def _reload_pasted_text(self):
@@ -471,16 +477,19 @@ class ColumnPreviewDialog(QDialog):
 
     def _apply_type_overrides(self):
         """列の型の上書きを current_df に当てる。読み直した後も、同じ名前の列があれば当て直す。"""
+        originals = dict(zip((column_key(c) for c in self.current_df.columns), self._read_columns))
         for col_name, override in self.type_overrides.items():
             if col_name not in self.current_df.columns:
                 continue
+            values = self.current_df[col_name]
+            texts, dates = self._date_columns.get(originals[col_name], (values, values))
             try:
                 if override == "数値":
-                    self.current_df[col_name] = pd.to_numeric(self.current_df[col_name], errors='coerce')
+                    self.current_df[col_name] = pd.to_numeric(texts, errors='coerce')
                 elif override == "文字列":
-                    self.current_df[col_name] = self.current_df[col_name].astype(str)
+                    self.current_df[col_name] = texts.astype(str)
                 elif override == "日付":
-                    self.current_df[col_name] = pd.to_datetime(self.current_df[col_name], errors='coerce')
+                    self.current_df[col_name] = pd.to_datetime(dates, errors='coerce')
             except Exception as e:
                 logger.warning("列「%s」の型変換(%s)に失敗しました: %s", col_name, override, e)
 
