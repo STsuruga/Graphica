@@ -241,6 +241,9 @@ class Dataset:
     # source_sheet は Excel のシート名(CSV と単一シートでは None)
     source_file: str | None = field(default=None)
     source_sheet: str | None = field(default=None)
+    # 列の選択で自動判定から変えた読み方(「再読み込み」が同じ読み方をするため)。すべて自動なら None。
+    # header_row(1 始まり、0 は見出しなし)/ encoding / delimiter / column_widths / column_names({元の列名: 付けた列名})
+    source_read_settings: dict | None = field(default=None)
 
     # 欠損値の描き方。描くときだけ効き、データは変えない。
     # 'gap'(線を切る)/ 'ffill'(前の値で埋める)/ 'drop'(除いてつなぐ)

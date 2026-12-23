@@ -1,10 +1,14 @@
 """データファイルの読み込み(TaskRunner で別スレッドで動かす関数)と、文字コード・区切り文字の判定。"""
 import csv
 import dataclasses
+import functools
+import numbers
 import re
 import warnings
 
 import pandas as pd
+
+from graphica.core.dataset import column_key
 
 # 順に試す文字コード。utf-8-sig は BOM の有無どちらの UTF-8 も読める。latin-1 は必ず読める最後の手段。
 # UTF-16 は入れない(cp932 や latin-1 が例外を出さずに化けた結果を返す)。BOM で別に見分ける。
@@ -37,6 +41,110 @@ def pandas_separator(delimiter):
     if len(delimiter) == 1:
         return delimiter, 'c'
     return delimiter, 'python'
+
+
+# ヘッダー行の指定。1 以上は列名の行(1 始まり)、NO_HEADER_ROW は見出しなし、None は自動判定。Dataset に保存する値
+NO_HEADER_ROW = 0
+
+# 見出しなしと自動判定して読んだ表の attrs に付ける印(プレビューの「ヘッダー行」の初めの値になる)
+_HEADERLESS_ATTR = "graphica_headerless"
+
+
+def numbered_column_name(position):
+    """見出しの無い表の列名。position は 0 始まり。保存した列の選択と結び付くので、表示言語で変えない。"""
+    return f"列{position + 1}"
+
+
+def _is_number_text(value):
+    """"1_2" は float() では 12 になるが、pandas は数値として読まない(試料名のことがある)。"""
+    if not isinstance(value, str) or "_" in value:
+        return False
+    try:
+        float(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_number_cell(value):
+    return isinstance(value, numbers.Number) and not isinstance(value, bool) and not pd.isna(value)
+
+
+def detect_header_row(read):
+    """1行目の欄がすべて数値なら NO_HEADER_ROW、それ以外は 1。read は header を決めていない pandas の読み込み関数。"""
+    try:
+        head = read(header=None, nrows=2, dtype=str, keep_default_na=False)
+    except ValueError:  # 読めない理由は、続けて行う本来の読み込みが伝える
+        return 1
+    if head.empty or not all(_is_number_text(value) for value in head.iloc[0]):
+        return 1
+    return NO_HEADER_ROW
+
+
+def read_with_header_row(read, header_row):
+    if header_row != NO_HEADER_ROW:
+        return read(header=header_row - 1)
+    df = read(header=None)
+    # 列名は元の位置で付ける。usecols で選んだ表も、全列を読み直したときと同じ名前になる
+    df.columns = [numbered_column_name(position) for position in df.columns]
+    return df
+
+
+def mark_headerless(df):
+    df.attrs[_HEADERLESS_ATTR] = True
+    return df
+
+
+def take_detected_header_row(df):
+    """読んだときに自動判定したヘッダー行。印はデータセットに残さないよう外す。"""
+    return NO_HEADER_ROW if df.attrs.pop(_HEADERLESS_ATTR, False) else 1
+
+
+def text_table_reader(file_path, encoding, delimiter, column_widths=None, engine=None, **options):
+    """区切り文字か固定長の列幅を決めた pandas の読み込み関数。column_widths は None なら区切り文字、空なら列幅を推測。"""
+    if column_widths is not None:
+        if column_widths:
+            options["widths"] = column_widths
+        return functools.partial(pd.read_fwf, file_path, encoding=encoding, **options)
+    sep, default_engine = pandas_separator(delimiter)
+    return functools.partial(pd.read_csv, file_path, encoding=encoding, sep=sep,
+                             engine=engine or default_engine, **options)
+
+
+def read_excel_sheet(file_path, sheet_name=0, header_row=None, **options):
+    read = functools.partial(pd.read_excel, file_path, sheet_name=sheet_name,
+                             engine=excel_engine_for(file_path), **options)
+    if header_row is not None:
+        return read_with_header_row(read, header_row)
+    df = read(header=0)
+    # 見出しが同じ数値だと pandas が ".1" を付けて文字にするので、1つでも数値があれば元のセルで確かめる
+    if any(_is_number_cell(column) for column in df.columns):
+        headerless = read_with_header_row(read, NO_HEADER_ROW)
+        if len(headerless) and all(_is_number_cell(value) for value in headerless.iloc[0]):
+            return mark_headerless(headerless)
+    return df
+
+
+def read_pasted_text(text, header_row=None):
+    import io
+
+    delimiter = detect_clipboard_delimiter(text)
+
+    def read(**options):
+        return pd.read_csv(io.StringIO(text), sep=delimiter, engine="python", **options)
+
+    if header_row is not None:
+        return read_with_header_row(read, header_row)
+    detected = detect_header_row(read)
+    df = read_with_header_row(read, detected)
+    return mark_headerless(df) if detected == NO_HEADER_ROW else df
+
+
+def rename_columns(df, column_names):
+    """読み込みのときに付けた列名 {元の列名: 付けた列名} を当てる。"""
+    if column_names:
+        df.columns = [column_names.get(column_key(column), column) for column in df.columns]
+    return df
 
 
 def _detect_bom_encoding(file_path):
@@ -168,7 +276,7 @@ def read_numeric_table(file_path, encoding):
     sep, engine = pandas_separator(table.delimiter)
     body = '\n'.join(line.strip() for line in lines[table.first_line:table.stop_line])
     df = pd.read_csv(io.StringIO(body), sep=sep, engine=engine, header=None)
-    names = table.header or [f"列{i + 1}" for i in range(df.shape[1])]
+    names = table.header or [numbered_column_name(i) for i in range(df.shape[1])]
     # 同じ列名は read_csv と同じく .1, .2 を付けて分ける
     seen = {}
     unique = []
@@ -216,8 +324,12 @@ def parse_date_columns(df):
     return df
 
 
-def read_data_file(file_path):
-    """データファイルを DataFrame にする。プラグインがその拡張子を登録していればそちらを使う。"""
+def read_data_file(file_path, settings=None):
+    """データファイルを DataFrame にする。プラグインがその拡張子を登録していればそちらを使う。
+
+    settings は列の選択で変えた読み方(Dataset.source_read_settings)。無い項目は自動判定する。
+    """
+    settings = settings or {}
     ext = file_path.lower().split('.')[-1]
 
     from graphica.core.plugin_api import get_plugin_api
@@ -235,39 +347,47 @@ def read_data_file(file_path):
                 "現在サポートされているのは単一のDataFrameを返すインポーターのみです"
                 "(複数シートを返す形式は未対応です)。"
             )
-        return result
+        return rename_columns(result, settings.get("column_names"))
 
     if is_delimited_text_file(file_path):
         # 区切り文字もここで推測する(カンマで読むとタブ区切りが1列に潰れ、「2列以上必要」で弾かれる)
+        encodings = [settings["encoding"]] if settings.get("encoding") else _csv_encoding_candidates(file_path)
+        header_row = settings.get("header_row")
+        automatic = header_row is None and not settings.get("delimiter") and settings.get("column_widths") is None
         last_error = None
-        for encoding in _csv_encoding_candidates(file_path):
+        for encoding in encodings:
             try:
-                sep, engine = pandas_separator(detect_csv_delimiter(file_path, encoding))
-                df = pd.read_csv(file_path, header=0, encoding=encoding, sep=sep, engine=engine)
+                read = text_table_reader(
+                    file_path, encoding, settings.get("delimiter") or detect_csv_delimiter(file_path, encoding),
+                    column_widths=settings.get("column_widths"))
+                df = read_with_header_row(read, detect_header_row(read) if header_row is None else header_row)
             except UnicodeDecodeError as e:
                 last_error = e
                 continue
             except pd.errors.ParserError as e:
+                if not automatic:
+                    raise
                 try:
                     found = read_numeric_table(file_path, encoding)
                 except UnicodeDecodeError:
                     found = None
                 if found is not None:
-                    return parse_date_columns(found[0])
+                    return rename_columns(parse_date_columns(found[0]), settings.get("column_names"))
                 last_error = e
                 continue
             # 普通に読めて数値の列があるファイルは今までどおり。どの列も数値にならないときだけ、前後の説明の行を疑う
-            if not has_numeric_column(df):
+            if automatic and not has_numeric_column(df):
                 found = read_numeric_table(file_path, encoding)
                 if found is not None:
-                    return parse_date_columns(found[0])
-            return parse_date_columns(df)
+                    df = found[0]
+            return rename_columns(parse_date_columns(df), settings.get("column_names"))
         raise ValueError(
             f"テキストファイルの文字コードを判定できませんでした "
             f"(試行: {', '.join(CSV_ENCODING_FALLBACKS)})。詳細: {last_error}"
         )
     elif is_excel_file(file_path):
-        return pd.read_excel(file_path, engine=excel_engine_for(file_path))
+        df = read_excel_sheet(file_path, header_row=settings.get("header_row"))
+        return rename_columns(df, settings.get("column_names"))
     else:
         raise ValueError(f"未対応のファイル形式です: {ext}")
 
