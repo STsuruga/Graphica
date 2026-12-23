@@ -91,6 +91,7 @@
    "source_plugin": null,
    "source_file": "<CASE>/legacy_two_sheets.xls",
    "source_sheet": "測定1",
+   "source_read_settings": null,
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

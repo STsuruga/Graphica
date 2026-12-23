@@ -101,6 +101,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -155,7 +156,7 @@
   "title": "resaved.graphica",
   "unsaved": false,
   "file": {
-   "sha256": "9ba79cb6319c63a963324f3d2e90dde95286618178eedd5c25c80b45f2b9df75",
+   "sha256": "3028a29cb26e77fcc60cb67104c4ef7bd2f52565844e18473e7b61becb8b8685",
    "content": {
     "format_version": 1,
     "datasets": [
@@ -201,6 +202,7 @@
       "source_plugin": null,
       "source_file": null,
       "source_sheet": null,
+      "source_read_settings": null,
       "nan_policy": "gap",
       "provenance": null,
       "use_secondary_y": false,
@@ -375,6 +377,7 @@
     "source_plugin": null,
     "source_file": null,
     "source_sheet": null,
+    "source_read_settings": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
