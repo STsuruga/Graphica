@@ -22,8 +22,6 @@ GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 UPDATE_ENV = "GRAPHICA_UPDATE_GOLDEN"
 # 画素の比較に失敗したときの PNG と差分画像。リポジトリを重くしないよう一時フォルダに置く。
 ARTIFACT_DIR = Path(tempfile.gettempdir()) / "graphica-characterization"
-# 差分画像を作るための手元の画像。基準にはハッシュしか持たない。
-IMAGE_CACHE_DIR = Path(__file__).resolve().parents[2] / ".characterization_images"
 
 # 画素はこの版の組み合わせでしか一致しない(ENVIRONMENT.md)。
 PIXEL_ENVIRONMENT = {
@@ -44,6 +42,10 @@ OPTIMIZER_REL_TOL = 1e-6
 # 相対 1e-8 ほど揺れる(rendering の annotations/axes[0]/position が 0.724759333 と 0.7247593268 で行き来した)
 LAYOUT_REL_TOL = 1e-6
 LAYOUT_KEYS = frozenset({"position"})
+# 基準を作った機械と CPU が違うときの画素の許容差。どちらも満たすときだけ同じとみなす。GitHub の Windows ランナーのうち
+# AMD の Zen 5(Family 26)だけ、同じ機械でも実行ごとに、最大 2 階調・画素の 0.033% まで揺れる
+PIXEL_LEVEL_TOL = 4
+PIXEL_RATIO_TOL = 0.002
 ARRAY_SAMPLE_SIZE = 16
 MAX_DIFF_LINES = 40
 
@@ -392,40 +394,67 @@ def _write_diff(path: Path, expected: np.ndarray, actual: np.ndarray) -> None:
     _write_png(path, diff)
 
 
+def golden_image(name: str, key: str) -> Path:
+    return GOLDEN_DIR / f"{name}.images" / f"{key}.png"
+
+
+def _read_png(path: Path) -> np.ndarray:
+    import matplotlib.image as mpimg
+
+    rgba = (mpimg.imread(path) * 255).round().astype(np.uint8)
+    if rgba.shape[-1] == 3:
+        rgba = np.dstack([rgba, np.full(rgba.shape[:2], 255, dtype=np.uint8)])
+    return rgba
+
+
+def _pixel_difference(before: np.ndarray, after: np.ndarray) -> tuple[int, float]:
+    """(いちばん大きい階調の差, 違う画素の割合)。"""
+    difference = np.abs(before.astype(int) - after.astype(int)).max(axis=2)
+    return int(difference.max()), float((difference > 0).mean())
+
+
 def check_pixels(name: str, images: dict[str, np.ndarray]) -> None:
-    """画素のハッシュを golden/<name>.pixels.json と比べる。ピンした環境でないときは何もしない。"""
+    """画素を golden/ の基準と比べる。ピンした環境でないときは何もしない。
+
+    基準を作った機械ではハッシュで完全一致を求め、ほかの機械では基準の画像との差が許容差に収まればよい。
+    """
     if not pixel_environment_matches():
         return
     hashes = {key: pixel_hash(rgba) for key, rgba in images.items()}
     path = golden_path(f"{name}.pixels")
-    cache_dir = IMAGE_CACHE_DIR / name
     if updating():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_dump(hashes), encoding="utf-8", newline="\n")
         for key, rgba in images.items():
-            _write_png(cache_dir / f"{key}.png", rgba)
+            _write_png(golden_image(name, key), rgba)
         return
     if not path.exists():
         raise AssertionError(f"画素の基準 {path.name} が無い。scripts/update_characterization.py で作る")
     expected = json.loads(path.read_text(encoding="utf-8"))
-    mismatched = sorted(k for k in set(expected) | set(hashes) if expected.get(k) != hashes.get(k))
-    if not mismatched:
-        return
+    exact = numeric_machine_matches()
     out_dir = ARTIFACT_DIR / name
     notes = []
-    for key in mismatched:
+    for key in sorted(k for k in set(expected) | set(hashes) if expected.get(k) != hashes.get(k)):
         if key not in images:
             notes.append(f"- {key}: 描かれなくなった")
             continue
+        detail = ""
+        if key in expected:
+            before = _read_png(golden_image(name, key))
+            if pixel_hash(before) != expected[key]:
+                raise AssertionError(f"基準の画像 {name}/{key} がハッシュと合わない。scripts/update_characterization.py で作り直す")
+            if before.shape != images[key].shape:
+                detail = f": 大きさ {before.shape[:2]} -> {images[key].shape[:2]}"
+            else:
+                level, ratio = _pixel_difference(before, images[key])
+                if not exact and level <= PIXEL_LEVEL_TOL and ratio <= PIXEL_RATIO_TOL:
+                    continue
+                detail = f": 最大の差 {level} 階調、違う画素 {ratio:.3%}"
+                _write_diff(out_dir / f"{key}.diff.png", before, images[key])
         _write_png(out_dir / f"{key}.actual.png", images[key])
-        cached = cache_dir / f"{key}.png"
-        if cached.exists():
-            import matplotlib.image as mpimg
-
-            before = (mpimg.imread(cached) * 255).round().astype(np.uint8)
-            _write_diff(out_dir / f"{key}.diff.png", before, images[key])
-        notes.append(f"~ {key}" if key in expected else f"+ {key}: 基準に無い")
-    raise AssertionError(f"特性テスト {name} の画素が基準と違う(画像は {out_dir}):\n" + "\n".join(notes))
+        notes.append(f"~ {key}{detail}" if key in expected else f"+ {key}: 基準に無い")
+    if notes:
+        raise AssertionError(f"特性テスト {name} の画素が基準と違う(画像は {out_dir}):\n" + "\n".join(notes))
 
 
 # --- 記録する対象ごとの要約 ---
