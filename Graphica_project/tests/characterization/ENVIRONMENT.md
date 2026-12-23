@@ -25,6 +25,13 @@
 - 基準を作った機械で許容差の比較に落ちていないかは `test_recorder.py::test_this_machine_made_the_goldens` が見る
   (`CI` があれば飛ばす)。基準の機械を変えるときは `scripts/update_characterization.py` を `-k` なしで回す。
 
+## 画素の比べ方
+
+基準を作った機械ではハッシュ(`*.pixels.json`)で完全一致を求め、ほかの機械では基準の画像(`*.images/`)との差が、最大 4 階調
+(`PIXEL_LEVEL_TOL`)かつ画素の 0.2%(`PIXEL_RATIO_TOL`)までなら同じとみなす。GitHub の Windows ランナーのうち AMD の Zen 5
+(Family 26 Model 2)だけ、同じ機械でも実行ごとに対数軸とヒートマップの画素が揺れる(測った最大は 2 階調、0.033%)。
+Zen 3・Zen 4 と Intel(Ice Lake・Sapphire Rapids)では基準とぴったり一致した。
+
 ## 版
 
 | 項目 | 版 |

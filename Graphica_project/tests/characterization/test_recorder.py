@@ -21,7 +21,6 @@ def _compare_mode(monkeypatch):
 @pytest.fixture
 def golden_in_tmp(tmp_path, monkeypatch):
     monkeypatch.setattr(recorder, "GOLDEN_DIR", tmp_path / "golden")
-    monkeypatch.setattr(recorder, "IMAGE_CACHE_DIR", tmp_path / "cache")
     monkeypatch.setattr(recorder, "ARTIFACT_DIR", tmp_path / "artifacts")
     return tmp_path
 
@@ -163,6 +162,30 @@ def test_pixel_mismatch_writes_actual_and_diff_images(golden_in_tmp, monkeypatch
     out = golden_in_tmp / "artifacts" / "pix"
     assert (out / "light.actual.png").exists()
     assert (out / "light.diff.png").exists()
+
+
+@pytest.mark.parametrize("same_machine, level, count, accepted", [
+    (False, 2, 10, True),       # 別の CPU での揺れ
+    (False, 2, 100, False),     # 薄い差でも、広い範囲なら描画が変わっている
+    (False, 40, 1, False),      # 1 画素でも、はっきり違えば描画が変わっている
+    (True, 1, 1, False),        # 基準を作った機械では完全一致を求める
+])
+def test_small_pixel_differences_are_accepted_only_on_other_machines(golden_in_tmp, monkeypatch, same_machine, level, count,
+                                                                     accepted):
+    monkeypatch.setattr(recorder, "pixel_environment_matches", lambda: True)
+    monkeypatch.setattr(recorder, "numeric_machine_matches", lambda: same_machine)
+    image = np.full((100, 100, 4), 200, dtype=np.uint8)
+    image[..., 3] = 255
+    monkeypatch.setenv(recorder.UPDATE_ENV, "1")
+    recorder.check_pixels("pix", {"light": image})
+    monkeypatch.delenv(recorder.UPDATE_ENV)
+    changed = image.copy()
+    changed.reshape(-1, 4)[:count, 0] += level
+    if accepted:
+        recorder.check_pixels("pix", {"light": changed})
+    else:
+        with pytest.raises(AssertionError, match="最大の差"):
+            recorder.check_pixels("pix", {"light": changed})
 
 
 def test_pixels_are_skipped_outside_the_pinned_environment(golden_in_tmp, monkeypatch):
