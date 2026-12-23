@@ -25,3 +25,8 @@ class GraphicaJSONEncoder(json.JSONEncoder):
         if isinstance(obj, np.ndarray):
             return obj.tolist()
         return super().default(obj)
+
+
+def to_plain_json(value: Any) -> Any:
+    """JSON にして読み直した写し(保存して開き直したのと同じ値)。JSON にできなければ TypeError / ValueError。"""
+    return json.loads(json.dumps(value, cls=GraphicaJSONEncoder))

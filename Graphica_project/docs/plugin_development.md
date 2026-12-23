@@ -148,7 +148,7 @@ Graphica は起動時(1日1回)と **ヘルプ ▸ プラグインの更新を�
 - `version` (必須): プラグイン自身のバージョン文字列(任意の書式。Graphica側は
   中身を検証しません)。
 - `api_version` (必須): このプラグインが対応するGraphicaプラグインAPIの
-  バージョン。現在の値は **`"2.2"`**(`core/plugin_manifest.py` の
+  バージョン。現在の値は **`"2.3"`**(`core/plugin_manifest.py` の
   `PLUGIN_API_VERSION`)。ここが一致しないプラグインは、`__init__.py` を
   importすることすら無く、ロード前に安全にスキップされます。
   **主番号が本体と同じで、小番号が本体以下なら読み込まれます**(下の「版の方針」)。
@@ -182,6 +182,7 @@ Graphica は起動時(1日1回)と **ヘルプ ▸ プラグインの更新を�
 
 | 版 | 増えたもの |
 |---|---|
+| 2.3 | プロジェクトに保存するデータ `ctx.project_data()`・`ctx.set_project_data(data)`、通知 `ctx.on_project_saving(callback)`・`ctx.on_project_loaded(callback)`(「プロジェクトにデータを保存する」) |
 | 2.2 | パネルの部品 `graphica.plugin.ui`(節・スイッチ・選択肢のボタン・テーマの色・知らせ。「プラグイン製パネルのスタイルガイド」) |
 | 2.1 | `ctx.undo_group(description)`、`ctx.set_active_color_palette(name)` |
 | 2.0 | 窓口 `PluginContext`(「1.0 からの移行」) |
@@ -578,6 +579,9 @@ def register(api):
 | `redraw()` | グラフを描き直す |
 | `on_datasets_changed(callback)` | 追加・削除・変更・読み込みのあとに `callback()`。描き直しのたびに呼ばれるので軽くする |
 | `on_selection_changed(callback)` | 選択が変わったら `callback(current_dataset)` |
+| `project_data()` / `set_project_data(data)` | プロジェクトファイル(.gra)に入れる、このプラグインのデータ(2.3)。下の「プロジェクトにデータを保存する」 |
+| `on_project_saving(callback)` | 保存・オートセーブ・未保存の変更の確認の直前に `callback()`(2.3) |
+| `on_project_loaded(callback)` | プロジェクトを開いて中身が入れ替わったら `callback()`(2.3) |
 | `parent_widget` | ダイアログの親にするウィンドウ |
 | `show_message(text, title=None)` / `show_error(text, title=None)` | メッセージ表示(タイトルの既定はプラグイン名) |
 | `data_dir` | このプラグイン専用の書き込み用フォルダ(`%LOCALAPPDATA%\Graphica\plugin_data\<名前>`)。設定やライブラリはここに保存する |
@@ -588,6 +592,39 @@ def register(api):
 
 `Dataset` の中身(`df` や `color` など)を直接書き換えると、Undo もできず再描画もされません。
 変更は `set_dataset_properties()` で行ってください。
+
+### プロジェクトにデータを保存する(プラグイン API 2.3)
+
+表や計測条件など、プロジェクトと一緒に持ち運びたいデータは `set_project_data()` で渡します。
+JSON にできる値(辞書・リスト・文字列・数値・真偽値・`None`、numpy の数値と配列)を1つだけ持てて、
+プラグインごとに分かれています。どのプロジェクトでも使う設定は、今までどおり `data_dir` に保存してください。
+
+```python
+class SheetWindow(QWidget):
+    def __init__(self, ctx):
+        super().__init__(ctx.parent_widget, Qt.WindowType.Window)
+        self._ctx = ctx
+        ctx.on_project_saving(self._store)   # 保存の直前: 編集中の内容を渡す
+        ctx.on_project_loaded(self._load)    # 別のプロジェクトを開いた: 読み直す
+        self._load()
+
+    def _store(self):
+        # 空なら None(何か入れると、空のタブを閉じるときにも保存の確認が出る)
+        self._ctx.set_project_data({"format": 1, "cells": self._cells} if self._cells else None)
+
+    def _load(self):
+        data = self._ctx.project_data() or {}
+        self._cells = data.get("cells", {})
+```
+
+- **画面を開いたままにするプラグインは、2つの通知を両方使ってください。** `on_project_loaded` で読み直さないと、
+  前のプロジェクトの内容を、次の保存で新しいプロジェクトに書いてしまいます。
+- `on_project_saving` は閉じるときの確認でも呼ばれます。変わっていなければ何もせず、ダイアログは出さないでください。
+- 渡した時点で写しを取り、JSON にできるかを確かめます。できなければ `TypeError` / `ValueError` になり、前の値が残ります。
+  辞書のキーは文字列になります。
+- 本体の Undo の対象にはなりません。形を変えるときに備えて、`"format": 1` のような版を自分で入れておくと安全です。
+- プラグインを入れていない Graphica で開いて保存しても、データは残ります。ただし、**2.3 より前の Graphica(v2.7.0 以前)で
+  開いて保存すると消えます**。
 
 ---
 
@@ -694,6 +731,8 @@ def test_hello_menu_action_shows_a_message():
 `datasets=` / `current=` で初期状態を渡し、`messages`(表示したメッセージ)、
 `undo_descriptions`(Undo に積まれた操作)、`redraw_count` で結果を確かめられます。
 `select(dataset)` と `fire_datasets_changed()` で通知を送れるので、パネルの更新も試せます。
+`project_data=` で保存済みのデータを渡し、`save_project()`(保存の直前の通知を送り、書かれるデータを返す)と
+`load_project(data)`(別のプロジェクトを開いたことにする)で、保存と読み込みも試せます。
 
 本番と同じ読み込み経路(manifest の検証 → import → `register(api)`)で確かめるには
 `load_plugin_like_graphica` を使います。相対 import の誤りや `api_version` の不一致は、偽物の API では見つかりません。

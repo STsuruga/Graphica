@@ -13,7 +13,16 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-11-26): v2.7.0(長い名前の見切れ・第2Y軸の目盛・枠の外の切り落とし)を公開した
+## 現在地(2026-12-23): プラグインのデータを .gra に保存する窓口(プラグイン API 2.3)を足した(未リリース)
+
+- P-116 データシート(Excel 互換の表計算、プラグイン開発ハブで計画中)のための本体側の準備(ユーザー決定、2026-12-23)。
+  `ctx.project_data()` / `set_project_data()` / `on_project_saving()` / `on_project_loaded()`。説明は `docs/plugin_development.md` の
+  「プロジェクトにデータを保存する」、仕組みは `CLAUDE.md` の「Plugin data in the project file」。
+- シートだけでグラフの無いタブも、未保存の変更として確認する。
+- **P-116 の開発は、この変更が入った版の公開後**(プラグインは PyPI 版でテストする。それまでは `pip install -e` で試せる)。
+  CHANGELOG の「未リリース」に1件。**リリースはユーザーの指示を待つ。**
+
+## 以前の現在地(2026-11-26): v2.7.0(長い名前の見切れ・第2Y軸の目盛・枠の外の切り落とし)を公開した
 
 - **v2.7.0 を公開済み**(タグ `v2.7.0` = `783f4de`、PR #168)。PyPI に `graphica-plot` 2.7.0(wheel・sdist)、GitHub Releases に
   `Graphica-2.7.0-setup.exe`・`Graphica-windows.zip`・`Graphica-macos.zip`(zip 2つに `LICENSE` と `THIRD_PARTY_LICENSES.md`)。
