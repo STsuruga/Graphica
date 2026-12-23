@@ -1,5 +1,4 @@
 """データファイルの読み込みの流れ: ドロップ・複数ファイルの待ち行列・バックグラウンドの読み込み・列の選択・Excel のシート・フォルダからの一括読み込み・クリップボード。"""
-import io
 import logging
 import os
 import pandas as pd
@@ -12,7 +11,8 @@ from graphica.gui import dialog_dirs
 from graphica.gui.dialogs import ColumnPreviewDialog, ExcelMultiSheetDialog, FolderImportDialog
 from graphica.gui.task_runner import TaskRunner
 from graphica.models.project import PROJECT_FILE_EXTENSIONS
-from graphica.gui.workers import BUILTIN_DATA_FILE_EXTENSIONS, excel_engine_for, is_excel_file, load_data_file_task
+from graphica.gui.workers import (BUILTIN_DATA_FILE_EXTENSIONS, excel_engine_for, is_excel_file, load_data_file_task,
+                                  read_excel_sheet, read_pasted_text)
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -177,7 +177,7 @@ def import_loaded_dataframe(app, df, file_path):
             preview_name = dataset_name
         else:
             try:
-                sheet_df = pd.read_excel(file_path, sheet_name=sheet_name, engine=excel_engine_for(file_path))
+                sheet_df = read_excel_sheet(file_path, sheet_name=sheet_name)
             except Exception as e:
                 logger.exception("シート「%s」の読み込みに失敗しました", sheet_name)
                 notify.warning(app, "読み込みエラー", f"シート「{sheet_name}」の読み込みに失敗しました:\n{e}")
@@ -233,6 +233,7 @@ def import_loaded_dataframe(app, df, file_path):
         new_dataset = Dataset(
             name=preview_name, df=final_df, x_col_name=x_col, y_col_name=y_col,
             source_file=os.path.abspath(file_path), source_sheet=source_sheet,
+            source_read_settings=preview_dialog.get_read_settings(),
         )
         add_imported_dataset(app, new_dataset, target_folder)
         added_count += 1
@@ -310,10 +311,8 @@ def on_paste_data_from_clipboard(app):
         notify.information(app, "クリップボードから貼り付け", "クリップボードにテキストデータがありません。")
         return
 
-    from graphica.gui.workers import detect_clipboard_delimiter
-    delimiter = detect_clipboard_delimiter(text)
     try:
-        df = pd.read_csv(io.StringIO(text), sep=delimiter, engine='python')
+        df = read_pasted_text(text)
     except Exception as e:
         logger.exception("クリップボードの内容を表として読めませんでした")
         notify.warning(
@@ -329,7 +328,7 @@ def on_paste_data_from_clipboard(app):
     app._clipboard_paste_counter = getattr(app, '_clipboard_paste_counter', 0) + 1
     dataset_name = f"クリップボード貼り付け {app._clipboard_paste_counter}"
 
-    preview_dialog = ColumnPreviewDialog(df, dataset_name, app, file_path=None)
+    preview_dialog = ColumnPreviewDialog(df, dataset_name, app, pasted_text=text)
     if preview_dialog.exec() != QDialog.DialogCode.Accepted:
         app.statusBar().showMessage("貼り付けをキャンセルしました", 3000)
         return
