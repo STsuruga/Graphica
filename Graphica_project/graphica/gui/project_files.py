@@ -155,11 +155,14 @@ def document_title(app):
 
 def has_unsaved_changes(app):
     """データセットもプラグインのデータも無く、ファイルとも対応していない新しいタブは False。"""
-    app._sync_project_from_ui()
-    if not app.project.datasets and not app.project.plugin_data and not app._current_project_path:
-        return False
+    if not app.project.datasets and not app._current_project_path:
+        # プラグインの画面にだけ内容があるかもしれない
+        app._notify_plugins_project_saving()
+        if not app.project.plugin_data:
+            return False
     if app._saved_content_fingerprint is None:
         return True
+    app._sync_project_from_ui()
     return app.project.content_fingerprint() != app._saved_content_fingerprint
 
 
