@@ -11,11 +11,13 @@ FakeGraphicaPluginAPI は本物の GraphicaPluginAPI と同じ公開メソッド
 重複登録は同じく ValueError にする(偽物だけ通るとテストが通っても本体で失敗する)。
 tests/test_plugin_api_contract.py が両者のシグネチャの一致を確かめている。
 """
+import copy
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from graphica.core.color_palettes import BUILTIN_PALETTES, default_color_cycle, known_palette_names, normalize_palettes
+from graphica.core.json_utils import to_plain_json
 from graphica.core.named_colors import add_named_color
 from graphica.core.plugin_context import PluginContext
 from graphica.core.plugin_types import PluginMenuAction
@@ -111,6 +113,7 @@ class FakePluginContext(PluginContext):
         data_dir (str | None): 省略時は一時フォルダを作る。
         named_colors (list[dict] | None) / color_palettes (dict | None) / color_cycle (list[str] | None):
             色の初期値。
+        project_data (Any): 開いているプロジェクトに入っている、このプラグインのデータ。
 
     Attributes:
         messages (list[tuple]): 表示したメッセージ ("info" または "error", タイトル, 本文)。
@@ -123,7 +126,8 @@ class FakePluginContext(PluginContext):
     def __init__(self, datasets: "list[Dataset] | None" = None, current: "Dataset | None" = None,
                  selected: "list[Dataset] | None" = None, plugin_name: str = "test_plugin",
                  data_dir: str | None = None, named_colors: list[dict[str, str]] | None = None,
-                 color_palettes: dict[str, list[str]] | None = None, color_cycle: list[str] | None = None) -> None:
+                 color_palettes: dict[str, list[str]] | None = None, color_cycle: list[str] | None = None,
+                 project_data: Any = None) -> None:
         self._datasets = list(datasets or [])
         self._current = current
         self._selected = list(selected) if selected is not None else ([current] if current else [])
@@ -134,6 +138,9 @@ class FakePluginContext(PluginContext):
         self._color_cycle = list(color_cycle or ["#1f77b4", "#ff7f0e", "#2ca02c"])
         self._datasets_changed_callbacks: list[Callable[[], Any]] = []
         self._selection_changed_callbacks: list[Callable[[Dataset | None], Any]] = []
+        self._project_data = to_plain_json(project_data)
+        self._project_saving_callbacks: list[Callable[[], Any]] = []
+        self._project_loaded_callbacks: list[Callable[[], Any]] = []
         self.messages: list[tuple[str, str, str]] = []  # ("info" / "error", タイトル, 本文)
         self.undo_descriptions: list[str | None] = []
         self.redraw_count = 0
@@ -202,6 +209,33 @@ class FakePluginContext(PluginContext):
         self._selected = [dataset] if dataset is not None else []
         for callback in list(self._selection_changed_callbacks):
             callback(dataset)
+
+    def project_data(self) -> Any:
+        return copy.deepcopy(self._project_data)
+
+    def set_project_data(self, data: Any) -> None:
+        self._project_data = to_plain_json(data)
+
+    def on_project_saving(self, callback: Callable[[], Any]) -> None:
+        self._project_saving_callbacks.append(callback)
+
+    def on_project_loaded(self, callback: Callable[[], Any]) -> None:
+        self._project_loaded_callbacks.append(callback)
+
+    def save_project(self) -> Any:
+        """テスト用: 保存の直前の通知を送り、ファイルに書かれるこのプラグインのデータを返す。"""
+        for callback in list(self._project_saving_callbacks):
+            callback()
+        return self.project_data()
+
+    def load_project(self, project_data: Any = None, datasets: "list[Dataset] | None" = None) -> None:
+        """テスト用: 別のプロジェクトを開いたことにし、通知を送る。"""
+        self._project_data = to_plain_json(project_data)
+        self._datasets = list(datasets or [])
+        self._current = None
+        self._selected = []
+        for callback in list(self._project_loaded_callbacks):
+            callback()
 
     @property
     def parent_widget(self) -> Any:

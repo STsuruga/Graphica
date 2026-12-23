@@ -1,5 +1,5 @@
 """
-プラグインが本体を操作するための窓口(プラグイン API 2.1)。
+プラグインが本体を操作するための窓口(プラグイン API 2.3)。
 
 メニューの callback とパネルの widget_factory が受け取る。1つのタブと1つのプラグインの
 組ごとに1つ作られるので、どのメソッドも「そのタブ」を相手にする(複数タブでも取り違えない)。
@@ -102,6 +102,52 @@ class PluginContext:
 
         Args:
             callback (callable): Dataset | None を1つ受け取る。
+        """
+        raise NotImplementedError
+
+    # --- プロジェクトに保存するデータ ---
+
+    def project_data(self) -> Any:
+        """
+        プロジェクトファイル(.gra)に入っている、このプラグインのデータ(API 2.3)。
+
+        Returns:
+            Any: set_project_data() で渡した値の写し。無ければ None。書き換えても本体は変わらない。
+        """
+        raise NotImplementedError
+
+    def set_project_data(self, data: Any) -> None:
+        """
+        このプラグインのデータを、プロジェクトの一部として持たせる(API 2.3)。ファイルに書かれるのは次の保存のとき。
+        前の値は丸ごと置き換わる。本体の Undo の対象にはならない。
+
+        Args:
+            data: JSON にできる値(dict / list / str / 数値 / bool / None と numpy の数値・配列)。辞書のキーは
+                文字列になる。None を渡すと消える(空のときは None にする。何か入っていると未保存の確認の対象になる)。
+        Raises:
+            TypeError: JSON にできない値が含まれる(前の値はそのまま残る)。
+            ValueError: 自分自身を含む入れ子になっている(同上)。
+        """
+        raise NotImplementedError
+
+    def on_project_saving(self, callback: Callable[[], Any]) -> None:
+        """
+        保存・オートセーブ・未保存の変更の確認の直前に callback() を呼ぶ(API 2.3)。
+        画面にしか無い編集中の内容を、ここで set_project_data() に渡す。
+        閉じるときの確認でも呼ばれるので、変わっていなければ何もせず、ダイアログは出さない。
+
+        Args:
+            callback (callable): 引数なし。
+        """
+        raise NotImplementedError
+
+    def on_project_loaded(self, callback: Callable[[], Any]) -> None:
+        """
+        プロジェクトを開いて中身が入れ替わったら callback() を呼ぶ(API 2.3。オートセーブからの復元も含む)。
+        project_data() を読み直して画面を作り直す。そうしないと、前のプロジェクトの内容を次の保存で書いてしまう。
+
+        Args:
+            callback (callable): 引数なし。
         """
         raise NotImplementedError
 

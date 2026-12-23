@@ -18,7 +18,7 @@ from graphica.core.plugin_manifest import PLUGIN_API_VERSION
 from graphica.core.plugin_types import AnalysisResult, PluginMenuAction
 
 SNAPSHOT = {
-    "version": "2.2",
+    "version": "2.3",
     "graphica.plugin": ["AnalysisResult", "Dataset", "GraphicaPluginAPI", "PLUGIN_API_VERSION",
                         "PluginContext", "PluginExecutionError"],
     "graphica.plugin.testing": ["FakeGraphicaPluginAPI", "FakePluginContext", "PluginInstallError",
@@ -53,14 +53,18 @@ SNAPSHOT = {
         "datasets": [],
         "named_colors": [],
         "on_datasets_changed": ["callback"],
+        "on_project_loaded": ["callback"],
+        "on_project_saving": ["callback"],
         "on_selection_changed": ["callback"],
         "parent_widget": "property",
+        "project_data": [],
         "redraw": [],
         "selected_datasets": [],
         "set_active_color_palette": ["name"],
         "set_color_palettes": ["palettes"],
         "set_dataset_properties": ["dataset", "values", "description"],
         "set_named_colors": ["entries"],
+        "set_project_data": ["data"],
         "show_error": ["text", "title"],
         "show_message": ["text", "title"],
         "undo_group": ["description"],
