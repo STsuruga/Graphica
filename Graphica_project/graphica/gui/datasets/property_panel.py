@@ -497,6 +497,9 @@ class DatasetPropertyPanel:
 
         old_values = {'data_kind': dataset.data_kind}
         new_values = {'data_kind': new_data_kind}
+        if new_data_kind == '2d_grid':
+            old_values['grid_keep_gaps'] = dataset.grid_keep_gaps
+            new_values['grid_keep_gaps'] = True
         if new_data_kind == '2d_grid' and not dataset.z_col_name:
             candidates = [
                 c for c in dataset.df.columns

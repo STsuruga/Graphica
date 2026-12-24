@@ -205,6 +205,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,

@@ -119,7 +119,7 @@ class Dataset:
         version = self.__dict__.get('_version', 0)
         cache_key = (
             version, self.x_col_name, self.y_col_name, self.z_col_name,
-            self.grid_interp_method, resolution_key,
+            self.grid_interp_method, resolution_key, self.grid_keep_gaps,
         )
         if self.__dict__.get('_z_grid_cache_key') != cache_key:
             df = self.visible_df
@@ -131,6 +131,7 @@ class Dataset:
                         df[self.x_col_name].values, df[self.y_col_name].values,
                         df[self.z_col_name].values,
                         interp_method=self.grid_interp_method, resolution=resolution_key,
+                        keep_gaps=self.grid_keep_gaps,
                     )
                 except GridDataError:
                     grid = None
@@ -264,6 +265,8 @@ class Dataset:
     grid_interp_method: str = field(default='linear')
     # [nx, ny]、None なら自動。JSON で tuple が list になるので最初から list
     grid_resolution: list | None = field(default=None)
+    # 点が欠けた格子で、欠けた所だけを空ける。False は全体を補間し直す(前の版で作ったマップの見た目)
+    grid_keep_gaps: bool = field(default=False)
     # vmin / vmax が None ならデータの最小・最大
     colormap: str = field(default='viridis')
     vmin: float | None = field(default=None)

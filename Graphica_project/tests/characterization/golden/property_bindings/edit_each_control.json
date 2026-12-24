@@ -350,7 +350,7 @@
   },
   {
    "edit": "data_2d_checkbox",
-   "changed": "[{\"data_kind\": \"2d_grid\", \"z_col_name\": \"yerr\"}, {}]",
+   "changed": "[{\"data_kind\": \"2d_grid\", \"z_col_name\": \"yerr\", \"grid_keep_gaps\": true}, {}]",
    "undo_added": [
     "2Dグリッドデータの切り替え"
    ],

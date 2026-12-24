@@ -1,6 +1,6 @@
 """(x, y, z) の点から 2D マップの格子を作る。GUI には依存しない。
 
-(x, y) が完全な格子なら pivot でそのまま並べ(is_regular=True、値を変えない)、そうでなければ griddata で補間する。
+(x, y) が格子なら pivot でそのまま並べ(is_regular=True、値を変えない)、そうでなければ griddata で補間する。
 """
 import numpy as np
 import pandas as pd
@@ -11,6 +11,10 @@ from typing import Any
 SLICE_AXIS_ALIGNMENT_TOLERANCE = 0.01
 
 GRID_INTERP_METHODS = ('linear', 'cubic', 'nearest')
+
+
+# 格子の点のうち、これ以上に値があれば「点が欠けた格子」とみなす。散らばった点では、点数分の1しか埋まらない
+_LEAST_FILLED = 0.5
 
 
 class GridDataError(ValueError):
@@ -27,11 +31,26 @@ def is_regular_grid(x: Any, y: Any) -> bool:
     return len(pairs) == len(x)
 
 
+def _is_grid_with_gaps(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> bool:
+    columns, rows = len(np.unique(x)), len(np.unique(y))
+    if columns < 2 or rows < 2 or len(set(zip(x.tolist(), y.tolist()))) < len(x):
+        return False
+    return bool(np.count_nonzero(~np.isnan(z)) >= _LEAST_FILLED * columns * rows)
+
+
+def _arranged(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> dict[str, Any]:
+    x_grid, y_grid = np.unique(x), np.unique(y)
+    pivot = pd.DataFrame({'x': x, 'y': y, 'z': z}).pivot(index='y', columns='x', values='z')
+    return {'x_grid': x_grid, 'y_grid': y_grid, 'z_grid': pivot.reindex(index=y_grid, columns=x_grid).values,
+            'is_regular': True}
+
+
 def compute_z_grid(x: Any, y: Any, z: Any, interp_method: str = 'linear',
-                   resolution: tuple[int, int] | list[int] | None = None) -> dict[str, Any]:
+                   resolution: tuple[int, int] | list[int] | None = None, keep_gaps: bool = False) -> dict[str, Any]:
     """{'x_grid', 'y_grid'(ソート済みの1次元), 'z_grid'(shape=(len(y), len(x))、データの無い所は nan), 'is_regular'}。
 
     resolution=(nx, ny) は補間するときだけ使う(None なら点の数から決める)。interp_method も補間のときだけ。
+    keep_gaps なら、点が欠けた格子を補間せず、欠けた所だけを nan にする。
     """
     if interp_method not in GRID_INTERP_METHODS:
         raise GridDataError(f"不明な補間方法です: {interp_method}")
@@ -40,6 +59,11 @@ def compute_z_grid(x: Any, y: Any, z: Any, interp_method: str = 'linear',
     y = np.asarray(y, dtype=float)
     z = np.asarray(z, dtype=float)
 
+    if keep_gaps:
+        placed = ~(np.isnan(x) | np.isnan(y))
+        if _is_grid_with_gaps(x[placed], y[placed], z[placed]):
+            return _arranged(x[placed], y[placed], z[placed])
+
     valid = ~(np.isnan(x) | np.isnan(y) | np.isnan(z))
     x, y, z = x[valid], y[valid], z[valid]
 
@@ -47,16 +71,7 @@ def compute_z_grid(x: Any, y: Any, z: Any, interp_method: str = 'linear',
         raise GridDataError("有効なデータ点がありません(すべて欠損値です)。")
 
     if is_regular_grid(x, y):
-        x_grid = np.unique(x)
-        y_grid = np.unique(y)
-        pivot = pd.DataFrame({'x': x, 'y': y, 'z': z}).pivot(index='y', columns='x', values='z')
-        pivot = pivot.reindex(index=y_grid, columns=x_grid)
-        return {
-            'x_grid': x_grid,
-            'y_grid': y_grid,
-            'z_grid': pivot.values,
-            'is_regular': True,
-        }
+        return _arranged(x, y, z)
 
     if resolution is None:
         n = max(int(np.sqrt(len(x)) * 2), 10)
