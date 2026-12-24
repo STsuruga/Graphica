@@ -30,6 +30,7 @@ from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
 from graphica.gui.theme import apply_form_spacing
+from graphica.gui.widgets.number_field import NumberField
 
 logger = logging.getLogger(__name__)
 
@@ -108,17 +109,13 @@ class FitDialog(QDialog):
         layout.addWidget(self.range_checkbox)
 
         range_form = QFormLayout()
-        self.range_min_spinbox = QDoubleSpinBox()
-        self.range_min_spinbox.setRange(-1e12, 1e12)
-        self.range_min_spinbox.setDecimals(6)
+        self.range_min_spinbox = NumberField()
         self.range_min_spinbox.setEnabled(False)
         if x_min is not None:
             self.range_min_spinbox.setValue(x_min)
         range_form.addRow("最小X", self.range_min_spinbox)
 
-        self.range_max_spinbox = QDoubleSpinBox()
-        self.range_max_spinbox.setRange(-1e12, 1e12)
-        self.range_max_spinbox.setDecimals(6)
+        self.range_max_spinbox = NumberField()
         self.range_max_spinbox.setEnabled(False)
         if x_max is not None:
             self.range_max_spinbox.setValue(x_max)
@@ -213,9 +210,7 @@ class FitDialog(QDialog):
             name_item.setFlags(name_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.param_table.setItem(row, 0, name_item)
 
-            value_spin = QDoubleSpinBox()
-            value_spin.setRange(-1e12, 1e12)
-            value_spin.setDecimals(6)
+            value_spin = NumberField()
             value_spin.blockSignals(True)
             value_spin.setValue(1.0)
             value_spin.blockSignals(False)
@@ -225,6 +220,10 @@ class FitDialog(QDialog):
             value_spin.valueChanged.connect(
                 lambda _v, w=value_spin: w.setProperty("_user_overridden", True)
             )
+            # 最初に見えている値と同じ値を打っても、valueChanged は出ない
+            value_spin.lineEdit().textEdited.connect(
+                lambda _t, w=value_spin: w.setProperty("_user_overridden", True)
+            )
             self.param_table.setCellWidget(row, 1, value_spin)
 
             fixed_check = QCheckBox()
@@ -233,16 +232,12 @@ class FitDialog(QDialog):
             range_check = QCheckBox()
             self.param_table.setCellWidget(row, 3, range_check)
 
-            min_spin = QDoubleSpinBox()
-            min_spin.setRange(-1e12, 1e12)
-            min_spin.setDecimals(6)
+            min_spin = NumberField()
             min_spin.setValue(-1e12)
             min_spin.setEnabled(False)
             self.param_table.setCellWidget(row, 4, min_spin)
 
-            max_spin = QDoubleSpinBox()
-            max_spin.setRange(-1e12, 1e12)
-            max_spin.setDecimals(6)
+            max_spin = NumberField()
             max_spin.setValue(1e12)
             max_spin.setEnabled(False)
             self.param_table.setCellWidget(row, 5, max_spin)
@@ -405,9 +400,7 @@ class MultiPeakFitDialog(QDialog):
         row = self.guess_table.rowCount()
         self.guess_table.insertRow(row)
         for col, value in enumerate((center, height, width)):
-            spin = QDoubleSpinBox()
-            spin.setRange(-1e12, 1e12)
-            spin.setDecimals(6)
+            spin = NumberField()
             spin.setValue(float(value))
             self.guess_table.setCellWidget(row, col, spin)
 
