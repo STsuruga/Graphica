@@ -6,6 +6,7 @@ from graphica.gui import notify
 from graphica.gui import motion
 from graphica.gui import dialog_dirs
 from graphica.gui import app_settings
+from graphica.core.atomic_write import write_text_atomically
 from graphica.gui import theme
 from graphica.gui.builders import canvas_area
 from graphica.gui.theme_color import normalize_hex
@@ -231,8 +232,7 @@ class ProjectIOMixin:
         }
 
         try:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(template_data, f, indent=4, ensure_ascii=False)
+            write_text_atomically(file_path, json.dumps(template_data, indent=4, ensure_ascii=False))
         except Exception as e:
             notify.warning(self, "保存エラー", f"テンプレートの保存中にエラーが発生しました:\n{e}")
             logger.exception("テンプレートの保存中にエラー")
@@ -346,8 +346,7 @@ class ProjectIOMixin:
 
         payload = {'format_version': SETTINGS_EXPORT_FORMAT_VERSION, 'settings': exported}
         try:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(payload, f, indent=4, ensure_ascii=False)
+            write_text_atomically(file_path, json.dumps(payload, indent=4, ensure_ascii=False))
             notify.information(self, "設定・スタイルをエクスポート", f"エクスポートしました:\n{file_path}")
         except Exception as e:
             notify.warning(self, "保存エラー", f"設定のエクスポート中にエラーが発生しました:\n{e}")

@@ -3,13 +3,25 @@ import os
 import secrets
 import shutil
 import time
+from typing import Any
 
 # 同期アプリやウイルス対策ソフトが一瞬だけ開いていることがある
 _REPLACE_RETRY_SECONDS = (0.05, 0.1, 0.2, 0.4)
 
 
 def write_text_atomically(path: str, text: str) -> None:
-    """text を UTF-8 で path に書く。失敗したら例外にし、path は書く前のまま残す。"""
+    """text を UTF-8 で path に書く(改行は OS のもの)。失敗したら例外にし、path は書く前のまま残す。"""
+    write_bytes_atomically(path, text.replace('\n', os.linesep).encode('utf-8'))
+
+
+def write_csv_atomically(path: str, table: Any) -> None:
+    """DataFrame を CSV で path に書く。失敗したときは write_text_atomically と同じ。"""
+    # utf-8-sig でないと、Excel で開いたとき日本語が化ける
+    write_bytes_atomically(path, table.to_csv(index=False).encode('utf-8-sig'))
+
+
+def write_bytes_atomically(path: str, data: bytes) -> None:
+    """data を path に書く。失敗したら例外にし、path は書く前のまま残す。"""
     # リンクに置き換えると、リンクが普通のファイルになって元のファイルが更新されない
     target = os.path.realpath(path) if os.path.islink(path) else path
     exists = os.path.exists(target)
@@ -20,8 +32,8 @@ def write_text_atomically(path: str, text: str) -> None:
     # 置き換えが一瞬で済むのは同じドライブの中だけ。~ で始まり .tmp で終わる名前は、Dropbox が同期しない
     temporary = os.path.join(os.path.dirname(target), f"~graphica-{secrets.token_hex(4)}.tmp")
     try:
-        with open(temporary, 'x', encoding='utf-8') as f:
-            f.write(text)
+        with open(temporary, 'xb') as f:
+            f.write(data)
             f.flush()
             os.fsync(f.fileno())
         if exists:
@@ -30,7 +42,7 @@ def write_text_atomically(path: str, text: str) -> None:
     except OSError as error:
         if error.filename == temporary:
             # 利用者が知らない一時ファイルの名前を、エラーの文に出さない
-            error.filename, error.filename2 = path, None
+            raise OSError(error.errno, error.strerror, path) from error
         raise
     finally:
         # 置き換えた後は、もう無い
