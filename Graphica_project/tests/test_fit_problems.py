@@ -11,7 +11,7 @@ from graphica.core.dataset import Dataset
 from graphica.core.fit_models import BUILTIN_FIT_MODELS
 from graphica.core.fit_quality import fit_problems
 from graphica.gui.main_window import PlotterApp
-from tests.test_fit_scales import KNOWN_SCALE_FAILURES, SCALE_CASES, TRUE_PARAMS, scale_case_is_correct
+from tests.test_fit_scales import SCALE_CASES, TRUE_PARAMS
 
 _LABELS = {m.model_id: m.menu_label for m in BUILTIN_FIT_MODELS}
 _FUNCTIONS = {m.model_id: m.func for m in BUILTIN_FIT_MODELS}
@@ -37,15 +37,14 @@ def _noisy(model_id, noise=0.01):
 
 @pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize("model_id", list(TRUE_PARAMS))
-def test_every_wrong_fit_of_the_unit_table_is_reported_and_no_right_one_is(model_id):
+def test_no_right_fit_of_the_unit_table_is_reported(model_id):
     clean = _FUNCTIONS[model_id](X, *TRUE_PARAMS[model_id])
     noise = np.random.default_rng(1).normal(0, 0.01 * np.ptp(clean), len(X))
     for model, x_scale, y_scale in SCALE_CASES:
         if model != model_id:
             continue
         reasons, _ = _problems(X * x_scale, (clean + noise) * y_scale, model_id)
-        assert bool(reasons) == ((model, x_scale, y_scale) in KNOWN_SCALE_FAILURES), (x_scale, y_scale, reasons)
-        assert bool(reasons) != scale_case_is_correct(model, x_scale, y_scale)
+        assert reasons == [], (x_scale, y_scale)
 
 
 def test_worse_than_the_mean():
@@ -55,10 +54,11 @@ def test_worse_than_the_mean():
 
 
 def test_stuck_at_the_start():
-    # 単位のために傾きの変化が小さすぎ、出発点で止まる(外れ値に強い方法は反復計算のまま)
-    x = X * 1e-6
-    reasons, result = _problems(x, 2e6 * X + 1, "power")
-    assert any(STUCK in reason for reason in reasons), result["params"]
+    # 初期値の率が大きすぎて、どの係数を少し動かしても曲線がほとんど変わらない
+    result = calculate_curve_fit(X, 3 * np.exp(-X), "カスタム数式...", custom_formula="a*exp(b*x)",
+                                 p0_overrides={"a": 1.0, "b": -1e4})
+    reasons = fit_problems({"problems": result["problems"]})
+    assert any(STUCK in reason for reason in reasons), result["popt"]
 
 
 def test_starting_from_the_answer_is_not_stuck():

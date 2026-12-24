@@ -37,6 +37,10 @@ def _poly3(x: Any, a: float, b: float, c: float, d: float) -> Any:
     return a * x**3 + b * x**2 + c * x + d
 
 
+def _logarithm_basis(x: Any) -> list[Any]:
+    return [np.log(x), np.ones_like(x)]
+
+
 def _polynomial_basis(degree: int) -> Callable[[Any], list[Any]]:
     def basis(x: Any) -> list[Any]:
         return [x ** power for power in range(degree, -1, -1)]
@@ -219,36 +223,45 @@ class FitModel:
     check_data: Callable[[Any], None] | None = None   # 使えないデータなら ValueError
     # 係数について1次の式のとき、各係数に掛かる値(param_names の順)。あれば反復せずに解く
     basis: Callable[[Any], list[Any]] | None = None
+    # 各係数の単位が X と Y の何乗か(param_names の順)。大きさをそろえて解くために使う
+    units: tuple[tuple[int, int], ...] | None = None
 
+
+_X, _Y, _PER_X, _PLAIN = (1, 0), (0, 1), (-1, 0), (0, 0)
 
 # 判定の順。ダイアログの並びは MENU_ORDER。
 BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
     FitModel("linear", "線形", "線形 (y = ax + b)", ("a", "b"), _linear, _p0_linear,
-             basis=_polynomial_basis(1)),
+             basis=_polynomial_basis(1), units=((-1, 1), _Y)),
     FitModel("poly2", "2次多項式", "2次多項式 (y = ax^2 + bx + c)", ("a", "b", "c"), _poly2, _p0_poly2,
-             basis=_polynomial_basis(2)),
+             basis=_polynomial_basis(2), units=((-2, 1), (-1, 1), _Y)),
     FitModel("poly3", "3次多項式", "3次多項式 (y = ax^3 + bx^2 + cx + d)", ("a", "b", "c", "d"), _poly3, _p0_poly3,
-             basis=_polynomial_basis(3)),
+             basis=_polynomial_basis(3), units=((-3, 1), (-2, 1), (-1, 1), _Y)),
     FitModel("two_exponentials", "2成分指数", "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)", ("a1", "b1", "a2", "b2", "c"),
-             _two_exponentials, _p0_two_exponentials),
-    FitModel("exponential", "指数関数", "指数関数 (y = a * exp(bx))", ("a", "b"), _exponential, _p0_exponential),
+             _two_exponentials, _p0_two_exponentials, units=(_Y, _PER_X, _Y, _PER_X, _Y)),
+    FitModel("exponential", "指数関数", "指数関数 (y = a * exp(bx))", ("a", "b"), _exponential, _p0_exponential,
+             units=(_Y, _PER_X)),
     FitModel("logarithmic", "対数", "対数 (y = a * ln(x) + b)", ("a", "b"), _logarithmic, _p0_logarithmic,
-             _require_positive_x("対数フィットは X > 0 のデータにのみ使用できます。")),
+             _require_positive_x("対数フィットは X > 0 のデータにのみ使用できます。"),
+             basis=_logarithm_basis, units=(_Y, _Y)),
     FitModel("power", "べき乗", "べき乗 (y = a * x^b)", ("a", "b"), _power, _p0_power,
-             _require_positive_x("べき乗フィットは X > 0 のデータにのみ使用できます。")),
+             _require_positive_x("べき乗フィットは X > 0 のデータにのみ使用できます。"),
+             units=((-1, 1), _PLAIN)),  # a の単位は b で変わる。出発点の b = 1 のときのもの
     FitModel("gaussian", "ガウシアン", "ガウシアン (y = a * exp(-(x-b)^2 / (2c^2)) + d)", ("a", "b", "c", "d"),
-             _gaussian, _p0_gaussian),
+             _gaussian, _p0_gaussian, units=(_Y, _X, _X, _Y)),
     FitModel("lorentzian", "ローレンツ", "ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)", ("a", "b", "c", "d"),
-             _lorentzian, _p0_lorentzian),
+             _lorentzian, _p0_lorentzian, units=(_Y, _X, _X, _Y)),
     FitModel("pseudo_voigt", "擬似フォークト", "擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
-             ("a", "b", "c", "eta", "d"), _pseudo_voigt, _p0_pseudo_voigt),
+             ("a", "b", "c", "eta", "d"), _pseudo_voigt, _p0_pseudo_voigt,
+             units=(_Y, _X, _X, _PLAIN, _Y)),
     FitModel("voigt", "フォークト", "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
-             ("a", "b", "sigma", "gamma", "d"), _voigt, _p0_voigt),
+             ("a", "b", "sigma", "gamma", "d"), _voigt, _p0_voigt, units=((1, 1), _X, _X, _X, _Y)),
     FitModel("boltzmann_sigmoid", "ボルツマン", "ボルツマンシグモイド (y = a2 + (a1-a2) / (1 + exp((x-x0)/dx)))",
-             ("a1", "a2", "x0", "dx"), _boltzmann_sigmoid, _p0_boltzmann_sigmoid),
-    FitModel("sigmoid", "シグモイド", "シグモイド (y = a / (1 + exp(-b(x-c))))", ("a", "b", "c"), _sigmoid, _p0_sigmoid),
+             ("a1", "a2", "x0", "dx"), _boltzmann_sigmoid, _p0_boltzmann_sigmoid, units=(_Y, _Y, _X, _X)),
+    FitModel("sigmoid", "シグモイド", "シグモイド (y = a / (1 + exp(-b(x-c))))", ("a", "b", "c"), _sigmoid, _p0_sigmoid,
+             units=(_Y, _PER_X, _X)),
     FitModel("hill", "ヒル", "ヒルの式 (y = vmax*x^n / (k^n + x^n))", ("vmax", "k", "n"), _hill, _p0_hill,
-             _require_non_negative_x),
+             _require_non_negative_x, units=(_Y, _X, _PLAIN)),
 )
 
 MENU_ORDER: tuple[str, ...] = (
@@ -299,6 +312,7 @@ class ResolvedFitModel:
     initial_guess: Callable[[Any, Any], list[Any]]
     check_data: Callable[[Any], None] | None = None
     basis: Callable[[Any], list[Any]] | None = None
+    units: tuple[tuple[int, int], ...] | None = None
 
 
 def _custom_formula_or_raise(custom_formula: str | None) -> str:
@@ -376,7 +390,7 @@ def resolve_fit_model(fit_type: str, custom_formula: str | None,
                                 lambda x, y: [1.0] * len(params))
     if kind == "builtin":
         return ResolvedFitModel(list(target.param_names), target.func, target.initial_guess, target.check_data,
-                                target.basis)
+                                target.basis, target.units)
     entry = plugin_functions[target]
     return ResolvedFitModel(entry["params"], entry["func"], _plugin_initial_guess(entry))
 
