@@ -177,6 +177,7 @@
    "x_secondary_axis_source_unit": "none",
    "x_secondary_axis_target_unit": "none",
    "y_autoscale": true,
+   "y_autoscale_margin": true,
    "y_min": 0.0,
    "y_max": 0.0,
    "y_log": false,

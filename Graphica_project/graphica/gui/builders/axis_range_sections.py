@@ -12,7 +12,7 @@ from graphica.gui.widgets import ComboMirror, SegmentedControl
 
 # 節: (キー, 見出し, 移す行(その行の名前か欄の属性の名前、並び順))。{a} は軸の接頭辞(x / y)
 _AXIS_SECTIONS = (
-    ("range", "範囲", ("ui.{a}_autoscale_checkbox", "ui.{a}_min_label", "ui.{a}_max_label",
+    ("range", "範囲", ("ui.{a}_autoscale_checkbox", "{a}_autoscale_margin_checkbox", "ui.{a}_min_label", "ui.{a}_max_label",
                        "{a}_view_range_button", "ui.{a}_log_checkbox", "{a}_log_note", "ui.{a}_invert_checkbox")),
     ("ticks", "目盛", ("{a}_ticks_visible_checkbox", "ui.{a}_major_tick_label", "ui.{a}_major_tick_interval_label",
                        "ui.{a}_minor_ticks_visible_checkbox", "ui.{a}_minor_tick_interval_label",
@@ -20,6 +20,7 @@ _AXIS_SECTIONS = (
     ("tick_labels", "目盛の数値", ("{a}_tick_labels_visible_checkbox", "{a}_tick_format_label",
                                    "{a}_tick_decimals_spinbox")),
 )
+_Y_ONLY_ROWS = ("{a}_autoscale_margin_checkbox",)
 X_UNIT_ROWS = ("x_secondary_axis_source_unit_label", "x_secondary_axis_target_unit_label")
 # 第2Y軸の行(名前の無い行は欄の属性で指す)。並びは主の Y軸の「範囲」「目盛」と同じ
 # 主目盛の決め方(選んだ番号で値を持つ index の束ね)
@@ -41,7 +42,9 @@ def build_axis_range_sections(app):
         for index, (key, title, rows) in enumerate(_AXIS_SECTIONS):
             entry = build_section(tr(title), opened=True, first=(index == 0))
             for name in rows:
-                _move_row(source, entry['form'], ui_mode.resolve(app, name.format(a=axis)))
+                anchor = ui_mode.resolve(app, name.format(a=axis))
+                if anchor is not None or name not in _Y_ONLY_ROWS:
+                    _move_row(source, entry['form'], anchor)
             layout.addWidget(entry['section'])
             app._axis_tab_sections[f"{axis}_{key}"] = entry
 
