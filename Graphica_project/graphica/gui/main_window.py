@@ -519,7 +519,9 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # 画面の既定の状態を最初の軸の設定にする
         default_settings = self._gather_settings_from_ui()
         self.project.all_plot_settings.append(default_settings)
-        self._set_initial_ui_state()
+        # 起動の準備は利用者の操作ではないので、「元に戻す」に入れない
+        with self.panels['axis_settings'].without_undo():
+            self._set_initial_ui_state()
         # 生成物の ui_main_window.py のラベルには末尾に「：」が付いている。.ui が無く作り直せないので、ここで取る
         _strip_trailing_colon_from_labels(self)
 
@@ -550,7 +552,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
         self._update_plot()
         # 環境設定の既定の書式テンプレート(新しいタブはどれも空のプロジェクトから始まる)
-        self._apply_default_style_template()
+        with self.panels['axis_settings'].without_undo():
+            self._apply_default_style_template()
 
         # ドックの配置は前回の状態を戻す(最初のタブだけ。窓の大きさと位置は MainAppWindow が扱う)。
         # 既定の配置の版(DOCK_LAYOUT_VERSION)が保存時と違えば戻さない(戻すと新しい既定が既存の利用者に届かない)。

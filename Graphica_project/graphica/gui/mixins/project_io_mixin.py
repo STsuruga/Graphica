@@ -302,7 +302,8 @@ class ProjectIOMixin:
             self._apply_settings_to_ui_controls({
                 **self._gather_settings_from_ui(),
                 **template_parts(settings, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)})
-            self._on_axis_setting_changed()
+            self.project.all_plot_settings[active] = self._gather_settings_from_ui()
+            self._update_plot_appearance()
             return True
 
         subplot_styles = template_data.get('subplot_styles') or []

@@ -349,8 +349,10 @@ def add_imported_dataset(app, dataset, folder):
     app._style_imported_dataset(dataset)
     app._add_dataset(dataset, folder)
     if first_in_subplot:
-        app.property_panel.maybe_autofill_axis_label(dataset.subplot_target, 'x_label', dataset.x_col_name)
-        app.property_panel.maybe_autofill_axis_label(dataset.subplot_target, 'y_label', dataset.y_col_name)
+        # 読み込みは Undo に積まないので、それに伴うラベルも積まない
+        with app.panels['axis_settings'].without_undo():
+            app.property_panel.maybe_autofill_axis_label(dataset.subplot_target, 'x_label', dataset.x_col_name)
+            app.property_panel.maybe_autofill_axis_label(dataset.subplot_target, 'y_label', dataset.y_col_name)
 
 
 def on_data_load_failed(app, error_message, file_path):

@@ -454,13 +454,18 @@ class DatasetPropertyPanel:
             old_values['y_col_name'] = dataset.y_col_name
             new_values['y_col_name'] = new_y_col
 
-        self._app._push_dataset_property_command(dataset, old_values, new_values, description="プロット列の変更")
-
-        # 描画先の軸ラベルが空なら列名から埋める。軸の設定は Undo の仕組みが別なので Undo には含めない。
-        if 'x_col_name' in new_values:
-            self.maybe_autofill_axis_label(dataset.subplot_target, 'x_label', new_values['x_col_name'])
-        if 'y_col_name' in new_values:
-            self.maybe_autofill_axis_label(dataset.subplot_target, 'y_label', new_values['y_col_name'])
+        if not new_values:
+            return
+        self._app.undo_stack.beginMacro("プロット列の変更")
+        try:
+            self._app._push_dataset_property_command(dataset, old_values, new_values, description="プロット列の変更")
+            # 描画先の軸ラベルが空なら列名から埋める
+            if 'x_col_name' in new_values:
+                self.maybe_autofill_axis_label(dataset.subplot_target, 'x_label', new_values['x_col_name'])
+            if 'y_col_name' in new_values:
+                self.maybe_autofill_axis_label(dataset.subplot_target, 'y_label', new_values['y_col_name'])
+        finally:
+            self._app.undo_stack.endMacro()
 
     def maybe_autofill_axis_label(self, subplot_index, label_key, column_name):
         """
@@ -482,7 +487,9 @@ class DatasetPropertyPanel:
             if not label_edit.text():
                 label_edit.setText(inferred)
         else:
+            before = dict(current_settings)
             current_settings[label_key] = inferred
+            self._app.panels['axis_settings'].record_axis_changes({subplot_index: before})
             self._app._update_plot()
 
     def on_data_2d_toggled(self, checked):
