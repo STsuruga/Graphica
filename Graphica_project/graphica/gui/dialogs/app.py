@@ -252,9 +252,11 @@ class PreferencesDialog(QDialog):
         hook_errors_layout.addWidget(self.plugin_hook_errors_list)
         plugin_tab_layout.addWidget(hook_errors_group)
 
+        from graphica.gui import ai_link
         from graphica.gui.ai_link.preferences_page import AiPreferencesPage
         self.ai_page = AiPreferencesPage(ai_link_enabled, ai_scope)
-        tabs.addTab(self.ai_page, tr("AI 連携"))
+        if ai_link.AVAILABLE:
+            tabs.addTab(self.ai_page, tr("AI 連携"))
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                     QDialogButtonBox.StandardButton.Cancel)
