@@ -37,10 +37,6 @@ SCALE_CASES = [(m, sx, sy) for m in TRUE_PARAMS for sx in X_SCALES for sy in Y_S
 
 # (モデル, X の倍率, 合わない Y の倍率, 直す項目)
 _SCALE_FAILURES = (
-    ("linear", 1e-6, (1e6,), "V-21"),
-    ("poly2", 1e-6, (1e3, 1e6), "V-21"),
-    ("poly3", 1e-6, Y_SCALES, "V-21"),
-    ("poly3", 1e-3, (1e3, 1e6), "V-21"),
     ("power", 1e-6, (1e6,), "V-21"),
     ("exponential", 1e3, Y_SCALES, "V-22"),
     ("exponential", 1e6, Y_SCALES, "V-22"),

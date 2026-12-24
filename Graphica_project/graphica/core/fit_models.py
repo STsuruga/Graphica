@@ -37,6 +37,12 @@ def _poly3(x: Any, a: float, b: float, c: float, d: float) -> Any:
     return a * x**3 + b * x**2 + c * x + d
 
 
+def _polynomial_basis(degree: int) -> Callable[[Any], list[Any]]:
+    def basis(x: Any) -> list[Any]:
+        return [x ** power for power in range(degree, -1, -1)]
+    return basis
+
+
 def _exponential(x: Any, a: float, b: float) -> Any:
     return a * np.exp(b * x)
 
@@ -211,13 +217,18 @@ class FitModel:
     func: Callable[..., Any]
     initial_guess: Callable[[Any, Any], list[Any]]
     check_data: Callable[[Any], None] | None = None   # 使えないデータなら ValueError
+    # 係数について1次の式のとき、各係数に掛かる値(param_names の順)。あれば反復せずに解く
+    basis: Callable[[Any], list[Any]] | None = None
 
 
 # 判定の順。ダイアログの並びは MENU_ORDER。
 BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
-    FitModel("linear", "線形", "線形 (y = ax + b)", ("a", "b"), _linear, _p0_linear),
-    FitModel("poly2", "2次多項式", "2次多項式 (y = ax^2 + bx + c)", ("a", "b", "c"), _poly2, _p0_poly2),
-    FitModel("poly3", "3次多項式", "3次多項式 (y = ax^3 + bx^2 + cx + d)", ("a", "b", "c", "d"), _poly3, _p0_poly3),
+    FitModel("linear", "線形", "線形 (y = ax + b)", ("a", "b"), _linear, _p0_linear,
+             basis=_polynomial_basis(1)),
+    FitModel("poly2", "2次多項式", "2次多項式 (y = ax^2 + bx + c)", ("a", "b", "c"), _poly2, _p0_poly2,
+             basis=_polynomial_basis(2)),
+    FitModel("poly3", "3次多項式", "3次多項式 (y = ax^3 + bx^2 + cx + d)", ("a", "b", "c", "d"), _poly3, _p0_poly3,
+             basis=_polynomial_basis(3)),
     FitModel("two_exponentials", "2成分指数", "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)", ("a1", "b1", "a2", "b2", "c"),
              _two_exponentials, _p0_two_exponentials),
     FitModel("exponential", "指数関数", "指数関数 (y = a * exp(bx))", ("a", "b"), _exponential, _p0_exponential),
@@ -287,6 +298,7 @@ class ResolvedFitModel:
     func: Callable[..., Any]
     initial_guess: Callable[[Any, Any], list[Any]]
     check_data: Callable[[Any], None] | None = None
+    basis: Callable[[Any], list[Any]] | None = None
 
 
 def _custom_formula_or_raise(custom_formula: str | None) -> str:
@@ -363,7 +375,8 @@ def resolve_fit_model(fit_type: str, custom_formula: str | None,
         return ResolvedFitModel(params, build_custom_fit_func(custom_formula or "", params),
                                 lambda x, y: [1.0] * len(params))
     if kind == "builtin":
-        return ResolvedFitModel(list(target.param_names), target.func, target.initial_guess, target.check_data)
+        return ResolvedFitModel(list(target.param_names), target.func, target.initial_guess, target.check_data,
+                                target.basis)
     entry = plugin_functions[target]
     return ResolvedFitModel(entry["params"], entry["func"], _plugin_initial_guess(entry))
 

@@ -11,6 +11,7 @@ from scipy.special import wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
+from graphica.core.linear_least_squares import solve_linear_least_squares
 
 CURVE_FIT_MAX_ITERATIONS = 5000
 
@@ -52,8 +53,9 @@ _ROBUST_LOSS_FUNCTIONS = ('linear', 'soft_l1', 'huber')
 def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: list[str], p0: Any, x_data: Any, y_data: Any,
                                    sigma: Any, p0_overrides: dict[str, float] | None, fixed_params: dict[str, float] | None,
                                    bounds: dict[str, tuple[float, float]] | None, fit_type_label: str,
-                                   loss: str = 'linear') -> tuple[np.ndarray, np.ndarray]:
-    """p0 の上書き・固定・範囲拘束を適用して curve_fit を実行する。
+                                   loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
+                                   ) -> tuple[np.ndarray, np.ndarray]:
+    """p0 の上書き・固定・範囲拘束を適用してフィットする。basis があり loss が既定なら、反復せずに直接解く。
 
     popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。
     """
@@ -93,6 +95,17 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     free_indices = [i for i, name in enumerate(params_info) if name not in fixed_params]
     fixed_indices = [i for i, name in enumerate(params_info) if name in fixed_params]
     fixed_values = {i: float(fixed_params[params_info[i]]) for i in fixed_indices}
+
+    # 0 の誤差は重みが無限大になり、直接は解けない
+    if basis is not None and loss == 'linear' and (sigma is None or np.all(sigma != 0)):
+        x_values, y_values = np.asarray_chkfinite(x_data, dtype=float), np.asarray_chkfinite(y_data, dtype=float)
+        columns = basis(x_values)
+        remaining = y_values - sum(fixed_values[i] * columns[i] for i in fixed_indices)
+        lower = [bounds.get(params_info[i], (-np.inf, np.inf))[0] for i in free_indices] if bounds else None
+        upper = [bounds.get(params_info[i], (-np.inf, np.inf))[1] for i in free_indices] if bounds else None
+        popt_free, pcov_free = solve_linear_least_squares(
+            [columns[i] for i in free_indices], remaining, sigma, lower, upper)
+        return _with_fixed_params(popt_free, pcov_free, free_indices, fixed_values)
 
     if fixed_indices:
         # curve_fit には自由パラメータだけを渡し、固定値は関数の中で元の位置に挿し込む
@@ -152,20 +165,20 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
             f"このモデルに適していない可能性があります。詳細: {e}"
         ) from e
 
-    if fixed_indices:
-        popt = np.empty(len(params_info))
-        for i in fixed_indices:
-            popt[i] = fixed_values[i]
-        for idx, i in enumerate(free_indices):
-            popt[i] = popt_free[idx]
+    return _with_fixed_params(popt_free, pcov_free, free_indices, fixed_values)
 
-        pcov = np.zeros((len(params_info), len(params_info)))
-        for row_idx, i in enumerate(free_indices):
-            for col_idx, j in enumerate(free_indices):
-                pcov[i, j] = pcov_free[row_idx, col_idx]
-    else:
-        popt, pcov = popt_free, pcov_free
 
+def _with_fixed_params(popt_free: Any, pcov_free: Any, free_indices: list[int],
+                       fixed_values: dict[int, float]) -> tuple[np.ndarray, np.ndarray]:
+    if not fixed_values:
+        return popt_free, pcov_free
+    n_params = len(free_indices) + len(fixed_values)
+    popt = np.empty(n_params)
+    popt[free_indices] = popt_free
+    for i, value in fixed_values.items():
+        popt[i] = value
+    pcov = np.zeros((n_params, n_params))
+    pcov[np.ix_(free_indices, free_indices)] = pcov_free
     return popt, pcov
 
 
@@ -220,6 +233,9 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
 
     if len(x_data) == 0:
         raise ValueError("有効なデータ点がありません(すべて欠損値です)。フィッティングできません。")
+    if np.issubdtype(x_data.dtype, np.integer):
+        # 整数のままだと、大きい X の3乗が桁あふれする
+        x_data = x_data.astype(float)
 
     model = resolve_fit_model(fit_type, custom_formula, _PLUGIN_FIT_FUNCTIONS, model_id)
     if model.check_data is not None:
@@ -229,7 +245,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
 
     popt, pcov = _run_curve_fit_with_overrides(
         fit_func, params_info, p0, x_data, y_data, sigma,
-        p0_overrides, fixed_params, bounds, fit_type, loss=loss,
+        p0_overrides, fixed_params, bounds, fit_type, loss=loss, basis=model.basis,
     )
 
     # 退化したフィットでは pcov の対角が負や inf になる。例外にせず nan / inf のまま返す
