@@ -42,6 +42,12 @@ bash scripts/run_tests_chunked.sh            # フルスイート(4 コアで約
   そこで止まって戻ってきません。** ダイアログを出す処理は `monkeypatch` で置き換えてください。
 - 変更が `core/`、`gui/theme.py`、プロジェクトの保存形式など、多くの箇所から使われる仕組みに
   触れる場合は、フルスイートを実行してから Pull Request を送ってください。
+- **計算が正しいかどうかは、アプリの外の正解で確かめてください。** `tests/characterization/` の golden は今の動きを
+  写した記録で、変化に気づくためのものです。正しさの根拠にはなりません(壊れた動きも、そのまま記録されます)。
+  計算を直すときの根拠は、真の値から作ったデータ(`tests/test_fit_scales.py`)、分数で計算した厳密な解
+  (`tests/test_exact_linear_fits.py`)、利用者の言葉で言える性質(`tests/test_reliability_properties.py`)、NIST の認定値
+  (`python scripts/check_nist_strd.py <フォルダ>`)から選びます。それで golden が変わるときは、修正と同じ `fix:` の
+  コミットで作り直し、変わる理由を本文に書きます。
 - カバレッジは `bash scripts/run_coverage.sh` で計測できます。master の最新結果は
   [カバレッジレポート](https://stsuruga.github.io/Graphica/coverage/) で見られます。
 
