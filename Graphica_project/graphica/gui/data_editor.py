@@ -15,9 +15,11 @@ logger = logging.getLogger(__name__)
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
+from graphica.core.cell_value import parse_cell_text
 from graphica.core.commands import (EditCellCommand, AddRowCommand, DeleteRowsCommand,
                            AddColumnCommand, DeleteColumnCommand, SetMaskedRowsCommand,
                            RenameColumnCommand)
+from graphica.core.i18n import tr
 from graphica.core.safe_eval import safe_eval_column_formula
 from graphica.gui.dialogs import (ColumnCalculatorDialog, ReplicateErrorDialog, ColumnStringOpsDialog,
                          ColumnVisibilityDialog, FindReplaceDialog)
@@ -288,6 +290,11 @@ class DataEditorDialog(QDialog):
         self.rowsHighlighted.emit([])
         super().closeEvent(event)
 
+    def _show_cell_value(self, row, column, value):
+        self.table_widget.blockSignals(True)
+        self.table_widget.item(row, column).setText("" if pd.isna(value) else str(value))
+        self.table_widget.blockSignals(False)
+
     def _on_cell_changed(self, row, column):
         try:
             # row は表示上の行番号なので、view_df.index で df のラベルにする
@@ -298,32 +305,13 @@ class DataEditorDialog(QDialog):
             
             new_value_str = self.table_widget.item(row, column).text()
             
-            new_value = None
-            
-            if new_value_str == "":
-                new_value = np.nan
-            else:
-                original_dtype = self.dataset.df[col_name].dtype
-                
-                try:
-                    # bool 列は np.bool_("False") が True になるので自前で読む
-                    if np.issubdtype(original_dtype, np.bool_):
-                        normalized = new_value_str.strip().lower()
-                        if normalized in ("true", "1", "yes"):
-                            new_value = True
-                        elif normalized in ("false", "0", "no"):
-                            new_value = False
-                        else:
-                            raise ValueError(f"'{new_value_str}' を真偽値として解釈できません")
-                    else:
-                        new_value = np.dtype(original_dtype).type(new_value_str)
-                except (ValueError, TypeError):
-                    # 数値と bool の列は NaN にする(文字列のまま入れると列全体が object 型になる)
-                    if np.issubdtype(original_dtype, np.number) or np.issubdtype(original_dtype, np.bool_):
-                        new_value = np.nan
-                    else:
-                        new_value = new_value_str
-            
+            try:
+                new_value = parse_cell_text(new_value_str, self.dataset.df[col_name])
+            except ValueError as e:
+                self._show_cell_value(row, column, old_value)
+                notify.warning(self, "値を入れられません", tr("列「{name}」の値は変えていません。").format(name=col_name) + f"\n\n{e}")
+                return
+
             # NaN 同士は != で比べられない
             is_nan_old = pd.isna(old_value)
             is_nan_new = pd.isna(new_value)
@@ -336,10 +324,7 @@ class DataEditorDialog(QDialog):
             
             else:
                 # 変わっていなくても表示を整える("1.0" を "1.0" に編集したときなど)
-                self.table_widget.blockSignals(True)
-                item_text = "" if is_nan_old else str(old_value)
-                self.table_widget.item(row, column).setText(item_text)
-                self.table_widget.blockSignals(False)
+                self._show_cell_value(row, column, old_value)
 
         except Exception:
             logger.exception("セル編集コマンド作成エラー")

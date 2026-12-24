@@ -284,6 +284,10 @@ class Dataset:
     # df はこのクラスのメソッドで変える(Undo のコマンドがこれを呼ぶ)
 
     def set_cell(self, row_idx: Any, col_name: str, value: Any) -> None:
+        if isinstance(value, float) and pd.api.types.is_integer_dtype(self.df[col_name].dtype):
+            # pandas は、小数の入らない整数の列を object 型(文字と同じ扱い)にしてしまう
+            is_extension = pd.api.types.is_extension_array_dtype(self.df[col_name].dtype)
+            self.df[col_name] = self.df[col_name].astype("Float64" if is_extension else float)
         # 列の型に入らない値(bool 列の NaN、日時列の文字列など)は、列を object 型に
         # してから入れる。pandas 3 は暗黙の型変換をやめて例外を出す。
         with warnings.catch_warnings():
@@ -332,6 +336,11 @@ class Dataset:
     def is_column_in_use(self, col_name: str) -> bool:
         """X/Y、または誤差の列として使っているか。"""
         return col_name in (self.x_col_name, self.y_col_name, self.x_err_col_name, self.y_err_col_name)
+
+    def replace_column(self, col_name: str, column_data: pd.Series) -> None:
+        """列の値を型ごと入れ替える(列の型が変わった編集の取り消し用)。"""
+        self.df[col_name] = column_data
+        self.invalidate_visible_df_cache()
 
     def add_column(self, col_name: str) -> None:
         if col_name not in self.df.columns:
