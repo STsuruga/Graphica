@@ -76,6 +76,10 @@ class ProjectIOMixin:
         canvas_area.refresh_status_bar(self)
 
     def _on_show_preferences(self):
+        self.show_preferences()
+
+    def show_preferences(self, page=None):
+        """page は最初に出すタブ('ai' なら「AI 連携」)。"""
         current_minutes = (self.autosave_timer.interval() // 60000) if self.autosave_timer.isActive() else 0
         # 言語だけは、未設定なら今の表示言語を既定にする
         current_language = app_settings.LANGUAGE.read(self.settings, default=get_language())
@@ -105,7 +109,11 @@ class ProjectIOMixin:
             theme_color=theme.current_theme_color(),
             on_check_plugin_updates=self._on_check_plugin_updates,
             animations=app_settings.ANIMATIONS.read(self.settings),
+            ai_link_enabled=app_settings.AI_LINK_ENABLED.read(self.settings),
+            ai_scope=app_settings.AI_SCOPE.read(self.settings),
         )
+        if page is not None:
+            dlg.show_page(page)
         if dlg.exec() != PreferencesDialog.DialogCode.Accepted:
             return
 
@@ -138,6 +146,8 @@ class ProjectIOMixin:
             app_settings.ANIMATIONS.write(self.settings, new_animations)
             motion.set_enabled(new_animations)
 
+        self._apply_ai_link_settings(*dlg.get_ai_link_settings())
+
         new_theme_color = dlg.get_theme_color()
         if new_theme_color != normalize_hex(theme.current_theme_color()):
             self.set_theme_color(new_theme_color)
@@ -169,6 +179,20 @@ class ProjectIOMixin:
                 self, tr("表示言語の変更"),
                 tr("表示言語の変更は、次回起動時に反映されます。")
             )
+
+    def _apply_ai_link_settings(self, enabled, scope):
+        if enabled == app_settings.AI_LINK_ENABLED.read(self.settings) \
+                and scope == app_settings.AI_SCOPE.read(self.settings):
+            return
+        app_settings.AI_LINK_ENABLED.write(self.settings, enabled)
+        app_settings.AI_SCOPE.write(self.settings, scope)
+        ai_link = getattr(self.window(), 'ai_link', None)
+        if ai_link is None:
+            return
+        ai_link.refresh_from_settings()
+        if enabled and not ai_link.is_active():
+            notify.information(self, tr("AI 連携"), tr(
+                "AI からの操作は、先に起動した Graphica が受け付けています。そちらを閉じると、このウィンドウが受け付けます。"))
 
     def _update_autosave_menu_text(self):
         if not self.autosave_timer.isActive():

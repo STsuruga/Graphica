@@ -111,6 +111,17 @@ jobs:
           }
           $command = (Get-ItemProperty "HKCU:\Software\Classes\Graphica.Project\shell\open\command")."(default)"
           if ($command -notlike "*Graphica.exe*%1*") { throw "unexpected open command: $command" }
+          # AI 連携の橋渡しが、窓用の exe でも標準入出力で答えるか。動かしたまま更新して、更新の邪魔をしないことも確かめる
+          $info = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $dir "Graphica.exe"), "--ai-bridge")
+          $info.UseShellExecute = $false
+          $info.RedirectStandardInput = $true
+          $info.RedirectStandardOutput = $true
+          $bridge = [System.Diagnostics.Process]::Start($info)
+          $bridge.StandardInput.WriteLine('{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+          $bridge.StandardInput.Flush()
+          $answer = $bridge.StandardOutput.ReadLineAsync()
+          if (-not $answer.Wait(60000)) { throw "the AI bridge did not answer" }
+          if ($answer.Result -notlike "*get_overview*") { throw "unexpected answer from the AI bridge: $($answer.Result)" }
           # アプリの中からの更新(gui/updater.py)と同じ引数で入れ直し、同じ場所に上書きされて起動し直すことを確かめる。
           # Start-Process -Wait は子孫(起動し直した Graphica)まで待つので、インストーラーだけを待つ
           $updateArgs = @(python -c "from graphica.gui.updater import INSTALLER_UPDATE_ARGS; print(*INSTALLER_UPDATE_ARGS, sep=chr(10))")
@@ -118,6 +129,7 @@ jobs:
           $update = Start-Process $setup.FullName -ArgumentList ($updateArgs + "/LOG=$log") -PassThru
           $update.WaitForExit()
           if ($update.ExitCode -ne 0) { Get-Content $log -Tail 50; throw "the update install failed: $($update.ExitCode)" }
+          if (-not $bridge.HasExited) { throw "the AI bridge was still running after the update" }
           $deadline = (Get-Date).AddSeconds(60)
           while (-not (Get-Process Graphica -ErrorAction SilentlyContinue)) {
             if ((Get-Date) -gt $deadline) { Get-Content $log -Tail 50; throw "Graphica was not started again after the update" }

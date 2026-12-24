@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QMenu, QUn
 
 from graphica.core.i18n import tr
 from graphica.gui import app_settings, theme, ui_mode
+from graphica.gui.ai_link.server import AiLinkServer
 from graphica.gui import motion
 from graphica.gui.theme_color import theme_color_or_default
 from graphica.gui.main_window import PlotterApp, resource_path
@@ -78,6 +79,12 @@ class MainAppWindow(QMainWindow):
         # 最初のタブは起動時の確認をするタブ
         self.add_new_project_tab(run_startup_checks=True)
 
+        self.ai_link = AiLinkServer(self)
+        self.ai_link.active_changed.connect(self.header.ai_button.setVisible)
+        self.tab_widget.currentChanged.connect(self.ai_link.on_current_tab_changed)
+        self.header.ai_button.clicked.connect(self._show_ai_preferences)
+        self.ai_link.refresh_from_settings()
+
     @property
     def add_tab_button(self):
         return self.header.add_tab_button
@@ -109,6 +116,11 @@ class MainAppWindow(QMainWindow):
         header.quick_access_menu.aboutToShow.connect(self._fill_quick_access_menu)
         header.set_mode(self.ui_mode)
         header.mode_switch.mode_changed.connect(self.set_ui_mode)
+
+    def _show_ai_preferences(self):
+        tab = self.tab_widget.currentWidget()
+        if tab is not None:
+            tab.show_preferences(page="ai")
 
     def _fill_quick_access_menu(self):
         """★ の一覧: 表示中のタブのピン留め(ピン留めした順)と、管理の項目。"""
@@ -294,6 +306,7 @@ class MainAppWindow(QMainWindow):
             if not project_window.confirm_unsaved_changes("Graphica を終了する"):
                 event.ignore()
                 return
+        self.ai_link.stop()
         app_settings.WINDOW_GEOMETRY.write(self._settings, self.saveGeometry())
         for index in range(self.tab_widget.count()):
             project_window = self.tab_widget.widget(index)

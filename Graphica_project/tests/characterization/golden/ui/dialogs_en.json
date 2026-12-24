@@ -48,6 +48,47 @@
   },
   "modals": []
  },
+ "AiPermissionDialog": {
+  "tree": {
+   "class": "AiPermissionDialog",
+   "window_title": "AI Integration",
+   "visible": false,
+   "enabled": true,
+   "children": [
+    {
+     "class": "QLabel",
+     "text": "AI (Claude) is asking for an image of the graphs in \"無題のプロジェクト\".",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QLabel",
+     "text": "If you allow this, the image of the graphs on screen is sent to the servers of the company that runs the AI.",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QPushButton",
+     "text": "Allow Once",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QPushButton",
+     "text": "Allow Until This Tab Is Closed",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QPushButton",
+     "text": "Don't Allow",
+     "visible": true,
+     "enabled": true
+    }
+   ]
+  },
+  "modals": []
+ },
  "ArrowAnnotationDialog": {
   "tree": {
    "class": "ArrowAnnotationDialog",
@@ -4704,6 +4745,141 @@
        "visible": true,
        "enabled": true,
        "children": [
+        {
+         "class": "AiPreferencesPage",
+         "visible": false,
+         "enabled": true,
+         "children": [
+          {
+           "class": "QGroupBox",
+           "title": "AI Integration",
+           "visible": false,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QCheckBox",
+             "text": "Let AI apps control Graphica",
+             "checked": false,
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QLabel",
+             "text": "Ask an AI such as Claude, in words, to change the look of the open graph. The connection stays inside this computer. Changes made by the AI can be undone.",
+             "visible": false,
+             "enabled": true
+            }
+           ]
+          },
+          {
+           "class": "QGroupBox",
+           "title": "What the AI Can See",
+           "visible": false,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QRadioButton",
+             "text": "Overview only",
+             "checked": true,
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QLabel",
+             "text": "Names of datasets and columns, point counts, minimum and maximum, and look settings. Graphica asks you each time the AI requests an image of the graph.",
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QRadioButton",
+             "text": "Overview and graph images",
+             "checked": false,
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QLabel",
+             "text": "Images of the graph are also shown, without asking.",
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QLabel",
+             "text": "Note: What the AI sees is sent to the servers of the company that runs it. An AI that can read files (such as Claude Code) can open your data files directly, regardless of this setting.",
+             "visible": false,
+             "enabled": true
+            }
+           ]
+          },
+          {
+           "class": "QGroupBox",
+           "title": "Register in Your AI App",
+           "visible": false,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QComboBox",
+             "items": [
+              "Claude (desktop app)",
+              "Claude Code",
+              "Gemini CLI",
+              "Codex / ChatGPT (desktop app)"
+             ],
+             "current": 0,
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QFrame",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QListView",
+                 "visible": false,
+                 "enabled": true,
+                 "children": [
+                  {
+                   "class": "QWidget",
+                   "name": "qt_scrollarea_viewport",
+                   "visible": false,
+                   "enabled": true
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "class": "QPushButton",
+             "text": "Copy",
+             "visible": false,
+             "enabled": true
+            },
+            {
+             "class": "QPlainTextEdit",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QLabel",
+             "text": "Paste into the file opened by Settings > Developer > Edit Config in Claude (claude_desktop_config.json), then restart Claude. If mcpServers already exists, add only the graphica part inside it.",
+             "visible": false,
+             "enabled": true
+            }
+           ]
+          }
+         ]
+        },
         {
          "class": "QWidget",
          "visible": false,

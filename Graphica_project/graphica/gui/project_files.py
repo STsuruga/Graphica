@@ -1,6 +1,7 @@
 """プロジェクトのファイル: 保存・読み込み・未保存の変更の確認・オートセーブと世代・最近使ったファイル。"""
 import logging
 import os
+import secrets
 import time
 from PySide6.QtWidgets import QDialog, QMessageBox
 from datetime import datetime
@@ -259,6 +260,7 @@ def load_project_from_path(app, filepath, add_to_recent=True):
     """add_to_recent=False はオートセーブからの復元。最近使ったファイルに載せず、上書き保存の対象にもしない。"""
     try:
         app.project.load_project(filepath)
+        app.document_id = secrets.token_hex(16)
         # 中身はもう入れ替わっている。この先で失敗したとき前のファイルが保存先に
         # 残っていると、上書き保存でそのファイルを別の内容で壊してしまう。
         app._current_project_path = None

@@ -15,6 +15,7 @@ ALLOWED = {
     "graphica/core/excel_utils.py": 1,
     "graphica/core/fit_models.py": 1,
     "graphica/core/plugin_api.py": 3,
+    "graphica/gui/ai_link/server.py": 2,
     "graphica/gui/canvas.py": 2,
     "graphica/gui/crash_handler.py": 1,
     "graphica/gui/data_editor.py": 8,

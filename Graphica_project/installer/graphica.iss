@@ -66,6 +66,34 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [Code]
+// AI 連携の橋渡し(Graphica.exe --ai-bridge)は AI のアプリが起動したまま残り、窓が無いので /CLOSEAPPLICATIONS では閉じない。
+// 残っているとファイルを上書き・削除できない。ここに入っている exe の橋渡しだけを止める
+procedure StopAiBridges;
+var
+  Exe, Command: String;
+  ResultCode: Integer;
+begin
+  Exe := ExpandConstant('{app}\{#AppExe}');
+  StringChangeEx(Exe, '''', '''''', True);
+  Command := 'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ''' + Exe + ''' -and ' +
+    '$_.CommandLine -like ''*--ai-bridge*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -PassThru } | ' +
+    'Wait-Process -Timeout 10';
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -Command "' + Command + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopAiBridges;
+  Result := '';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    StopAiBridges;
+end;
+
 function ShouldRelaunch: Boolean;
 begin
   Result := ExpandConstant('{param:relaunch|0}') = '1';
