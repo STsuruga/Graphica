@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication, QDialog
 import graphica.gui.notify as notify_module
 import graphica.gui.app_settings as app_settings_module
 import graphica.gui.mixins.help_mixin as help_mixin_module
+from graphica.gui import plugin_update_flow
 from graphica.gui.main_window import PlotterApp
 from graphica.gui.dialogs import AboutDialog, ShortcutsDialog, HelpDialog, CalcHelpDialog
 from graphica.core.version import __version__
@@ -350,6 +351,19 @@ def test_startup_update_check_shows_dialog_when_newer_available(tmp_path, monkey
     _run_update_check_and_wait(window)
 
     assert len(shown) == 1
+
+
+def test_startup_checks_do_not_start_after_the_window_is_closed(tmp_path, monkeypatch):
+    """起動時の確認のタイマーは、閉じたあとアプリが終わるまでの間にも届く。始めるとスレッドが動いたまま破棄されて落ちる。"""
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    app_settings_module.PLUGIN_UPDATE_LAST_CHECK.write(window.settings, "")
+    window.close()
+
+    window._start_startup_update_check()
+    plugin_update_flow.start_startup_check(window)
+
+    assert window._update_check_task_runner is None
+    assert window._plugin_update_runner is None
 
 
 def test_startup_update_check_silently_ignores_failure(tmp_path, monkeypatch):

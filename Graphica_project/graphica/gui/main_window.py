@@ -314,6 +314,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self._update_check_task_runner = None
         self._update_download_runner = None
         self._plugin_update_runner = None
+        # 閉じ始めたか。起動時の確認のタイマーは、閉じたあとアプリが終わるまでの間にも届く
+        self._closing = False
         # 複数ファイルをまとめて読み込むときの待ち行列と進捗
         self._data_load_queue = []
         self._data_load_queue_total = 0
@@ -574,6 +576,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         return dock_layout.restore_dock_layout(self)
 
     def closeEvent(self, event):
+        self._closing = True
         # 読み込み中の QThread を破棄すると Qt がプロセスごと止め、ほかのタブの未保存データも失う。
         # 読み込みは中断できないので終わるまで待つ。待つ間に届く完了の通知が閉じかけの窓で動かないよう、先に切る
         if self._data_load_task_runner is not None:
