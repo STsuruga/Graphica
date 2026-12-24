@@ -1,6 +1,7 @@
 """処理の履歴(provenance)を日本語の説明にする。履歴パネルと「方法」の文で表記を揃えるため、ここに1つにする。"""
 from typing import TYPE_CHECKING, Any
 
+from graphica.core.data_fingerprint import changed_sources
 from graphica.core.fit_models import fit_type_label
 from graphica.core.fit_report import describe_fit_conditions
 
@@ -30,7 +31,8 @@ def describe_operation(provenance: dict[str, Any] | None) -> str:
             'als': 'ALS法', 'polynomial': '多項式法',
             'rubberband': 'ラバーバンド法', 'manual': '手動点指定',
         }.get(method, method)
-        return f"ベースライン補正({method_label})"
+        part = "のベースラインの計算" if params.get('output') == 'baseline' else ""
+        return f"ベースライン補正({method_label}){part}"
     if operation == 'normalize':
         mode = params.get('mode', '')
         if mode == '特定X値での強度基準':
@@ -124,4 +126,6 @@ def generate_methods_text(dataset: "Dataset", project: "ProjectModel") -> str:
     # 履歴パネルの項目は1行なので、条件と係数は「方法」の文にだけ付ける
     details = "".join(describe_fit_conditions(prov.get('params') or {}) for prov in chain
                       if prov.get('operation') in _FIT_OPERATIONS)
-    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。{details}"
+    changed = "、".join(f"「{name}」" for name in changed_sources(dataset, project.datasets))
+    warning = f"※ この結果を計算した後に、元のデータ{changed}が変わっている。" if changed else ""
+    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。{details}{warning}"

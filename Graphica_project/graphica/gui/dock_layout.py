@@ -1,6 +1,7 @@
 """ドックの配置: 右のインスペクタの組み立てと、起動時の復元(パネルは固定で、動かせない)。"""
 import logging
 from PySide6.QtWidgets import QDockWidget, QVBoxLayout, QWidget
+from graphica.core.data_fingerprint import changed_source_text
 from graphica.core.i18n import tr
 from graphica.gui import app_settings, theme
 from graphica.gui.builders.common import DOCK_LAYOUT_VERSION
@@ -8,6 +9,7 @@ from graphica.gui.export_preview_panel import ExportPreviewPanel
 from graphica.gui.builders.axis_format_sections import build_axis_format_sections
 from graphica.gui.builders.axis_range_sections import build_axis_range_sections
 from graphica.gui.builders.property_sections import attach_header_switch, build_section
+from graphica.gui.shell.changed_source_marks import refresh_changed_source_marks
 from graphica.gui.shell.inspector import (INSPECTOR_PAGES, Inspector, TargetHeader, scroll_page,
                                           section_state_texts, wrap_long_rows)
 
@@ -129,7 +131,9 @@ def _on_inspector_page_changed(app):
 def refresh_inspector(app):
     """右の見出しと、節の見出しの右の状態の文字を、表示しているデータセットに合わせる。"""
     dataset = app.property_panel.shown_dataset()
-    app.inspector_target.set_dataset(dataset)
+    refresh_changed_source_marks(app)
+    changed = app.changed_source_names.get(getattr(dataset, 'dataset_id', None))
+    app.inspector_target.set_dataset(dataset, changed_source_text(changed))
     # 系列の数と並び(行数・列数・自由配置)が変わったのも、描き直しで拾う
     if hasattr(app, 'subplot_target_bar'):
         app.subplot_target_bar.refresh()

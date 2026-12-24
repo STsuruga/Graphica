@@ -749,6 +749,12 @@
      "source_dataset_names": [
       "A"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:3a179ed34cad3d601efddc0f",
+       "y": "1:26c085dda466d12a4caa14eb"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,

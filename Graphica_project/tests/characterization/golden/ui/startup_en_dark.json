@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "afa35576a6cdcdb8d734e9d2dbbe0ce4e2858beb67d8f8182f93df9b62ea6a98",
+  "stylesheet_sha256": "0e5b3cc206c891ba0c7d9106d0f9c22d0d265647ef43728aad5a3ea7cb3b6268",
   "palette": {
    "Window": "#ff111417",
    "WindowText": "#ffe6e9ec",
@@ -7938,6 +7938,13 @@
                           "name": "inspector_target_sub",
                           "text": "",
                           "visible": true,
+                          "enabled": true
+                         },
+                         {
+                          "class": "QLabel",
+                          "name": "changed_source_note",
+                          "text": "",
+                          "visible": false,
                           "enabled": true
                          }
                         ]

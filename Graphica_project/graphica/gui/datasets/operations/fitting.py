@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QMessageBox, QProgressDialog
 from graphica.gui import notify
 from graphica.core.analysis import (calculate_confidence_band, calculate_curve_fit, fit_curve_task,
                                     get_fit_model_id, multi_peak_fit_task)
+from graphica.core.data_fingerprint import changed_source_text, changed_sources, source_fingerprint
 from graphica.core.dataset import Dataset
 from graphica.core.fit_models import fit_type_label
 from graphica.core.fit_quality import fit_problems, reduced_chi_squared
@@ -65,6 +66,11 @@ def _problems_entry(fit, excluded_points):
     """問題や除外した点が無ければキーごと入れない(今までのファイルと同じ中身のままにする)。"""
     return {**({'problems': list(fit['problems'])} if fit.get('problems') else {}),
             **({'excluded_points': int(excluded_points)} if excluded_points else {})}
+
+
+def _fingerprints(source, weighted):
+    """計算に使うデータの指紋。フィットを始めるときに取る(計算の間に変わることがある)。"""
+    return [source_fingerprint(source, ('x', 'y', 'y_err') if weighted else ('x', 'y'))]
 
 
 def _excluded_points(dataset):
@@ -222,7 +228,7 @@ def format_fit_result_text(fit_result):
 
 
 def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
-                 p0_overrides, fixed_params, bounds, band_type, loss, operation, excluded_points=0):
+                 p0_overrides, fixed_params, bounds, band_type, loss, operation, excluded_points=0, fingerprints=None):
     """フィット結果から「Fit (元の名前)」のデータセットを作る。GUI に触れないのでワーカーからも呼べる。"""
     fit_result = build_fit_result_dict(
         fit_type=fit_type, custom_formula=custom_formula, fit=fit,
@@ -238,7 +244,7 @@ def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
         color=source.color, linestyle='--', marker='None', linewidth=source.linewidth,
         use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
         fit_info=text, fit_result=fit_result, fit_band_display=applied_band_type,
-        provenance=build_provenance(operation, fit_result, [source]),
+        provenance=build_provenance(operation, fit_result, [source], fingerprints=fingerprints),
     )
     return dataset, text
 
@@ -269,7 +275,8 @@ def batch_fit_worker(datasets, fit_type, custom_formula, weighting, x_range,
             results.append({'source_name': dataset.name, 'fit_dataset': None, 'error': str(e)})
             continue
         fit_dataset, _ = _fit_dataset(dataset, fit, fit_type, custom_formula, sigma, x_range,
-                                      p0_overrides, fixed_params, bounds, band_type, loss, 'batch_curve_fit', excluded_points)
+                                      p0_overrides, fixed_params, bounds, band_type, loss, 'batch_curve_fit', excluded_points,
+                                      _fingerprints(dataset, sigma is not None))
         results.append({'source_name': dataset.name, 'fit_dataset': fit_dataset, 'error': None})
     return results
 
@@ -337,6 +344,7 @@ def fit_current_dataset(op):
         op.stop()
     sigma = source.y_err_data if weighting else None
     excluded_points = _excluded_points(source)
+    fingerprints = _fingerprints(source, sigma is not None)
 
     runner = TaskRunner(
         fit_curve_task, x_data, y_data, fit_type, custom_formula=custom_formula,
@@ -345,7 +353,7 @@ def fit_current_dataset(op):
     )
     runner.succeeded.connect(lambda fit: _on_fit_succeeded(
         op, source, fit_type, custom_formula, sigma, x_range, p0_overrides, fixed_params, bounds, band_type, loss, fit,
-        excluded_points,
+        excluded_points, fingerprints,
     ))
     runner.failed.connect(lambda error_message: _on_fit_failed(op, error_message))
     op.state.runners[FIT_RUNNER] = runner
@@ -364,10 +372,11 @@ def _on_fit_failed(op, error_message):
 
 
 def _on_fit_succeeded(op, source, fit_type, custom_formula, sigma, x_range,
-                      p0_overrides, fixed_params, bounds, band_type, loss, fit, excluded_points=0):
+                      p0_overrides, fixed_params, bounds, band_type, loss, fit, excluded_points=0, fingerprints=None):
     _finish_fit_runner(op)
     dataset, text = _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
-                                 p0_overrides, fixed_params, bounds, band_type, loss, 'curve_fit', excluded_points)
+                                 p0_overrides, fixed_params, bounds, band_type, loss, 'curve_fit', excluded_points,
+                                 fingerprints)
     op.host.add_derived_dataset(dataset, source, op.title)
     # 残差は NaN の除外とフィット範囲の適用後の点なので、x もそれに合わせる
     _show_result(op, _finished_title(dataset.fit_result, "フィッティング完了"), text,
@@ -456,11 +465,12 @@ def multi_peak_fit_current_dataset(op):
     sigma = source.y_err_data if weighting else None
     settings = {key: options.get(key) for key in ('x_range', 'p0_overrides', 'fixed_params', 'bounds')}
     conditions = dict(settings, weighted=sigma is not None, excluded_points=_excluded_points(source))
+    fingerprints = _fingerprints(source, sigma is not None)
 
     runner = TaskRunner(multi_peak_fit_task, x_data, y_data, component_type, initial_guesses,
                         baseline_type=baseline_type, sigma=sigma, absolute_sigma=weighting != 'relative', **settings)
     runner.succeeded.connect(lambda fit: _on_multi_peak_fit_succeeded(
-        op, source, fit, conditions, options.get('add_components', False)))
+        op, source, fit, conditions, options.get('add_components', False), fingerprints))
     runner.failed.connect(lambda error_message: _on_multi_peak_fit_failed(op, error_message))
     op.state.runners[MULTI_PEAK_FIT_RUNNER] = runner
     op.host.set_multi_peak_fit_button_enabled(False)
@@ -477,7 +487,7 @@ def _on_multi_peak_fit_failed(op, error_message):
     notify.warning(op.parent, "多峰分離フィットエラー", f"フィッティングに失敗しました:\n{error_message}")
 
 
-def _component_datasets(source, fit_result, x):
+def _component_datasets(source, fit_result, x, fingerprints=None):
     """成分ごとの曲線(ベースラインを足したもの)と、あればベースライン。"""
     curves, baseline = component_curves(fit_result, x)
     has_baseline = fit_result['baseline_type'] != 'none'
@@ -494,12 +504,12 @@ def _component_datasets(source, fit_result, x):
             name=f"{name} ({source.name})", df=pd.DataFrame(columns), x_col_name='x_fit', y_col_name='y_fit',
             color=source.color, linestyle=':', marker='None', linewidth=source.linewidth,
             use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
-            provenance=build_provenance('multi_peak_component', params, [source]),
+            provenance=build_provenance('multi_peak_component', params, [source], fingerprints=fingerprints),
         ))
     return datasets
 
 
-def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components):
+def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components, fingerprints=None):
     _finish_multi_peak_runner(op)
     fit_result = build_multi_peak_fit_result_dict(fit, source_dataset=source, **conditions)
     text = format_fit_result_text(fit_result)
@@ -511,10 +521,10 @@ def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components):
         color=source.color, linestyle='--', marker='None', linewidth=source.linewidth,
         use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
         fit_info=text, fit_result=fit_result,
-        provenance=build_provenance('multi_peak_fit', fit_result, [source]),
+        provenance=build_provenance('multi_peak_fit', fit_result, [source], fingerprints=fingerprints),
     )]
     if add_components:
-        datasets += _component_datasets(source, fit_result, fit['x_fit'])
+        datasets += _component_datasets(source, fit_result, fit['x_fit'], fingerprints)
     op.host.add_derived_datasets(datasets, source, op.title)
     _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), text, _csv_table(fit_result),
                  fit['x_data_used'], fit['residuals'])
@@ -537,7 +547,9 @@ def show_fit_result(op):
             "もの、またはfit_resultを保持しているもの)を選択してください。"
         )
 
-    _show_result(op, op.title, format_fit_result_text(fit_result), _csv_table(fit_result),
+    changed = changed_source_text(changed_sources(dataset, op.host.project.datasets))
+    note = f"⚠ {changed}\n\n" if changed else ""
+    _show_result(op, op.title, note + format_fit_result_text(fit_result), _csv_table(fit_result),
                  fit_result.get('residual_x'), fit_result.get('residuals'))
 
     reply = notify.question(

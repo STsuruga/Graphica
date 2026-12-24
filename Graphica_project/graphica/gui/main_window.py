@@ -311,6 +311,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self.panels = create_panels(self)
         # 非モーダルのダイアログとバックグラウンドの処理は、回収されないよう参照を持っておく
         self.data_editor_dialog = None
+        # dataset_id -> 計算の後に変わった元データの名前(shell/changed_source_marks.py が描き直すたびに更新する)
+        self.changed_source_names = {}
         self.help_dialog = None
         self.calc_help_dialog = None
         self._data_load_task_runner = None

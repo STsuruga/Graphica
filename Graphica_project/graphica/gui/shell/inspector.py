@@ -54,8 +54,10 @@ class TargetHeader(QWidget):
         super().__init__(parent)
         self.setObjectName("inspector_target")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(16, 10, 16, 10)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 10, 16, 10)
+        outer.setSpacing(8)
+        layout = QHBoxLayout()
         layout.setSpacing(10)
         self.swatch = QLabel()
         self.swatch.setFixedWidth(24)
@@ -69,8 +71,16 @@ class TargetHeader(QWidget):
         texts.addWidget(self.sub_label)
         layout.addWidget(self.swatch)
         layout.addLayout(texts, 1)
+        self.changed_label = QLabel()
+        self.changed_label.setObjectName("changed_source_note")
+        self.changed_label.setWordWrap(True)
+        self.changed_label.hide()
+        outer.addLayout(layout)
+        outer.addWidget(self.changed_label)
 
-    def set_dataset(self, dataset):
+    def set_dataset(self, dataset, changed_text=""):
+        self.changed_label.setText(f"⚠ {changed_text}" if changed_text else "")
+        self.changed_label.setVisible(bool(changed_text))
         if dataset is None:
             self.swatch.clear()
             self.name_label.setText(tr("データセットを選んでください"))

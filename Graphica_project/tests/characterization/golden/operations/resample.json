@@ -546,6 +546,16 @@
       "A",
       "B"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:3a179ed34cad3d601efddc0f",
+       "y": "1:26c085dda466d12a4caa14eb"
+      },
+      {
+       "x": "1:b26037c4b9efc09a75825783",
+       "y": "1:94089e79d32ae79c9c4c1fdc"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,

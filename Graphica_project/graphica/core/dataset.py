@@ -534,7 +534,7 @@ class Dataset:
         state = self.__dict__.copy()
         state['artist'] = None
         for cache_key in ('_visible_df_cache', '_visible_df_cache_version', '_version',
-                          '_z_grid_cache', '_z_grid_cache_key'):
+                          '_z_grid_cache', '_z_grid_cache_key', '_fingerprint_cache'):
             state.pop(cache_key, None)
         return state
 

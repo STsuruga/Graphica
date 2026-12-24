@@ -5,6 +5,8 @@
 """
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QLabel, QTreeWidget, QTreeWidgetItem
 
+from graphica.core.data_fingerprint import source_has_changed
+from graphica.core.i18n import tr
 from graphica.core.methods_text import describe_operation
 
 
@@ -61,6 +63,7 @@ class ProvenancePanel(QWidget):
             if source_dataset is None:
                 operation_item.addChild(QTreeWidgetItem([f"{fallback_name}(削除済み)"]))
                 continue
-            source_item = QTreeWidgetItem([source_dataset.name])
+            note = f" ⚠ {tr('計算した後に変わりました')}" if source_has_changed(dataset.provenance, i, source_dataset) else ""
+            source_item = QTreeWidgetItem([source_dataset.name + note])
             operation_item.addChild(source_item)
             self._add_provenance_children(source_item, source_dataset, project, visited)

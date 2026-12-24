@@ -229,7 +229,7 @@ QLabel#bottom_badge {{
     padding: 0 6px;
     font-size: 10.5px;
 }}
-QLabel#fit_problems {{
+QLabel#fit_problems, QLabel#changed_source_note {{
     background: {warning_soft};
     border-radius: {radius_sm};
     padding: 5px 8px;

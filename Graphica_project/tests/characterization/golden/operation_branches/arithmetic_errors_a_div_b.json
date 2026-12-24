@@ -576,6 +576,18 @@
       "A",
       "B"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:3a179ed34cad3d601efddc0f",
+       "y": "1:26c085dda466d12a4caa14eb",
+       "y_err": "1:7a7f886e5010e1ce26ced567"
+      },
+      {
+       "x": "1:b26037c4b9efc09a75825783",
+       "y": "1:94089e79d32ae79c9c4c1fdc",
+       "y_err": "1:da4d7a59323b5f68769e115e"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
