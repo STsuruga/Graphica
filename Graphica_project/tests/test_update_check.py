@@ -86,6 +86,12 @@ def test_fetch_latest_release_info_propagates_network_errors(monkeypatch):
         fetch_latest_release_info()
 
 
+def test_tests_never_reach_the_real_server():
+    """差し替え忘れたテストが、公開中の最新版によって結果を変えないこと(conftest の no_network)。"""
+    with pytest.raises(urllib.error.URLError, match="テスト中は通信しない"):
+        fetch_latest_release_info()
+
+
 # --- check_for_update ---
 
 def test_check_for_update_returns_info_when_newer_version_available(monkeypatch):
