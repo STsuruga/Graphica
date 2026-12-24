@@ -353,6 +353,13 @@ def build_tick_format_controls(app):
     app.y_log_note = _log_note_label("y_log_note")
     _insert_form_row_after(app.ui.formLayout_2, app.ui.y_log_checkbox, app.y_log_note)
 
+    app.y_autoscale_margin_checkbox = QCheckBox(tr("自動のとき上下に余白をあける"))
+    app.y_autoscale_margin_checkbox.setToolTip(tr(
+        "自動スケールの範囲の上下に 5% ずつ余白をあけ、端の点や誤差棒が枠で切れないようにします(第2Y軸も同じ)。"
+        "0 から始まる棒と塗りの下と、2D マップにはあけません。"))
+    app.y_autoscale_margin_checkbox.setChecked(True)
+    _insert_form_row_after(app.ui.formLayout_2, app.ui.y_autoscale_checkbox, app.y_autoscale_margin_checkbox)
+
     # 最大値の欄のすぐ下に、表示中の範囲を欄に入れるボタン(第2Y軸の欄は _build_secondary_y_controls が先に作っている)
     for axis_key, form, max_spinbox in (('x', app.ui.formLayout, app.ui.x_max_spinbox),
                                         ('y', app.ui.formLayout_2, app.ui.y_max_spinbox),

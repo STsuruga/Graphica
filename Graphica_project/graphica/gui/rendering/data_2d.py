@@ -19,6 +19,8 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
             continue
         x_grid, y_grid, z_grid = grid['x_grid'], grid['y_grid'], grid['z_grid']
 
+        if not full_resolution and max(len(x_grid), len(y_grid)) > GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS:
+            canvas.thinned_dataset_ids.add(ds.dataset_id)
         if not full_resolution and len(x_grid) > GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS:
             step = int(np.ceil(len(x_grid) / GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS))
             x_grid = x_grid[::step]
@@ -56,6 +58,8 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
                     x_grid, y_grid, z_grid, levels=ds.contour_levels, colors=ds.color,
                     alpha=ds.alpha, linewidths=ds.linewidth,
                 )
+                # 塗りのあるマップと同じく、自動の範囲に余白をあけない
+                contour_set.sticky_edges.y.extend([float(np.min(y_grid)), float(np.max(y_grid))])
         except ValueError as e:
             # 知らないカラーマップ名など。このデータセットだけ飛ばす
             logger.warning("2Dマップの描画に失敗しました(%s): %s", ds.name, e)

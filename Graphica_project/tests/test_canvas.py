@@ -2617,8 +2617,39 @@ def test_smoothing_success_draws_cubicspline_curve_without_gradient(canvas):
     ds = _make_smoothing_dataset([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 4.0, 9.0])
     canvas.redraw_all([ds], 1, 1, [{}])
     assert isinstance(ds.artist, Line2D)
-    # 平滑化された曲線は元の4点より多い点数(200点)で構成される
-    assert len(ds.artist.get_xdata()) == 200
+    # 元の4点を全部通り、間を細かく補間する
+    assert len(ds.artist.get_xdata()) >= 1000
+    assert set(zip([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 4.0, 9.0])) <= {
+        (x, round(y, 9)) for x, y in ds.artist.get_xydata()}
+
+
+@pytest.mark.parametrize("method", ["cubic_spline", "moving_average", "median", "gaussian"])
+def test_smoothing_never_draws_fewer_points_than_the_data(canvas, method):
+    x = np.linspace(0, 10, 3000)
+    ds = _make_smoothing_dataset(x, np.sin(x), smoothing_method=method)
+    canvas.redraw_all([ds], 1, 1, [{}])
+    assert set(x) <= set(ds.artist.get_xdata())
+
+
+def test_smoothed_curve_keeps_a_sharp_peak(canvas):
+    x = np.linspace(0, 10, 3000)
+    y = np.exp(-((x - x[1234]) / 0.01) ** 2)
+    ds = _make_smoothing_dataset(x, y)
+    canvas.redraw_all([ds], 1, 1, [{}])
+    assert ds.artist.get_ydata().max() == pytest.approx(1.0)
+
+
+def test_smoothing_is_calculated_on_every_point_even_when_the_screen_is_thinned(canvas, small_lttb):
+    """間引いた点から計算すると、移動平均の幅が広がったのと同じことになり、曲線の形が変わる。"""
+    rng = np.random.default_rng(0)
+    x = np.linspace(0, 10, small_lttb.threshold * 5)
+    ds = _make_smoothing_dataset(x, np.sin(x) + rng.normal(0, 0.3, len(x)), smoothing_method='moving_average')
+    canvas.redraw_all([ds], 1, 1, [{}], full_resolution=True)
+    full = dict(zip(*ds.artist.get_data()))
+    canvas.redraw_all([ds], 1, 1, [{}])
+    thinned = dict(zip(*ds.artist.get_data()))
+    assert len(full) == len(x) and len(thinned) == small_lttb.target
+    assert thinned.items() <= full.items()
 
 
 def test_smoothing_not_applied_for_scatter_plot_type(canvas):
@@ -2646,7 +2677,7 @@ def test_smoothing_not_applied_for_area_plot_type(canvas):
 
 
 def test_smoothing_disables_picking_on_smoothed_artist(canvas):
-    """平滑化曲線(元データと1:1対応しない200点のCubicSpline補間点)は、
+    """平滑化曲線(元データと1:1対応しないCubicSpline補間点)は、
     データカーソルのクリック選択が誤った/無関係な行を指してしまうため、
     ピッカー自体を有効化しない(cursor_mixin._on_pickに到達させない)。"""
     ds = _make_smoothing_dataset([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 4.0, 9.0])
@@ -2794,7 +2825,7 @@ def test_smoothing_method_unknown_falls_back_to_cubic_spline(canvas):
     """未知のsmoothing_method(将来の非互換値等)はcubic_splineにフォールバックする"""
     ds = _make_smoothing_dataset([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 4.0, 9.0], smoothing_method='bogus')
     canvas.redraw_all([ds], 1, 1, [{}])
-    assert len(ds.artist.get_xdata()) == 200
+    assert len(ds.artist.get_xdata()) >= 1000
 
 
 def test_area_gradient_target_line_only_uses_plain_fill_between_not_gradient_fill(canvas):
@@ -3240,9 +3271,9 @@ def test_full_resolution_bypasses_line_downsampling(canvas):
 @pytest.fixture
 def small_lttb(monkeypatch):
     """間引きの閾値と目標点数を小さくする(本物の 2 万点では、棒やラベルを 1 つずつ描くだけで十数秒かかる)。"""
-    from graphica.gui.rendering import data_1d
-    monkeypatch.setattr(data_1d, 'LTTB_DOWNSAMPLE_THRESHOLD', 200)
-    monkeypatch.setattr(data_1d, 'LTTB_DOWNSAMPLE_TARGET_POINTS', 60)
+    from graphica.gui.rendering import common
+    monkeypatch.setattr(common, 'LTTB_DOWNSAMPLE_THRESHOLD', 200)
+    monkeypatch.setattr(common, 'LTTB_DOWNSAMPLE_TARGET_POINTS', 60)
     return SimpleNamespace(threshold=200, target=60)
 
 
@@ -3761,3 +3792,60 @@ def test_contour_mode_with_invalid_grid_does_not_crash():
 
     assert ds.artist is None
     plt.close(c.fig)
+
+
+# --- 対数の軸の目盛 ---
+
+def _numbers_in_view(ax, name):
+    ax.figure.canvas.draw()
+    axis = getattr(ax, f"{name}axis")
+    low, high = sorted(getattr(ax, f"get_{name}lim")())
+    return [label.get_text() for value, label in zip(axis.get_ticklocs(), axis.get_ticklabels())
+            if low * (1 - 1e-9) <= value <= high * (1 + 1e-9) and label.get_text()]
+
+
+def _log_axis(canvas, y_range, **settings):
+    ds = Dataset(name="d", df=pd.DataFrame({"x": np.linspace(1, 9, 30), "y": np.linspace(*y_range, 30)}),
+                 x_col_name="x", y_col_name="y")
+    canvas.redraw_all([ds], 1, 1, [{"y_log": True, **settings}])
+    return canvas.all_axes[0]
+
+
+@pytest.mark.parametrize("y_range", [(1, 1e4), (1, 10), (3, 40), (30, 70), (22, 28), (22.3, 22.9), (2e-7, 8e-7),
+                                     (3e5, 7e6), (1e-12, 1e12), (100, 100.001)])
+def test_log_axis_has_numbers_in_any_range(canvas, y_range):
+    numbers = _numbers_in_view(_log_axis(canvas, y_range), "y")
+    assert 2 <= len(numbers) <= 11
+    assert len(set(numbers)) == len(numbers)
+
+
+def test_log_axis_numbers_are_plain_or_powers_of_ten(canvas):
+    assert _numbers_in_view(_log_axis(canvas, (1, 1000)), "y") == [
+        rf"$\mathdefault{{10^{{{n}}}}}$" for n in range(4)]
+    assert _numbers_in_view(_log_axis(canvas, (3, 40)), "y") == ["5", "10", "20"]
+    assert _numbers_in_view(_log_axis(canvas, (3e6, 4e7)), "y") == [
+        rf"$\mathdefault{{{n}}}$" for n in (r"5\times10^{6}", r"1\times10^{7}", r"2\times10^{7}")]
+
+
+def test_log_axis_numbers_follow_a_zoom(canvas):
+    ax = _log_axis(canvas, (1, 1e4))
+    ax.set_ylim(30, 70)
+    assert _numbers_in_view(ax, "y") == ["30", "40", "50", "60", "70"]
+
+
+def test_log_axis_keeps_a_chosen_interval_only_when_it_gives_enough_ticks(canvas):
+    interval = {"y_major_tick_mode": 1, "y_major_tick_interval": 25.0}
+    assert _numbers_in_view(_log_axis(canvas, (10, 120), **interval), "y") == ["25", "50", "75", "100"]
+    interval["y_major_tick_interval"] = 5000.0
+    assert len(_numbers_in_view(_log_axis(canvas, (1, 1000), **interval), "y")) == 4
+
+
+def test_secondary_axes_on_a_log_scale_have_numbers(canvas):
+    ds = Dataset(name="d", df=pd.DataFrame({"x": np.linspace(400, 800, 30), "y": np.linspace(30, 70, 30)}),
+                 x_col_name="x", y_col_name="y")
+    ds.use_secondary_y = True
+    canvas.redraw_all([ds], 1, 1, [{
+        "y2_log": True, "x_log": True, "x_secondary_axis_source_unit": "nm", "x_secondary_axis_target_unit": "eV"}])
+    assert _numbers_in_view(canvas.all_secondary_axes[0], "y") == ["30", "40", "50", "60", "70"]
+    top = canvas.all_axes[0].child_axes[0]
+    assert len(_numbers_in_view(top, "x")) >= 2

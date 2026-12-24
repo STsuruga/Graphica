@@ -3896,12 +3896,12 @@
                              {
                               "class": "QCheckBox",
                               "text": "Save/copy with all data points (no thinning)",
-                              "checked": false,
+                              "checked": true,
                               "visible": false,
                               "enabled": true,
                               "tooltip": "For \"Save As\" and \"Copy\", draws large Line datasets and 2D maps (heat maps/contours) with every data point instead of thinning them for the screen (may be slower). This is separate from the image resolution (dpi). The live preview itself always stays thinned to remain responsive.",
                               "receivers": {
-                               "toggled(bool)": 1
+                               "toggled(bool)": 2
                               }
                              }
                             ]
@@ -3914,6 +3914,12 @@
                         "class": "QLabel",
                         "name": "export_preview_frame",
                         "text": "The preview appears here",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "text": "",
                         "visible": false,
                         "enabled": true
                        },
@@ -4327,6 +4333,18 @@
                                       "receivers": {
                                        "toggled(bool)": 1,
                                        "stateChanged(int)": 2
+                                      }
+                                     },
+                                     {
+                                      "class": "QCheckBox",
+                                      "text": "Margin above and below",
+                                      "checked": true,
+                                      "visible": false,
+                                      "enabled": true,
+                                      "tooltip": "Adds a 5% margin above and below the autoscaled range so that points and error bars at the ends are not cut off by the frame (also for the secondary Y axis). No margin is added below bars and fills that start at 0, or to 2D maps.",
+                                      "receivers": {
+                                       "toggled(bool)": 1,
+                                       "stateChanged(int)": 1
                                       }
                                      },
                                      {
@@ -8525,7 +8543,7 @@
                                  {
                                   "class": "QCheckBox",
                                   "name": "smoothing_checkbox",
-                                  "text": "Smooth the display",
+                                  "text": "Smooth the look only",
                                   "checked": false,
                                   "visible": false,
                                   "enabled": false,

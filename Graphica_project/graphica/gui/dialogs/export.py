@@ -128,9 +128,10 @@ class BatchExportDialog(QDialog):
 
         self.full_resolution_checkbox = QCheckBox(tr("データを間引かずにエクスポート"))
         self.full_resolution_checkbox.setToolTip(tr(
-            "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)は、画面表示と同じく間引いて描かれます"
-            "。チェックを入れると間引かず、全データ点でエクスポートします(処理が遅くなる場合があります)。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。"
+            "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)も、全データ点でエクスポートします(処理が遅くなる場合があります)。"
+            "チェックを外すと、画面表示と同じく間引いて描きます。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。"
         ))
+        self.full_resolution_checkbox.setChecked(True)
         form.addRow(self.full_resolution_checkbox)
 
         layout.addLayout(form)

@@ -189,8 +189,8 @@ def _labelled_ticks(ax, name):
 
 @pytest.mark.parametrize("log_settings", [
     pytest.param({}, id="linear"),
-    pytest.param({"y_log": True}, id="semilog", marks=_broken("V-43")),
-    pytest.param({"x_log": True, "y_log": True}, id="loglog", marks=_broken("V-43")),
+    pytest.param({"y_log": True}, id="semilog"),
+    pytest.param({"x_log": True, "y_log": True}, id="loglog"),
 ])
 def test_every_axis_shows_at_least_two_numbers(make_window, log_settings):
     window = make_window()
