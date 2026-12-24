@@ -4,10 +4,10 @@ import dataclasses
 import functools
 import numbers
 import re
-import warnings
 
 import pandas as pd
 
+from graphica.core import date_reading
 from graphica.core.dataset import column_key
 from graphica.gui import column_alignment
 
@@ -357,8 +357,12 @@ def has_numeric_column(df):
 _YEAR_PATTERN = re.compile(r"\d{4}")
 
 
-def parse_date_columns(df):
-    """文字の列のうち、空でない値がすべて日付として読める列を日付型にする(Excel の日付の列と同じ扱い)。"""
+def read_date_columns(df, order=date_reading.MONTH_FIRST):
+    """空でない値がすべて日付として読める文字の列を日付型にする(Excel の日付の列と同じ扱い)。
+
+    (df, {列名: DateReading})。2つめは、月と日の順番を決められない列と、1つの順番で読めない(文字のままの)列だけ。
+    """
+    unclear = {}
     for column in df.columns:
         series = df[column]
         if series.dtype != object:
@@ -367,22 +371,27 @@ def parse_date_columns(df):
         text = text[text != ""]
         if text.empty or not text.map(lambda value: _YEAR_PATTERN.search(value) is not None).all():
             continue
-        with warnings.catch_warnings():
-            # 書式を推測できない警告と、タイムゾーンが混ざった列の将来の仕様変更の警告(その列は下で日付にしない)
-            warnings.simplefilter("ignore", UserWarning)
-            warnings.simplefilter("ignore", FutureWarning)
-            try:
-                # 書式は値ごとに読む(先頭の値の書式に合わせると、時刻のある値と無い値が混ざった列を読めない)
-                parsed = pd.to_datetime(text, errors="coerce", format="mixed")
-            except (ValueError, TypeError):
-                continue
+        try:
+            reading = date_reading.read_dates(text, order)
+        except (ValueError, TypeError):
+            continue
+        if reading.mixed:
+            unclear[column] = reading
+            continue
+        parsed = reading.values
         # タイムゾーンが混ざると日付型にならない(object のまま)
         if parsed.isna().any() or not pd.api.types.is_datetime64_any_dtype(parsed):
             continue
+        if reading.undecided:
+            unclear[column] = reading
         converted = pd.Series(pd.NaT, index=series.index, dtype=parsed.dtype)
         converted.loc[parsed.index] = parsed
         df[column] = converted
-    return df
+    return df, unclear
+
+
+def parse_date_columns(df, order=date_reading.MONTH_FIRST):
+    return read_date_columns(df, order)[0]
 
 
 def read_data_file(file_path, settings=None):
@@ -435,7 +444,8 @@ def read_data_file(file_path, settings=None):
                     raise
                 last_error = e
                 continue
-            return rename_columns(parse_date_columns(df), settings.get("column_names"))
+            df = parse_date_columns(df, settings.get("date_order", date_reading.MONTH_FIRST))
+            return rename_columns(df, settings.get("column_names"))
         raise ValueError(
             f"テキストファイルの文字コードを判定できませんでした "
             f"(試行: {', '.join(CSV_ENCODING_FALLBACKS)})。詳細: {last_error}"
