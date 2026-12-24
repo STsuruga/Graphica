@@ -194,6 +194,7 @@ def _dialog_factories(tmp_path):
 
     return {
         "AboutDialog": lambda: d.AboutDialog(),
+        "AiPermissionDialog": lambda: d.AiPermissionDialog("Claude", "無題のプロジェクト"),
         "ArrowAnnotationDialog": lambda: d.ArrowAnnotationDialog(),
         "AutosaveHistoryDialog": lambda: d.AutosaveHistoryDialog([]),
         "BaselineCorrectionDialog": lambda: d.BaselineCorrectionDialog("ds", 0.0, 10.0),
@@ -259,11 +260,13 @@ def test_every_dialog_has_a_scenario(tmp_path):
 
 
 @pytest.mark.parametrize("language", ["ja", "en"])
-def test_dialog_initial_states(app_env, modal_log, normalizer, tmp_path, language):
+def test_dialog_initial_states(app_env, modal_log, normalizer, tmp_path, language, monkeypatch):
     from graphica.core import i18n
 
     i18n.set_language(language)
     normalizer.add_path(tmp_path, "<CASE>")
+    # 登録の文には Graphica の場所が入るので、環境によらない値にする
+    monkeypatch.setattr("graphica.ai.registration.bridge_command", lambda: ["Graphica.exe", "--ai-bridge"])
     # フィットのダイアログはプロセス全体のプラグインのフィット関数を並べるので、先に流れたテストの登録を持ち込まない
     app_env.use_plugins(example_plugin=False)
     states = {}

@@ -824,4 +824,42 @@ TRANSLATIONS = {
     "1行目がすべて数値なので、見出しの行が無いデータとして読み込みました。\n1行目を列名にするときは、「ヘッダー行」を 1 にしてください。": "The first row holds only numbers, so the data was read as having no header row.\nSet \"Header row\" to 1 to use the first row as column names.",
     "列名": "Column name",
     "列名「{name}」は、ほかの列で使われています。": "The column name \"{name}\" is already used by another column.",
+
+    # --- AI 連携 ---
+    "AI 連携": "AI Integration",
+    "AI のアプリからの操作を受け付ける": "Let AI apps control Graphica",
+    "Claude などの AI に言葉で頼んで、開いているグラフの見た目を変えられます。つながるのはこの PC の中だけです。AI の変更は「元に戻す」で戻せます。":
+        "Ask an AI such as Claude, in words, to change the look of the open graph. The connection stays inside this computer. Changes made by the AI can be undone.",
+    "AI に見せる範囲": "What the AI Can See",
+    "概要だけ": "Overview only",
+    "グラフの画像まで": "Overview and graph images",
+    "データと列の名前、点の数、最小と最大、見た目の設定を見せます。AI がグラフの画像を求めたときは、そのつど確認します。":
+        "Names of datasets and columns, point counts, minimum and maximum, and look settings. Graphica asks you each time the AI requests an image of the graph.",
+    "グラフの画像も、確認なしで見せます。": "Images of the graph are also shown, without asking.",
+    "※ AI に見せた内容は、その AI の会社のサーバーに送られます。ファイルを読める AI(Claude Code など)は、この設定に関係なく、元のデータファイルを直接開けます。":
+        "Note: What the AI sees is sent to the servers of the company that runs it. An AI that can read files (such as Claude Code) can open your data files directly, regardless of this setting.",
+    "AI のアプリへの登録": "Register in Your AI App",
+    "Claude(デスクトップアプリ)": "Claude (desktop app)",
+    "Claude Code": "Claude Code",
+    "Gemini CLI": "Gemini CLI",
+    "Codex・ChatGPT(デスクトップアプリ)": "Codex / ChatGPT (desktop app)",
+    "Claude の「設定 ▸ 開発者 ▸ 構成を編集」で開くファイル(claude_desktop_config.json)に貼り、Claude を起動し直します。すでに mcpServers があるときは、その中に graphica の部分だけを足してください。":
+        "Paste into the file opened by Settings > Developer > Edit Config in Claude (claude_desktop_config.json), then restart Claude. If mcpServers already exists, add only the graphica part inside it.",
+    "ターミナル(PowerShell など)に貼って実行します。": "Paste into a terminal (such as PowerShell) and run it.",
+    "ホームフォルダの .gemini/settings.json に貼ります。すでに mcpServers があるときは、その中に graphica の部分だけを足してください。":
+        "Paste into .gemini/settings.json in your home folder. If mcpServers already exists, add only the graphica part inside it.",
+    "ホームフォルダの .codex/config.toml の末尾に貼り、アプリを起動し直します。":
+        "Paste at the end of .codex/config.toml in your home folder, then restart the app.",
+    "AI のアプリからの操作を受け付けています(押すと設定を開きます)": "AI apps can control Graphica (click to open the settings)",
+    "AI からの操作は、先に起動した Graphica が受け付けています。そちらを閉じると、このウィンドウが受け付けます。":
+        "Another Graphica that was started earlier is handling requests from AI apps. This window takes over when that one is closed.",
+    "AI: 見た目の変更": "AI: Change Look",
+    "AI({name})": "AI ({name})",
+    "{who} が見た目を変えました": "{who} changed the look",
+    "{who} が「{title}」のグラフの画像を求めています。": "{who} is asking for an image of the graphs in \"{title}\".",
+    "許可すると、画面のグラフの画像が、その AI の会社のサーバーに送られます。":
+        "If you allow this, the image of the graphs on screen is sent to the servers of the company that runs the AI.",
+    "今回だけ許可": "Allow Once",
+    "このタブを閉じるまで許可": "Allow Until This Tab Is Closed",
+    "許可しない": "Don't Allow",
 }

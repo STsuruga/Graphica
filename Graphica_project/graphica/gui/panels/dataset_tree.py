@@ -235,21 +235,26 @@ class DatasetTreePanel:
         self._app._sync_dataset_list_widget_order()
         self._app._update_plot()
 
+    def refresh_dataset_in_panels(self, dataset):
+        """ツリーの行と、選択中ならプロパティ欄を、データセットの今の属性に合わせる(グラフは描き直さない)。"""
+        item = self._app._get_dataset_tree_item(dataset)
+        if item is None:
+            return
+        if item.text(0) != dataset.name:
+            item.setText(0, dataset.name)
+        item.setIcon(0, make_dataset_style_icon(dataset))
+        item.setIcon(DATASET_TREE_VISIBILITY_COLUMN, make_dataset_visibility_icon(dataset))
+        apply_dataset_visibility_text_style(item, dataset)
+        if item is self._app.ui.dataset_list_widget.currentItem():
+            self._app.property_panel.update_ui_state()
+
     def _refresh_after_dataset_property_change(self, dataset, changed_keys=(), old_values=None, new_values=None):
         """
         Undo/Redo でデータセットの属性が変わった後に、ツリーの表示・プロパティ欄・描画を合わせる。
         描き直すのは関係する軸だけ。on_applied は Undo と Redo のどちらの後かを教えないので、
         subplot_target の新旧どちらの軸も描き直す。
         """
-        item = self._app._get_dataset_tree_item(dataset)
-        if item is not None:
-            if item.text(0) != dataset.name:
-                item.setText(0, dataset.name)
-            item.setIcon(0, make_dataset_style_icon(dataset))
-            item.setIcon(DATASET_TREE_VISIBILITY_COLUMN, make_dataset_visibility_icon(dataset))
-            apply_dataset_visibility_text_style(item, dataset)
-            if item is self._app.ui.dataset_list_widget.currentItem():
-                self._app.property_panel.update_ui_state()
+        self.refresh_dataset_in_panels(dataset)
 
         axis_index = dataset.subplot_target
         if axis_index >= len(self._app.canvas.all_axes) or axis_index >= len(self._app.project.all_plot_settings):
