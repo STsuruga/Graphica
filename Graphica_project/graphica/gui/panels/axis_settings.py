@@ -120,41 +120,43 @@ class AxisSettingsPanel:
 
             # 欄の値を変える間、変更の通知が連鎖しないように
             self._block_all_signals(True)
-
-            rows = self._app.subplot_rows_spinbox.value()
-            cols = self._app.subplot_cols_spinbox.value()
-            total_plots = rows * cols
-
-            current_plot_count = len(self._app.project.all_plot_settings)
-
-            if total_plots > current_plot_count:
-                # 増えた分は今の軸の設定をもとにする
-                default_settings = self._gather_settings_from_ui()
-                for _ in range(total_plots - current_plot_count):
-                    new_settings = default_settings.copy()
-                    # 注釈は引き継がない。浅いコピーなので、空のリストにしないと全部が同じリストを共有する
-                    new_settings['annotations'] = []
-                    new_settings['legend_order'] = []
-                    self._app.project.all_plot_settings.append(new_settings)
-
-            elif total_plots < current_plot_count:
-                self._app.project.all_plot_settings = self._app.project.all_plot_settings[:total_plots]
-
-                # 無くなったサブプロットを描画先にしていたデータセットは、どこにも描かれず
-                # エクスポートにも入らないのに気づけないので、最後のサブプロットに移す
-                for dataset in self._app.project.datasets:
-                    if dataset.subplot_target >= total_plots:
-                        dataset.subplot_target = total_plots - 1
-
-            if self._app.project.active_axis_index >= total_plots:
-                self._app.project.active_axis_index = 0
-
+            self.fit_axis_settings_to_grid()
             self._update_subplot_combos()
             self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
 
             self._block_all_signals(False)
 
             self._app._update_plot()
+
+    def fit_axis_settings_to_grid(self):
+        """軸の設定の数を行数×列数に合わせる。減った分に描いていたデータセットは、最後のサブプロットに移す。"""
+        rows = self._app.subplot_rows_spinbox.value()
+        cols = self._app.subplot_cols_spinbox.value()
+        total_plots = rows * cols
+
+        current_plot_count = len(self._app.project.all_plot_settings)
+
+        if total_plots > current_plot_count:
+            # 増えた分は今の軸の設定をもとにする
+            default_settings = self._gather_settings_from_ui()
+            for _ in range(total_plots - current_plot_count):
+                new_settings = default_settings.copy()
+                # 注釈は引き継がない。浅いコピーなので、空のリストにしないと全部が同じリストを共有する
+                new_settings['annotations'] = []
+                new_settings['legend_order'] = []
+                self._app.project.all_plot_settings.append(new_settings)
+
+        elif total_plots < current_plot_count:
+            self._app.project.all_plot_settings = self._app.project.all_plot_settings[:total_plots]
+
+            # 無くなったサブプロットを描画先にしていたデータセットは、どこにも描かれず
+            # エクスポートにも入らないのに気づけないので、最後のサブプロットに移す
+            for dataset in self._app.project.datasets:
+                if dataset.subplot_target >= total_plots:
+                    dataset.subplot_target = total_plots - 1
+
+        if self._app.project.active_axis_index >= total_plots:
+            self._app.project.active_axis_index = 0
 
     def _on_share_axis_changed(self):
         self._app.project.share_x_axis = self._app.share_x_checkbox.isChecked()
