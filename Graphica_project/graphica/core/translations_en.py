@@ -845,6 +845,8 @@ TRANSLATIONS = {
         "  and the width may come out narrower than it is. To separate the peaks properly,\n"
         "  use Multi-peak Fit (its starting values can come from peak detection).\n",
     "重なり": "Overlap",
+    "大きいほど、まっすぐなベースラインになります。最初の値は点の数から決めています。":
+        "Larger values give a straighter baseline. The starting value is chosen from the number of points.",
     "X が折り返すデータなので、折り返しごとに分けて計算しています。{n} 番目の部分で止まりました:\n{error}":
         "X turns back in this data, so each part is calculated separately. Part {n} failed:\n{error}",
     "最小X距離と最小突出度の最初の値は、データの線の幅とノイズから決めています。":

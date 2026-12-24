@@ -131,6 +131,7 @@
    "z_col_name": null,
    "grid_interp_method": "linear",
    "grid_resolution": null,
+   "grid_keep_gaps": false,
    "colormap": "viridis",
    "vmin": null,
    "vmax": null,
@@ -300,7 +301,7 @@
  ],
  "undo_count": 0,
  "file": {
-  "sha256": "7898b7c55a34506b40032ffc9b6eeff2c214ad32ccdb3cc4b1bbfc7c67772838",
+  "sha256": "ddac0f278ac5ff5eb6e759980b0e39d87b89255ce0521b2c91f6648485d1d88a",
   "content": {
    "format_version": 1,
    "datasets": [
@@ -369,6 +370,7 @@
      "z_col_name": null,
      "grid_interp_method": "linear",
      "grid_resolution": null,
+     "grid_keep_gaps": false,
      "colormap": "viridis",
      "vmin": null,
      "vmax": null,

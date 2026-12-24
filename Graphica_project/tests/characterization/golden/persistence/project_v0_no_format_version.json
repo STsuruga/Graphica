@@ -110,6 +110,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,
@@ -156,7 +157,7 @@
   "title": "resaved.graphica",
   "unsaved": false,
   "file": {
-   "sha256": "3028a29cb26e77fcc60cb67104c4ef7bd2f52565844e18473e7b61becb8b8685",
+   "sha256": "4c3ab6908504f35e224ef9dbc8e43d856230d5edcf6b8467ce02461e84ee69cb",
    "content": {
     "format_version": 1,
     "datasets": [
@@ -211,6 +212,7 @@
       "z_col_name": null,
       "grid_interp_method": "linear",
       "grid_resolution": null,
+      "grid_keep_gaps": false,
       "colormap": "viridis",
       "vmin": null,
       "vmax": null,
@@ -386,6 +388,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,

@@ -46,7 +46,7 @@
    ],
    "index": 1
   },
-  "status": "「B_aligned」を追加しました(シフト量: -2)",
+  "status": "「B_aligned」を追加しました(シフト量: -2.018)",
   "datasets": [
    {
     "columns": [
@@ -218,6 +218,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,
@@ -397,6 +398,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,
@@ -432,29 +434,29 @@
        41
       ],
       "dtype": "float64",
-      "sha256": "cc0b020cd126337d",
+      "sha256": "b31badb7cb4e1723",
       "sample": [
-       -1.5,
-       -0.75,
-       -0.25,
-       0.5,
-       1.25,
-       1.75,
-       2.5,
-       3.25,
-       3.75,
-       4.5,
-       5.25,
-       5.75,
-       6.5,
-       7.25,
-       7.75,
-       8.5
+       -1.518313007,
+       -0.7683130069,
+       -0.2683130069,
+       0.4816869931,
+       1.231686993,
+       1.731686993,
+       2.481686993,
+       3.231686993,
+       3.731686993,
+       4.481686993,
+       5.231686993,
+       5.731686993,
+       6.481686993,
+       7.231686993,
+       7.731686993,
+       8.481686993
       ],
       "nan_count": 0,
-      "min": -1.5,
-      "max": 8.5,
-      "sum": 143.5
+      "min": -1.518313007,
+      "max": 8.481686993,
+      "sum": 142.7491667
      },
      "y": {
       "shape": [
@@ -532,7 +534,7 @@
     "provenance": {
      "operation": "xaxis_alignment",
      "params": {
-      "shift": -2.0,
+      "shift": -2.018313007,
       "grid_step": 0.25
      },
      "source_dataset_ids": [
@@ -551,6 +553,7 @@
     "z_col_name": null,
     "grid_interp_method": "linear",
     "grid_resolution": null,
+    "grid_keep_gaps": false,
     "colormap": "viridis",
     "vmin": null,
     "vmax": null,

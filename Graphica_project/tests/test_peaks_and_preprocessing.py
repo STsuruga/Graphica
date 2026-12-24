@@ -1,16 +1,18 @@
 """ピーク・積分・前処理の値を、式で分かる正解と比べる。
 
-期待値は、アプリの今の出力から作らない。まだ合わないものには、直す項目の番号を付けた xfail(strict) を置く。
+期待値は、アプリの今の出力から作らない。
 """
 import numpy as np
 import pandas as pd
 import pytest
 
 from graphica.core.analysis import (
-    calculate_cross_correlation_alignment, calculate_interval_integral, calculate_peak_quantification, calculate_savgol,
+    calculate_baseline_als, calculate_cross_correlation_alignment, calculate_interval_integral, calculate_peak_quantification,
+    calculate_savgol,
 )
 from graphica.core.dataset import Dataset
 from graphica.core.grid_data import compute_z_grid
+from graphica.core.local_polynomial import fit_in_windows
 from graphica.gui.canvas import MplCanvas
 from graphica.gui.dialogs import BaselineCorrectionDialog, PeakSettingsDialog, SavGolDialog
 from tests.test_dataset_mixin import _add_and_select_dataset, _make_isolated_plotter_app, _patch_warning_capture
@@ -21,10 +23,6 @@ AREA = np.sqrt(2 * np.pi)          # 面積 / (高さ × σ)
 # サイクリックボルタンメトリーのような、行って帰る X
 SWEEP = np.concatenate([np.linspace(-1, 1, 501), np.linspace(1, -1, 501)])
 OUT, BACK = slice(0, 501), slice(501, None)
-
-
-def _broken(reason):
-    return pytest.mark.xfail(strict=True, reason=reason)
 
 
 def _gauss(x, center, height=1.0, sigma=0.5):
@@ -190,7 +188,6 @@ def test_a_smoothed_line_follows_the_sweep(method):
 
 # --- 残りの処理 (V-37) ---
 
-@_broken("V-37")
 @pytest.mark.parametrize("deriv, truth", [(0, lambda x: x ** 2), (1, lambda x: 2 * x), (2, lambda x: np.full_like(x, 2))])
 def test_smoothing_and_derivatives_use_the_real_spacing(deriv, truth):
     x = np.concatenate([np.linspace(0, 5, 400), np.linspace(5.1, 10, 50)])
@@ -198,31 +195,103 @@ def test_smoothing_and_derivatives_use_the_real_spacing(deriv, truth):
     np.testing.assert_allclose(result, truth(x), atol=1e-6)
 
 
-@pytest.mark.parametrize("offset", [0, pytest.param(5, marks=_broken("V-37")), pytest.param(100, marks=_broken("V-37"))])
+@pytest.mark.parametrize("deriv", [0, 1, 2])
+def test_the_two_ways_of_smoothing_agree_on_even_spacing(deriv):
+    x, y = np.linspace(3, 9, 300), np.random.default_rng(0).normal(size=300)
+    _x, usual = calculate_savgol(x, y, 21, 3, deriv)
+    np.testing.assert_allclose(fit_in_windows(x, y, 21, 3, deriv), usual, atol=1e-10 * np.max(np.abs(usual)))
+
+
+def test_smoothing_with_repeated_x():
+    x = np.repeat(np.arange(30.0), 4)
+    _x, smooth = calculate_savgol(x, 2 * x, 5, 2)
+    np.testing.assert_allclose(smooth, 2 * x, atol=1e-9)
+    with pytest.raises(ValueError, match="X が同じ点"):
+        calculate_savgol(x, 2 * x, 3, 1, 1)
+
+
+@pytest.mark.parametrize("offset", [0, 5, 100])
 def test_alignment_ignores_a_constant_offset(offset):
     a, b = np.linspace(0, 10, 1001), np.linspace(2, 12, 501)
     result = calculate_cross_correlation_alignment(a, _gauss(a, 4) + offset, b, _gauss(b, 4.5) + offset)
-    assert result["shift"] == pytest.approx(-0.5, abs=0.02)
+    assert result["shift"] == pytest.approx(-0.5, abs=0.002)
 
 
-@pytest.mark.parametrize("points", [200, pytest.param(1000, marks=_broken("V-37")),
-                                    pytest.param(5000, marks=_broken("V-37"))])
+def _spectrum(x):
+    return 3 + _gauss(x, 2, 5, 0.3) + _gauss(x, 4, 8, 0.3) + _gauss(x, 4.9, 3, 0.3) + _gauss(x, 7.5, 10, 0.2)
+
+
+@pytest.mark.parametrize("measured", [(0, 10), (1, 9), (3, 6), (0.5, 3)])
+def test_alignment_with_another_measured_range(measured):
+    a, b = np.linspace(0, 10, 1001), np.linspace(*measured, 333)
+    result = calculate_cross_correlation_alignment(a, _spectrum(a), b, 2 * _spectrum(b + 0.373))
+    assert result["shift"] == pytest.approx(0.373, abs=0.005)
+
+
+def test_alignment_is_finer_than_the_points():
+    x = np.linspace(0, 10, 101)
+    result = calculate_cross_correlation_alignment(x, _gauss(x, 5), x, _gauss(x, 5.037))
+    assert result["shift"] == pytest.approx(-0.037, abs=0.002)
+
+
+def test_a_flat_line_cannot_be_aligned():
+    x = np.linspace(0, 10, 101)
+    with pytest.raises(ValueError, match="一定"):
+        calculate_cross_correlation_alignment(x, _gauss(x, 5), x, np.full(101, 3.0))
+
+
+@pytest.mark.parametrize("points", [200, 1000, 5000, 50000])
 def test_the_default_baseline_does_not_eat_the_peak_of_finer_data(tmp_path, monkeypatch, points):
-    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
     x = np.linspace(0, 100, points)
-    df = pd.DataFrame({"x": x, "y": 5 + 0.05 * x + _gauss(x, 50, 10, 3)})
-    _add_and_select_dataset(window, Dataset(name="d", df=df, x_col_name="x", y_col_name="y"))
-    monkeypatch.setattr(BaselineCorrectionDialog, "exec", lambda self: BaselineCorrectionDialog.DialogCode.Accepted)
-    window.processing.baseline_correction()
-    corrected = window.project.datasets[-1].y_data
-    np.testing.assert_allclose(corrected, _gauss(x, 50, 10, 3), atol=0.2)
+    corrected, = _run(tmp_path, monkeypatch, BaselineCorrectionDialog, "baseline_correction",
+                      x, 5 + 0.05 * x + _gauss(x, 50, 10, 3), lambda dialog: None)
+    np.testing.assert_allclose(corrected.y_data, _gauss(x, 50, 10, 3), atol=0.2)
 
 
-@_broken("V-37")
-@pytest.mark.parametrize("columns, rows", [(21, 11), (30, 17)])
-def test_one_missing_point_leaves_the_rest_of_a_map_alone(columns, rows):
+def test_a_smoother_baseline_is_solved_the_same_way():
+    x = np.linspace(0, 100, 1000)
+    y = 5 + 0.05 * x + _gauss(x, 50, 10, 3)
+    _x, below, _corrected = calculate_baseline_als(x, y, lam=0.999e9)
+    _x, above, _corrected = calculate_baseline_als(x, y, lam=1.001e9)
+    np.testing.assert_allclose(above, below, atol=1e-3)
+
+
+def _map_columns(columns, rows):
     x, y = np.meshgrid(np.arange(float(columns)), np.arange(float(rows)))
-    z = np.random.default_rng(0).uniform(0, 200, x.shape)
-    z[0, 0] = np.nan
-    grid = compute_z_grid(x.ravel(), y.ravel(), z.ravel())
-    np.testing.assert_array_equal(grid["z_grid"], z)
+    return x.ravel(), y.ravel(), np.random.default_rng(0).uniform(0, 200, x.size)
+
+
+def _map_drawn_after_switching_on(tmp_path, monkeypatch, frame):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    _add_and_select_dataset(window, Dataset(name="d", df=frame, x_col_name="x", y_col_name="y"))
+    window.data_2d_checkbox.setChecked(True)
+    return window, window.project.datasets[0]
+
+
+@pytest.mark.parametrize("columns, rows", [(21, 11), (30, 17)])
+@pytest.mark.parametrize("missing", ["empty cell", "no row"])
+def test_one_missing_point_leaves_the_rest_of_a_map_alone(tmp_path, monkeypatch, columns, rows, missing):
+    x, y, z = _map_columns(columns, rows)
+    z[5] = np.nan
+    frame = pd.DataFrame({"x": x, "y": y, "z": z})
+    window, dataset = _map_drawn_after_switching_on(tmp_path, monkeypatch, frame.dropna() if missing == "no row" else frame)
+    np.testing.assert_array_equal(dataset.z_grid["z_grid"], z.reshape(rows, columns))
+    window.undo_stack.undo()
+    assert (dataset.data_kind, dataset.grid_keep_gaps) == ("1d", False)
+
+
+def test_scattered_points_are_still_interpolated(tmp_path, monkeypatch):
+    x, y, z = np.random.default_rng(0).uniform(0, 1, (3, 200))
+    _window, dataset = _map_drawn_after_switching_on(tmp_path, monkeypatch, pd.DataFrame({"x": x, "y": y, "z": z}))
+    assert not dataset.z_grid["is_regular"]
+
+
+def test_a_saved_map_with_a_missing_point_keeps_its_look():
+    x, y, z = _map_columns(21, 11)
+    z[5] = np.nan
+    saved = Dataset(name="d", df=pd.DataFrame({"x": x, "y": y, "z": z}), x_col_name="x", y_col_name="y",
+                    z_col_name="z", data_kind="2d_grid").to_dict()
+    del saved["grid_keep_gaps"]
+    grid = Dataset.from_dict(saved).z_grid
+    np.testing.assert_array_equal(grid["z_grid"], compute_z_grid(x, y, z)["z_grid"])
+    assert not grid["is_regular"]
