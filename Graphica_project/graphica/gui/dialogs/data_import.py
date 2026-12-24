@@ -27,7 +27,7 @@ from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
 from graphica.gui.theme import apply_form_spacing, current_tokens
 from graphica.gui.widget_translation import translate_widget_texts
-from graphica.gui.workers import NO_HEADER_ROW, take_detected_header_row
+from graphica.gui.workers import NO_HEADER_ROW, convert_column_type, take_detected_header_row
 
 logger = logging.getLogger(__name__)
 
@@ -609,20 +609,12 @@ class ColumnPreviewDialog(QDialog):
                     else:
                         self._text_column_notes[name] = number_reading.note(name, found)
                 continue
-            texts, dates = self._date_columns.get(original, (values, values))
+            texts, _dates = self._date_columns.get(original, (values, values))
             try:
-                if override == "数値":
-                    converted = number_reading.as_numbers(texts, style)
-                elif override == "文字列":
-                    converted = texts.astype(str)
-                elif pd.api.types.is_datetime64_any_dtype(dates):
-                    converted = dates
-                    if original in self._unclear_dates:
-                        unclear[name] = self._unclear_dates[original]
-                else:
-                    converted, reading = date_reading.as_dates(texts, self.date_order_combo.currentData())
-                    if reading.undecided:
-                        unclear[name] = reading
+                converted, reading = convert_column_type(texts, override, {
+                    "number_style": style, "date_order": self.date_order_combo.currentData()})
+                if reading is not None and reading.undecided:
+                    unclear[name] = reading
             except Exception as e:
                 logger.warning("列「%s」の型変換(%s)に失敗しました: %s", name, override, e)
                 continue
@@ -800,6 +792,11 @@ class ColumnPreviewDialog(QDialog):
             settings["date_order"] = self.date_order_combo.currentData()
         if not self.number_style_combo.isHidden() and self.number_style_combo.currentData() is not None:
             settings["number_style"] = self.number_style_combo.currentData()
+        types = {original: self.type_overrides[column_key(name)]
+                 for original, name in zip(self._read_columns, self.current_df.columns)
+                 if column_key(name) in self.type_overrides}
+        if types:
+            settings["column_types"] = types
         names = {original: column_key(name)
                  for original, name in zip(self._read_columns, self.current_df.columns)
                  if column_key(name) != original}

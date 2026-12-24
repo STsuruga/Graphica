@@ -8,12 +8,13 @@ import uuid
 import pandas as pd
 from PySide6.QtWidgets import QApplication
 
-from graphica.core import number_reading
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
 from graphica.core.dataset import COLUMN_REFERENCE_FIELDS, with_string_columns
+from graphica.core.i18n import tr
 from graphica.core.methods_text import generate_methods_text
+from graphica.core.row_matching import find_same_rows
 from graphica.gui.datasets.operations.runner import Operation
 
 logger = logging.getLogger(__name__)
@@ -168,12 +169,13 @@ def paste_style(op):
 
 
 def read_source_table(dataset, settings):
-    from graphica.gui.workers import read_data_file, read_excel_sheet, rename_columns, take_detected_header_row
+    from graphica.gui.workers import (interpret_columns, read_data_file, read_excel_sheet, rename_columns,
+                                      take_detected_header_row)
 
     if dataset.source_sheet:
         df = read_excel_sheet(dataset.source_file, sheet_name=dataset.source_sheet,
                               header_row=settings.get("header_row"))
-        df = number_reading.convert_columns(df, settings.get("number_style"))
+        df = interpret_columns(df, settings, dates=False)
         rename_columns(df, settings.get("column_names"))
     else:
         df = read_data_file(dataset.source_file, settings)
@@ -195,11 +197,44 @@ def read_source_table_as_before(dataset, settings, required_columns):
     return None if missing_columns(df, required_columns) else df
 
 
+def keep_column_types(op, dataset, new_df, settings):
+    """使っている列が、数値や日付から文字に変わっていたら、前と同じ型にする。知らせる文のリストを返す。
+
+    型を選んで読み込んだことを保存していない、古いプロジェクトのデータでも起きる。
+    """
+    from graphica.gui.workers import convert_column_type
+
+    notes = []
+    for column in dict.fromkeys([dataset.x_col_name, dataset.y_col_name, dataset.x_err_col_name, dataset.y_err_col_name]):
+        if not column or column not in dataset.df.columns or new_df[column].dtype != object:
+            continue
+        old_dtype = dataset.df[column].dtype
+        if pd.api.types.is_numeric_dtype(old_dtype):
+            kind = "数値"
+        elif pd.api.types.is_datetime64_any_dtype(old_dtype):
+            kind = "日付"
+        else:
+            continue
+        texts = new_df[column]
+        converted, reading = convert_column_type(texts, kind, settings)
+        lost = texts[texts.notna() & (texts.astype(str).str.strip() != "") & converted.isna()]
+        if converted.notna().sum() == 0 or (reading is not None and reading.mixed):
+            op.stop_with_warning(tr(
+                "ファイルの「{column}」が、前と同じ型({kind})で読めなくなっています(「{example}」など)。再読み込みは中止しました。\n\n"
+                "「データセット追加」から、読み方を選んで追加し直してください。"
+            ).format(column=column, kind=tr(kind), example=(lost if len(lost) else texts.dropna()).iloc[0]))
+        new_df[column] = converted
+        if len(lost):
+            notes.append(tr("「{column}」の、{kind}として読めない値 {count} 個(「{example}」など)を空欄にしました。").format(
+                column=column, kind=tr(kind), count=len(lost), example=lost.iloc[0]))
+    return notes
+
+
 def reload_from_source(op):
     """
     元のファイルを読み直して df だけを差し替える。書式・注釈・使う列の選択はそのまま。
     列の選択で変えた読み方(source_read_settings)は同じにし、ほかは自動判定で読み直す。
-    使っている列が無くなっていたら何も変えずに止める。除外した行は古いデータの行番号なので消す。
+    使っている列が無くなっていたら何も変えずに止める。除外は、すべての値が同じ行に引き継ぐ。
     """
     dataset = op.current_dataset()
     if not dataset.source_file:
@@ -231,12 +266,22 @@ def reload_from_source(op):
             "再読み込みは中止しました。"
         )
 
+    notes = keep_column_types(op, dataset, new_df, settings)
+    old_masked = [label for label in dataset.masked_row_indices if label in dataset.df.index]
+    masked = find_same_rows(dataset.df, old_masked, new_df,
+                            [dataset.x_col_name, dataset.y_col_name]) if old_masked else []
+    if len(masked) < len(old_masked):
+        notes.append(tr("除外していた {total} 行のうち {lost} 行は、ファイルの中に同じ値の行が無いので、除外を引き継げませんでした。").format(
+            total=len(old_masked), lost=len(old_masked) - len(masked)))
+
     old_values = {'df': dataset.df, 'masked_row_indices': list(dataset.masked_row_indices)}
-    new_values = {'df': new_df, 'masked_row_indices': []}
+    new_values = {'df': new_df, 'masked_row_indices': masked}
     # DataFrame を含む辞書は == で比べられないので、変化の有無は確かめずに積む。
     op.host.push_property_change(dataset, old_values, new_values,
                                  f"「{dataset.name}」を再読み込み", skip_if_unchanged=False)
     op.host.show_status(f"「{dataset.name}」を元ファイルから再読み込みしました")
+    if notes:
+        op.information("\n\n".join(notes))
 
 
 def copy_methods_text(op):

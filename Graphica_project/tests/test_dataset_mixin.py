@@ -6925,8 +6925,8 @@ def test_reload_dataset_replaces_data_and_preserves_style(tmp_path, monkeypatch)
     np.testing.assert_allclose(dataset.y_data, np.array([20.0, 40.0, 60.0]))
 
 
-def test_reload_dataset_clears_masked_rows(tmp_path, monkeypatch):
-    """再読み込み後、旧データの行に紐づいたマスクは意味を持たなくなるためクリアされる"""
+def test_reload_dataset_keeps_masked_rows(tmp_path, monkeypatch):
+    """ファイルに同じ値の行があれば、除外を引き継ぐ"""
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
     path = tmp_path / "measurement.csv"
     path.write_text("x,y\n1,2\n3,4\n", encoding='utf-8')
@@ -6938,7 +6938,7 @@ def test_reload_dataset_clears_masked_rows(tmp_path, monkeypatch):
 
     window.transfer.reload_from_source()
 
-    assert dataset.masked_row_indices == []
+    assert dataset.masked_row_indices == [0]
 
 
 def test_reload_dataset_is_undoable(tmp_path, monkeypatch):

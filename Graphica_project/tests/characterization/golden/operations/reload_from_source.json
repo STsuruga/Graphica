@@ -1,6 +1,12 @@
 {
  "reloaded": {
-  "modals": [],
+  "modals": [
+   {
+    "kind": "QMessageBox.information",
+    "title": "再読み込み",
+    "text": "除外していた 1 行のうち 1 行は、ファイルの中に同じ値の行が無いので、除外を引き継げませんでした。"
+   }
+  ],
   "after": {
    "draw_order": [
     "元"

@@ -354,7 +354,13 @@ def split_by_column(op):
     if not ok or not split_col:
         op.stop()
 
-    result = op.calculate(lambda: split_dataframe_by_column(original_dataset.df, split_col))
+    # 分けた表は行番号が振り直されるので、除外した行の印を列にして一緒に分ける
+    excluded_col = "excluded"
+    while excluded_col in columns:
+        excluded_col += "_"
+    marked = original_dataset.df.assign(
+        **{excluded_col: original_dataset.df.index.isin(original_dataset.masked_row_indices)})
+    result = op.calculate(lambda: split_dataframe_by_column(marked, split_col))
 
     groups = result['groups']
     if len(groups) < 2:
@@ -381,11 +387,15 @@ def split_by_column(op):
 
     with host.batched_undo_group(f"列「{split_col}」で系列に分割 ({len(groups)}件)"):
         for i, (label, sub_df) in enumerate(groups):
+            excluded = sub_df.pop(excluded_col)
             new_dataset = Dataset(
                 name=f"{original_dataset.name} ({label})",
                 df=sub_df,
                 x_col_name=original_dataset.x_col_name,
                 y_col_name=original_dataset.y_col_name,
+                x_err_col_name=original_dataset.x_err_col_name,
+                y_err_col_name=original_dataset.y_err_col_name,
+                masked_row_indices=sub_df.index[excluded].tolist(),
                 color=color_cycle[i % len(color_cycle)],
                 provenance=build_provenance(
                     'split_by_column', {'split_column': split_col, 'group_value': label}, [original_dataset],

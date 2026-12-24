@@ -415,6 +415,27 @@ def parse_date_columns(df, order=date_reading.MONTH_FIRST):
     return read_date_columns(df, order)[0]
 
 
+def convert_column_type(values, kind, settings):
+    """列の選択で選んだ型("数値" / "文字列" / "日付")にする。(変換した列, 日付のときの DateReading)"""
+    if kind == "数値":
+        return number_reading.as_numbers(values, settings.get("number_style")), None
+    if kind == "日付":
+        return date_reading.as_dates(values, settings.get("date_order", date_reading.MONTH_FIRST))
+    return values.astype(str), None
+
+
+def interpret_columns(df, settings, dates=True):
+    """読んだままの表の列を、選んだ型・日付の順番・数値の書き方で変換する。"""
+    texts = df.copy(deep=False)
+    if dates:
+        df = parse_date_columns(df, settings.get("date_order", date_reading.MONTH_FIRST))
+    df = number_reading.convert_columns(df, settings.get("number_style"))
+    for column, kind in (settings.get("column_types") or {}).items():
+        if column in df.columns:
+            df[column] = convert_column_type(texts[column], kind, settings)[0]
+    return df
+
+
 def read_data_file(file_path, settings=None):
     """データファイルを DataFrame にする。プラグインがその拡張子を登録していればそちらを使う。
 
@@ -465,16 +486,14 @@ def read_data_file(file_path, settings=None):
                     raise
                 last_error = e
                 continue
-            df = parse_date_columns(df, settings.get("date_order", date_reading.MONTH_FIRST))
-            df = number_reading.convert_columns(df, settings.get("number_style"))
-            return rename_columns(df, settings.get("column_names"))
+            return rename_columns(interpret_columns(df, settings), settings.get("column_names"))
         raise ValueError(
             f"テキストファイルの文字コードを判定できませんでした "
             f"(試行: {', '.join(CSV_ENCODING_FALLBACKS)})。詳細: {last_error}"
         )
     elif is_excel_file(file_path):
         df = read_excel_sheet(file_path, header_row=settings.get("header_row"))
-        df = number_reading.convert_columns(df, settings.get("number_style"))
+        df = interpret_columns(df, settings, dates=False)
         return rename_columns(df, settings.get("column_names"))
     else:
         raise ValueError(f"未対応のファイル形式です: {ext}")
