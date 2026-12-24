@@ -4444,9 +4444,10 @@ def test_export_fit_result_reuses_stored_result_without_recompute(tmp_path, monk
     for param_name in original_fit_result['param_names']:
         assert param_name in dialog.text_edit.toPlainText()
     assert dialog.csv_data is not None
-    assert list(dialog.csv_data['パラメータ']) == original_fit_result['param_names'] + ['R^2']
+    expected = original_fit_result['param_names'] + ['R^2']
+    assert list(dialog.csv_data['パラメータ'])[:len(expected)] == expected
     np.testing.assert_allclose(
-        list(dialog.csv_data['値']), original_fit_result['params'] + [original_fit_result['r_squared']]
+        list(dialog.csv_data['値'])[:len(expected)], original_fit_result['params'] + [original_fit_result['r_squared']]
     )
     dialog.close()
 

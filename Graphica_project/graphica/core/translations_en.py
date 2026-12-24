@@ -799,6 +799,18 @@ TRANSLATIONS = {
         "The number in a name is the peak (from the top of the table). a: height (area for Voigt), b: center, "
         "c and w: width (Gaussian c is the standard deviation, Lorentzian c the half width at half maximum, "
         "w the full width at half maximum).",
+    "Y誤差(大きさをそのまま)": "Y errors (size as it is)",
+    "範囲 {low} 〜 {high}": "range {low} to {high}",
+    "初期値 {value}": "initial value {value}",
+    "使った点の数": "Points used",
+    "除外した点の数": "Points excluded",
+    "フィット範囲の最小": "Fit range, minimum",
+    "フィット範囲の最大": "Fit range, maximum",
+    "重み": "Weights",
+    "外れ値に強い方法": "Robust method",
+    "外れ値とみなす大きさ": "Outlier cutoff",
+    "式": "Formula",
+    "確認が必要": "Please check",
     "成分ごとの曲線も追加する": "Also add a curve for each component",
     "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。":
         "Besides the sum, adds a curve for each peak (with the baseline added) and the baseline.",

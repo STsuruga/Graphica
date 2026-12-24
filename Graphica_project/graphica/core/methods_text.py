@@ -2,10 +2,14 @@
 from typing import TYPE_CHECKING, Any
 
 from graphica.core.fit_models import fit_type_label
+from graphica.core.fit_report import describe_fit_conditions
 
 if TYPE_CHECKING:
     from graphica.core.dataset import Dataset
     from graphica.models.project import ProjectModel
+
+
+_FIT_OPERATIONS = ('curve_fit', 'batch_curve_fit', 'multi_peak_fit', 'multi_peak_component')
 
 
 def describe_operation(provenance: dict[str, Any] | None) -> str:
@@ -117,4 +121,7 @@ def generate_methods_text(dataset: "Dataset", project: "ProjectModel") -> str:
     else:
         origin_text = ""
 
-    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。"
+    # 履歴パネルの項目は1行なので、条件と係数は「方法」の文にだけ付ける
+    details = "".join(describe_fit_conditions(prov.get('params') or {}) for prov in chain
+                      if prov.get('operation') in _FIT_OPERATIONS)
+    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。{details}"
