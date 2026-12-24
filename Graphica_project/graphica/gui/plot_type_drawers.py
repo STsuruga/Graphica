@@ -70,15 +70,17 @@ def draw_line_and_scatter(canvas, ax, ds, x, y, plot_kwargs, axis_index):
 
 
 def draw_area(canvas, ax, ds, x, y, plot_kwargs, axis_index):
-    """0 との間を塗り、輪郭が分かるよう上端に線も重ねる。"""
+    """0 との間を塗り、輪郭が分かるよう上端に線も重ねる。自動の範囲の余白を、棒と同じく 0 の側にはあけない。"""
     if not ds.gradient_enabled:
         artist = ax.fill_between(x, y, 0, color=ds.color, alpha=ds.alpha * 0.4, label=legend_text(ds), **plot_kwargs)
+        artist.sticky_edges.y.append(0)
         ax.plot(x, y, color=ds.color, linestyle=ds.linestyle, linewidth=ds.linewidth, alpha=ds.alpha, **plot_kwargs)
         return artist
     if ds.gradient_target in ('fill', 'both'):
         artist = canvas._add_gradient_fill(ax, x, y, ds.color, ds.gradient_color2, ds.alpha * 0.4)
     else:
         artist = ax.fill_between(x, y, 0, color=ds.color, alpha=ds.alpha * 0.4, **plot_kwargs)
+        artist.sticky_edges.y.append(0)
     if ds.gradient_target in ('line', 'both'):
         _gradient_line(canvas, ax, ds, x, y)
     else:

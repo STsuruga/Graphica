@@ -35,9 +35,18 @@ def apply_appearance(canvas, ax, axis_index, settings):
     apply_view_override(canvas, ax, axis_index, settings)
 
 
+# 自動の範囲の上下にあける余白(範囲に対する割合)。matplotlib の既定と同じ
+Y_AUTOSCALE_MARGIN = 0.05
+
+
+def _y_margin(settings, axis_key):
+    return Y_AUTOSCALE_MARGIN if axis_key != 'x' and axis_setting(settings, 'y_autoscale_margin') else 0
+
+
 def range_signature(settings, axis_key):
     """その軸の表示範囲を決める設定。マウスで変えた範囲は、これが変わったら設定の方を優先する。"""
-    return tuple(axis_setting(settings, f'{axis_key}_{name}') for name in ('autoscale', 'min', 'max', 'log', 'invert'))
+    names = ('autoscale', 'min', 'max', 'log', 'invert')
+    return (*(axis_setting(settings, f'{axis_key}_{name}') for name in names), _y_margin(settings, axis_key))
 
 
 def apply_view_override(canvas, ax, axis_index, settings):
@@ -63,7 +72,10 @@ def apply_axis_range(ax, settings, axis_key, is_category_x=False, shift=(0.0, 0.
     """
     which = 'x' if axis_key == 'x' else 'y'
     if (axis_key == 'x' and is_category_x) or axis_setting(settings, f'{axis_key}_autoscale'):
+        # tight=True は余白を 0 に戻すので、余白はその後で決める
         ax.autoscale(enable=True, axis=which, tight=True)
+        if _y_margin(settings, axis_key):
+            ax.set_ymargin(_y_margin(settings, axis_key))
         return
     manual = manual_axis_range(settings, axis_key)
     if manual is not None:

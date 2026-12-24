@@ -227,6 +227,11 @@ TRANSLATIONS = {
     "第2Y軸ラベル": "Secondary Y-axis label",
     "第2Y軸 (右側) を使用": "Use secondary Y axis (right)",
     "自動スケール": "Autoscale",
+    "自動のとき上下に余白をあける": "Margin above and below",
+    "自動スケールの範囲の上下に 5% ずつ余白をあけ、端の点や誤差棒が枠で切れないようにします(第2Y軸も同じ)。0 から始まる棒と塗りの下と、2D マップにはあけません。":
+        "Adds a 5% margin above and below the autoscaled range so that points and error bars at the ends are not cut "
+        "off by the frame (also for the secondary Y axis). No margin is added below bars and fills that start at 0, "
+        "or to 2D maps.",
     "最小値": "Minimum",
     "最大値": "Maximum",
     "対数表示": "Log scale",

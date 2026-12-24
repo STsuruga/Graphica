@@ -4330,6 +4330,18 @@
                                       }
                                      },
                                      {
+                                      "class": "QCheckBox",
+                                      "text": "自動のとき上下に余白をあける",
+                                      "checked": true,
+                                      "visible": false,
+                                      "enabled": true,
+                                      "tooltip": "自動スケールの範囲の上下に 5% ずつ余白をあけ、端の点や誤差棒が枠で切れないようにします(第2Y軸も同じ)。0 から始まる棒と塗りの下と、2D マップにはあけません。",
+                                      "receivers": {
+                                       "toggled(bool)": 1,
+                                       "stateChanged(int)": 1
+                                      }
+                                     },
+                                     {
                                       "class": "QLabel",
                                       "name": "y_min_label",
                                       "text": "最小値",

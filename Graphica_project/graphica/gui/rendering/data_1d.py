@@ -382,6 +382,8 @@ def add_gradient_fill(canvas, ax, x, y, color1, color2, alpha, baseline=0.0):
         gradient, cmap=cmap, aspect='auto', origin='lower',
         extent=(x_min, x_max, y_min, y_max), alpha=alpha, zorder=1,
     )
+    # 自動の範囲に余白をあけないのは、塗りの基準の側だけ
+    im.sticky_edges.y[:] = [baseline]
 
     verts = list(zip(x, y)) + [(x[-1], baseline), (x[0], baseline)]
     clip_poly = Polygon(verts, closed=True, transform=ax.transData)

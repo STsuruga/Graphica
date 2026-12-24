@@ -56,6 +56,8 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
                     x_grid, y_grid, z_grid, levels=ds.contour_levels, colors=ds.color,
                     alpha=ds.alpha, linewidths=ds.linewidth,
                 )
+                # 塗りのあるマップと同じく、自動の範囲に余白をあけない
+                contour_set.sticky_edges.y.extend([float(np.min(y_grid)), float(np.max(y_grid))])
         except ValueError as e:
             # 知らないカラーマップ名など。このデータセットだけ飛ばす
             logger.warning("2Dマップの描画に失敗しました(%s): %s", ds.name, e)

@@ -4330,6 +4330,18 @@
                                       }
                                      },
                                      {
+                                      "class": "QCheckBox",
+                                      "text": "Margin above and below",
+                                      "checked": true,
+                                      "visible": false,
+                                      "enabled": true,
+                                      "tooltip": "Adds a 5% margin above and below the autoscaled range so that points and error bars at the ends are not cut off by the frame (also for the secondary Y axis). No margin is added below bars and fills that start at 0, or to 2D maps.",
+                                      "receivers": {
+                                       "toggled(bool)": 1,
+                                       "stateChanged(int)": 1
+                                      }
+                                     },
+                                     {
                                       "class": "QLabel",
                                       "name": "y_min_label",
                                       "text": "Minimum",
