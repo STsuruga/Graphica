@@ -78,7 +78,7 @@ def test_the_components_and_the_baseline_add_up_to_the_fit():
 def test_the_order_of_the_data_does_not_matter(order, monkeypatch):
     places = np.arange(len(X))[::-1] if order == "reversed" else np.random.default_rng(0).permutation(len(X))
     x, y = X[places], _two_peaks()[places]
-    monkeypatch.setattr(PeakSettingsDialog, "get_peak_settings", staticmethod(lambda parent=None: {
+    monkeypatch.setattr(PeakSettingsDialog, "get_peak_settings", staticmethod(lambda *args, **kwargs: {
         "peak_type": "上に凸 (Peaks)", "height": None, "distance_x": 1.0, "prominence": .5}))
     dialog = MultiPeakFitDialog(x_data=np.append(x, np.nan), y_data=np.append(y, 1.0))
     dialog._on_auto_detect()

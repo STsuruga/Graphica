@@ -1,4 +1,4 @@
-"""ピークの面積・重心・重なり。隣のピークとの間は谷で区切り、基線は裾の高さに引く。
+"""ピークの面積・重心・重なりと、検出の設定の既定。隣のピークとの間は谷で区切り、基線は裾の高さに引く。
 
 ノイズがあると、いちばん低い点は本当の裾より低く、そこまで足すと面積が大きくなる(測った範囲が長いほど
 ひどい)。裾の高さをノイズの分だけ上げ、信号がその高さまで下がった所で止める。
@@ -7,7 +7,9 @@ from typing import Any, NamedTuple
 
 import numpy as np
 from scipy.ndimage import uniform_filter1d
-from scipy.signal import peak_widths
+from scipy.signal import find_peaks, peak_widths
+
+from graphica.core.sweeps import rising_sweeps
 
 # 隣と平均の半値全幅のこの倍数より離れていれば、間の谷を裾とみなし、別の基線にする(なだらかな背景に乗ったピークのため)
 _SEPARATE_WIDTHS = 8.0
@@ -19,6 +21,12 @@ _BASE_IN_NOISE = 2.4
 # ノイズがピークの高さのこの割合より大きいときだけ、半値全幅のこの割合の幅でならしてから裾を探す
 _NOISY = 0.005
 _SMOOTHING_IN_WIDTHS = 0.25
+# 検出の既定の突出度は、ノイズの何倍か(10万点のノイズから出る偽のピークが数十本に収まる値)
+_PROMINENCE_IN_NOISE = 7.0
+# いちばん大きいピークの半値全幅がこの点数より狭いと、ピークの形とノイズを区別できない。本物を落とさないよう、
+# 突出度を Y の幅のこの割合までにする
+_COARSE_POINTS = 6.0
+_COARSE_PROMINENCE = 0.05
 
 
 class PeakAreas(NamedTuple):
@@ -108,3 +116,55 @@ def _noise_level(signal: np.ndarray) -> float:
         return 0.0
     differences = np.convolve(signal, [1, -4, 6, -4, 1], 'valid') / np.sqrt(70)
     return 1.4826 * float(np.median(np.abs(differences)))
+
+
+def suggest_peak_settings(x: Any, y: Any) -> tuple[float, float]:
+    """(最小の X の間隔, 最小の突出度) の既定。間隔は、ノイズより大きいピークの半値全幅の中央値の半分。
+
+    決められないとき(日付や文字の X、ピークが無い)は 0(絞らない)。
+    """
+    try:
+        if np.asarray(x).dtype.kind in 'mM':
+            return 0.0, 0.0
+        x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    except (TypeError, ValueError):
+        return 0.0, 0.0
+    kept = np.isfinite(x) & np.isfinite(y)
+    x, y = x[kept], y[kept]
+    sweeps = [rows for rows in rising_sweeps(x) if len(rows) >= 3]
+    if not sweeps or np.ptp(y) == 0:
+        return 0.0, 0.0
+    noise = max(_noise_level(y[rows]) for rows in sweeps)
+    prominence = _PROMINENCE_IN_NOISE * noise
+    if min(_largest_peak_points(y[rows]) for rows in sweeps) < _COARSE_POINTS:
+        prominence = min(prominence, _COARSE_PROMINENCE * float(np.ptp(y)))
+
+    typical = []
+    for signal in (y, -y):
+        widths = [_widths_in_x(x[rows], signal[rows], prominence) for rows in sweeps]
+        if sum(map(len, widths)):
+            typical.append(float(np.median(np.concatenate(widths))))
+    return _rounded(min(typical) / 2 if typical else 0.0), _rounded(prominence)
+
+
+def _largest_peak_points(signal: np.ndarray) -> float:
+    """いちばん突き出たピーク(か谷)の半値全幅の、点の数。無ければ無限大。"""
+    largest, points = 0.0, np.inf
+    for upward in (signal, -signal):
+        peaks, properties = find_peaks(upward, prominence=0)
+        if len(peaks) and properties['prominences'].max() > largest:
+            top = int(np.argmax(properties['prominences']))
+            largest, points = properties['prominences'][top], peak_widths(upward, peaks[top:top + 1], rel_height=0.5)[0][0]
+    return float(points)
+
+
+def _widths_in_x(x: np.ndarray, signal: np.ndarray, prominence: float) -> np.ndarray:
+    peaks = find_peaks(signal, prominence=max(prominence, 1e-3 * float(np.ptp(signal))))[0]
+    _, _, left, right = peak_widths(signal, peaks, rel_height=0.5)
+    index = np.arange(len(x))
+    return np.interp(right, index, x) - np.interp(left, index, x)
+
+
+def _rounded(value: float) -> float:
+    """設定の欄に出す数なので、有効数字2桁にする。"""
+    return float(f"{value:.2g}")
