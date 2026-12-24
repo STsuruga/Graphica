@@ -61,7 +61,6 @@ def test_scientific_notation_and_nan_count_as_numbers(tmp_path):
     ",300,310\n1,2,3\n4,5,6\n",  # 左上が空欄の表
     "1_1,1_2\n1,2\n3,4\n",  # float() では数値になるが試料名
     "2026-01-01,1\n2026-01-02,2\n",
-    "10,20\na,1,2\nb,3,4\n",  # 行の名前の列に見出しが無い表(1行目だけ欄が1つ少ない)
 ])
 def test_a_first_row_that_is_not_all_numbers_is_still_the_header(tmp_path, text):
     path = _write(tmp_path, "a.csv", text)
@@ -69,6 +68,12 @@ def test_a_first_row_that_is_not_all_numbers_is_still_the_header(tmp_path, text)
     expected = pd.read_csv(path)
     assert list(df.columns) == list(expected.columns)
     assert df.shape == expected.shape
+
+
+def test_a_numeric_header_with_a_column_of_row_names(tmp_path):
+    """行の名前の列に見出しが無い表(1行目だけ欄が1つ少ない)。"""
+    df = read_data_file(_write(tmp_path, "a.csv", "10,20\na,1,2\nb,3,4\n"))
+    assert {c: df[c].tolist() for c in df.columns} == {"列1": ["a", "b"], "10": [1, 3], "20": [2, 4]}
 
 
 def test_a_footer_below_headerless_data_is_dropped(tmp_path):

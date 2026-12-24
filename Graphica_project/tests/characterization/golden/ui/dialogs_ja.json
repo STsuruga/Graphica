@@ -1469,6 +1469,13 @@
      "enabled": true
     },
     {
+     "class": "QLabel",
+     "name": "import_alignment_note",
+     "text": "",
+     "visible": false,
+     "enabled": true
+    },
+    {
      "class": "QTableWidget",
      "visible": true,
      "enabled": true,

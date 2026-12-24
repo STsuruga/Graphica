@@ -9,6 +9,7 @@ import warnings
 import pandas as pd
 
 from graphica.core.dataset import column_key
+from graphica.gui import column_alignment
 
 # 順に試す文字コード。utf-8-sig は BOM の有無どちらの UTF-8 も読める。latin-1 は必ず読める最後の手段。
 # UTF-16 は入れない(cp932 や latin-1 が例外を出さずに化けた結果を返す)。BOM で別に見分ける。
@@ -76,7 +77,12 @@ def detect_header_row(read):
         head = read(header=None, nrows=2, dtype=str, keep_default_na=False)
     except ValueError:  # 読めない理由は、続けて行う本来の読み込みが伝える
         return 1
-    if head.empty or not all(_is_number_text(value) for value in head.iloc[0]):
+    if head.empty:
+        return 1
+    first_row = list(head.iloc[0])
+    while first_row and first_row[-1] == "":  # 行末の区切り文字
+        first_row.pop()
+    if not first_row or not all(_is_number_text(value) for value in first_row):
         return 1
     return NO_HEADER_ROW
 
@@ -88,6 +94,52 @@ def read_with_header_row(read, header_row):
     # 列名は元の位置で付ける。usecols で選んだ表も、全列を読み直したときと同じ名前になる
     df.columns = [numbered_column_name(position) for position in df.columns]
     return df
+
+
+def _has_every_column(df):
+    """見出しより列の多い表では、pandas が左端の列を行の名前にしてしまい、表から消える。"""
+    return df.empty or isinstance(df.index, pd.RangeIndex)
+
+
+def _read_aligned(read, header_row, scan, unnamed):
+    """見出しと列の数が合わない表も、値を捨てずに読む。scan は行ごとの欄の数を調べる関数(合わないときだけ呼ぶ)。"""
+    try:
+        df = read_with_header_row(read, header_row)
+    except pd.errors.ParserError:
+        df = None
+    if df is not None and _has_every_column(df):
+        return df
+    return column_alignment.read_every_column(read, header_row, scan(), unnamed, numbered_column_name)
+
+
+def read_delimited_text(file_path, encoding, delimiter, header_row, automatic, unnamed=column_alignment.UNNAMED_FIRST,
+                        engine=None, nrows=None):
+    """区切り文字付きテキストを読む。(DataFrame, 前後の行を除いて数値の表だけを読んだときの NumericTable)
+
+    automatic は、利用者が読み方を指定していないとき。数値の表を挟む説明の行を疑う。
+    """
+    read = text_table_reader(file_path, encoding, delimiter, engine=engine, nrows=nrows)
+    scan = functools.lru_cache(functools.partial(column_alignment.scan_file_rows, file_path, encoding, delimiter))
+    if not automatic:
+        return _read_aligned(read, header_row, scan, unnamed), None
+    df = error = None
+    looks_like_table = False
+    try:
+        df = read_with_header_row(read, header_row)
+        # 数値の列が1つでもあれば、説明の行を疑わない。1行目の欄が1つだけの表は、見出しではなく説明のことが多い
+        looks_like_table = has_numeric_column(df) and (_has_every_column(df) or df.shape[1] > 1)
+    except pd.errors.ParserError as e:
+        error = e
+    if not looks_like_table and not column_alignment.every_row_is_numeric(scan(), header_row):
+        found = read_numeric_table(file_path, encoding)
+        if found is not None:
+            table_df, table = found
+            return (table_df.head(nrows) if nrows else table_df), table
+    if df is None or not _has_every_column(df):
+        df = column_alignment.read_every_column(read, header_row, scan(), unnamed, numbered_column_name)
+    if error is not None and not has_numeric_column(df):
+        raise error
+    return df, None
 
 
 def mark_headerless(df):
@@ -125,7 +177,7 @@ def read_excel_sheet(file_path, sheet_name=0, header_row=None, **options):
     return df
 
 
-def read_pasted_text(text, header_row=None):
+def read_pasted_text(text, header_row=None, unnamed=column_alignment.UNNAMED_FIRST):
     import io
 
     delimiter = detect_clipboard_delimiter(text)
@@ -133,10 +185,13 @@ def read_pasted_text(text, header_row=None):
     def read(**options):
         return pd.read_csv(io.StringIO(text), sep=delimiter, engine="python", **options)
 
+    def scan():
+        return column_alignment.scan_rows(io.StringIO(text), delimiter)
+
     if header_row is not None:
-        return read_with_header_row(read, header_row)
+        return _read_aligned(read, header_row, scan, unnamed)
     detected = detect_header_row(read)
-    df = read_with_header_row(read, detected)
+    df = _read_aligned(read, detected, scan, unnamed)
     return mark_headerless(df) if detected == NO_HEADER_ROW else df
 
 
@@ -191,6 +246,12 @@ def _sniff_delimiter_from_text(sample_text):
         dialect = csv.Sniffer().sniff(sample_text, delimiters=',\t; ')
         return dialect.delimiter
     except csv.Error:
+        # 見出しと行で欄の数が違う短い表は Sniffer が判定できない。カンマが無く、どの行にもある文字なら区切りとみなす
+        lines = [line.strip() for line in sample_text.splitlines() if line.strip()]
+        if ',' not in sample_text:
+            for delimiter in '\t; ':
+                if all(delimiter in line for line in lines):
+                    return delimiter
         return ','
 
 
@@ -357,29 +418,23 @@ def read_data_file(file_path, settings=None):
         last_error = None
         for encoding in encodings:
             try:
-                read = text_table_reader(
-                    file_path, encoding, settings.get("delimiter") or detect_csv_delimiter(file_path, encoding),
-                    column_widths=settings.get("column_widths"))
-                df = read_with_header_row(read, detect_header_row(read) if header_row is None else header_row)
+                delimiter = settings.get("delimiter") or detect_csv_delimiter(file_path, encoding)
+                read = text_table_reader(file_path, encoding, delimiter, column_widths=settings.get("column_widths"))
+                chosen_row = detect_header_row(read) if header_row is None else header_row
+                if settings.get("column_widths") is not None:
+                    df = read_with_header_row(read, chosen_row)
+                else:
+                    df, _table = read_delimited_text(
+                        file_path, encoding, delimiter, chosen_row, automatic,
+                        unnamed=settings.get("unnamed_columns", column_alignment.UNNAMED_FIRST))
             except UnicodeDecodeError as e:
                 last_error = e
                 continue
             except pd.errors.ParserError as e:
                 if not automatic:
                     raise
-                try:
-                    found = read_numeric_table(file_path, encoding)
-                except UnicodeDecodeError:
-                    found = None
-                if found is not None:
-                    return rename_columns(parse_date_columns(found[0]), settings.get("column_names"))
                 last_error = e
                 continue
-            # 普通に読めて数値の列があるファイルは今までどおり。どの列も数値にならないときだけ、前後の説明の行を疑う
-            if automatic and not has_numeric_column(df):
-                found = read_numeric_table(file_path, encoding)
-                if found is not None:
-                    df = found[0]
             return rename_columns(parse_date_columns(df), settings.get("column_names"))
         raise ValueError(
             f"テキストファイルの文字コードを判定できませんでした "

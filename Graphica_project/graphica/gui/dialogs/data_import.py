@@ -1,5 +1,6 @@
 """データの取り込みのダイアログ。呼び出し側は `from graphica.gui.dialogs import X` で参照する。"""
 
+import io
 import logging
 import re
 import pandas as pd
@@ -22,8 +23,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, Signal
 from graphica.core.dataset import column_key
 from graphica.core.i18n import tr
-from graphica.gui import notify
-from graphica.gui.theme import apply_form_spacing
+from graphica.gui import column_alignment, notify
+from graphica.gui.theme import apply_form_spacing, current_tokens
 from graphica.gui.widget_translation import translate_widget_texts
 from graphica.gui.workers import NO_HEADER_ROW, take_detected_header_row
 
@@ -117,6 +118,10 @@ class ColumnPreviewDialog(QDialog):
         # 自動で日付にした列 {元の列名: (ファイルにあった文字, 日付)}。型の上書きは日付ではなく、この文字から変換する
         self._date_columns = {}
         self._numeric_table_note = ""
+        # 見出しと列の数が合わないときの注意
+        self._alignment_notes = []
+        # 左端にある、見出しの無い列の数。X/Y の初めの選択では飛ばす
+        self._leading_unnamed_columns = 0
 
         self.sheet_names = []
         if self.is_excel:
@@ -216,6 +221,7 @@ class ColumnPreviewDialog(QDialog):
                 "その行数分だけ後ろにずらしてください)。見出しの行が無いときは「なし」(0)にします"
             )
             csv_form.addRow("ヘッダー行", self.csv_header_row_spinbox)
+            self._add_unnamed_columns_row(csv_form)
 
             self.fixed_width_checkbox = QCheckBox("固定長フォーマットとして読み込む")
             self.fixed_width_checkbox.setToolTip("区切り文字を使わず、列の文字位置で区切られたデータの場合に選択します")
@@ -261,6 +267,7 @@ class ColumnPreviewDialog(QDialog):
             self.pasted_header_row_spinbox = self._make_header_row_spinbox(
                 "列名として使う行を指定します。見出しの行が無いときは「なし」(0)にします")
             pasted_form.addRow("ヘッダー行", self.pasted_header_row_spinbox)
+            self._add_unnamed_columns_row(pasted_form)
             layout.addLayout(pasted_form)
         else:
             self.pasted_header_row_spinbox = None
@@ -268,6 +275,12 @@ class ColumnPreviewDialog(QDialog):
         self.info_label = QLabel()
         self.info_label.setWordWrap(True)
         layout.addWidget(self.info_label)
+        self.alignment_label = QLabel()
+        self.alignment_label.setObjectName("import_alignment_note")
+        self.alignment_label.setWordWrap(True)
+        self.alignment_label.setStyleSheet(f"color: {current_tokens()['danger']};")
+        self.alignment_label.hide()
+        layout.addWidget(self.alignment_label)
 
         self.table = QTableWidget()
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -297,7 +310,37 @@ class ColumnPreviewDialog(QDialog):
             # 最初に読んだ df はカンマ区切りなので、区切りが違うと1列に潰れている。判定した設定で読み直す
             self._reload_csv_preview()
         else:
+            if pasted_text is not None:
+                self._check_pasted_alignment()
             self._rebuild_preview_table()
+
+    def _add_unnamed_columns_row(self, form):
+        """見出しが列より少ない表でだけ見せる欄。どちらの端の列に見出しが無いかは、ファイルからは決められない。"""
+        self.unnamed_columns_label = QLabel("見出しの無い列")
+        self.unnamed_columns_combo = QComboBox()
+        self.unnamed_columns_combo.addItem(tr("左端"), column_alignment.UNNAMED_FIRST)
+        self.unnamed_columns_combo.addItem(tr("右端"), column_alignment.UNNAMED_LAST)
+        self.unnamed_columns_combo.setToolTip("見出しの数がデータの列より少ないとき、どちらの端の列に見出しが無いかを選びます")
+        self.unnamed_columns_combo.currentIndexChanged.connect(
+            self._reload_csv_preview if self.is_csv else self._reload_pasted_text)
+        form.addRow(self.unnamed_columns_label, self.unnamed_columns_combo)
+        self.unnamed_columns_label.hide()
+        self.unnamed_columns_combo.hide()
+
+    def _check_alignment(self, rows, header_row):
+        self._alignment_notes = column_alignment.alignment_notes(rows, header_row, self.unnamed_columns_combo.currentData())
+        choosable = column_alignment.has_unnamed_columns(rows, header_row)
+        self._leading_unnamed_columns = 0
+        if choosable and self.unnamed_columns_combo.currentData() == column_alignment.UNNAMED_FIRST:
+            self._leading_unnamed_columns = column_alignment.unnamed_column_count(rows, header_row)
+        self.unnamed_columns_label.setVisible(choosable)
+        self.unnamed_columns_combo.setVisible(choosable)
+
+    def _check_pasted_alignment(self):
+        from graphica.gui.workers import detect_clipboard_delimiter
+        rows = column_alignment.scan_uneven_rows(
+            lambda: io.StringIO(self.pasted_text), detect_clipboard_delimiter(self.pasted_text))
+        self._check_alignment(rows, self.pasted_header_row_spinbox.value())
 
     def _make_header_row_spinbox(self, tooltip):
         spinbox = QSpinBox()
@@ -376,42 +419,44 @@ class ColumnPreviewDialog(QDialog):
 
     def _reload_csv_preview(self, *_args):
         """CSV の設定が変わったら読み直す。区切りが正規表現のことがあるので python エンジンで読む。"""
-        from graphica.gui.workers import (detect_header_row, has_numeric_column, parse_date_columns,
-                                          read_numeric_table, read_with_header_row, text_table_reader)
+        from graphica.gui.workers import (detect_header_row, parse_date_columns, read_delimited_text,
+                                          read_with_header_row, text_table_reader)
 
         encoding = self._resolve_csv_encoding()
         nrows = self.csv_nrows_spinbox.value() or None
-        new_df, error = None, None
+        delimiter = self._resolve_csv_delimiter()
+        table = None
         try:
-            read = text_table_reader(self.file_path, encoding, self._resolve_csv_delimiter(),
-                                     column_widths=self._resolve_column_widths(), engine='python', nrows=nrows)
+            widths = self._resolve_column_widths()
+            read = text_table_reader(self.file_path, encoding, delimiter, column_widths=widths, engine='python',
+                                     nrows=nrows)
             self._set_detected_header_row(detect_header_row(read))
-            new_df = read_with_header_row(read, self.csv_header_row_spinbox.value())
+            header_row = self.csv_header_row_spinbox.value()
+            if widths is not None:
+                new_df, rows = read_with_header_row(read, header_row), []
+            else:
+                new_df, table = read_delimited_text(
+                    self.file_path, encoding, delimiter, header_row, self._csv_settings_are_automatic(),
+                    unnamed=self.unnamed_columns_combo.currentData(), engine='python', nrows=nrows)
+                rows = column_alignment.scan_uneven_rows(
+                    lambda: open(self.file_path, encoding=encoding, newline=''), delimiter)
         except Exception as e:
-            error = e
-
-        self._numeric_table_note = ""
-        # 設定を変えていないのに読めない・数値の列が無いときは、測定条件などの行に挟まれた数値の表を探す
-        if self._csv_settings_are_automatic() and (error is not None or not has_numeric_column(new_df)):
-            try:
-                found = read_numeric_table(self.file_path, encoding)
-            except (OSError, ValueError):  # 文字コードの誤りと pandas の ParserError は ValueError
-                logger.exception("数値の表を探せませんでした")
-                found = None
-            if found is not None:
-                table_df, table = found
-                new_df, error = (table_df.head(nrows) if nrows else table_df), None
-                self._numeric_table_note = tr(
-                    "前後の説明の行を除き、{first}〜{last} 行目の数値の表を読み込みました。"
-                ).format(first=table.first_line + 1, last=table.stop_line)
-
-        if error is not None:
-            logger.error("CSV のプレビューを読み込めませんでした", exc_info=error)
+            logger.exception("CSV のプレビューを読み込めませんでした")
             notify.warning(
                 self, "読み込みエラー",
-                f"指定した条件(文字コード/区切り文字/ヘッダー行/固定長)では読み込めませんでした:\n{error}"
+                f"指定した条件(文字コード/区切り文字/ヘッダー行/固定長)では読み込めませんでした:\n{e}"
             )
             return
+        self._numeric_table_note = ""
+        if table is not None:
+            self._numeric_table_note = tr(
+                "前後の説明の行を除き、{first}〜{last} 行目の数値の表を読み込みました。"
+            ).format(first=table.first_line + 1, last=table.stop_line)
+            self._check_alignment([], NO_HEADER_ROW)
+            self._alignment_notes = column_alignment.left_out_notes(
+                column_alignment.scan_file_rows(self.file_path, encoding, table.delimiter), table)
+        else:
+            self._check_alignment(rows, header_row)
         texts = new_df.copy(deep=False)
         new_df = parse_date_columns(new_df)
         self._date_columns = {column_key(c): (texts[c], new_df[c]) for c in new_df.columns
@@ -422,11 +467,13 @@ class ColumnPreviewDialog(QDialog):
         from graphica.gui.workers import read_pasted_text
 
         try:
-            new_df = read_pasted_text(self.pasted_text, self.pasted_header_row_spinbox.value())
+            new_df = read_pasted_text(self.pasted_text, self.pasted_header_row_spinbox.value(),
+                                      unnamed=self.unnamed_columns_combo.currentData())
         except ValueError as e:
             logger.exception("貼り付けた表のプレビューを読み込めませんでした")
             notify.warning(self, "読み込みエラー", f"指定したヘッダー行では読み込めませんでした:\n{e}")
             return
+        self._check_pasted_alignment()
         self._show_reloaded(new_df)
 
     def _show_reloaded(self, df):
@@ -508,6 +555,8 @@ class ColumnPreviewDialog(QDialog):
             lines.append(tr("1行目がすべて数値なので、見出しの行が無いデータとして読み込みました。\n"
                             "1行目を列名にするときは、「ヘッダー行」を 1 にしてください。"))
         self.info_label.setText("\n".join(lines))
+        self.alignment_label.setText("\n".join(self._alignment_notes))
+        self.alignment_label.setVisible(bool(self._alignment_notes))
 
         preview_row_count = min(len(df), 20)
         self.table.clear()
@@ -521,7 +570,8 @@ class ColumnPreviewDialog(QDialog):
                 self.table.setItem(r, c, QTableWidgetItem(text))
         self.table.resizeColumnsToContents()
 
-        # できるだけ前の選択を残し、無ければ先頭の2列
+        # できるだけ前の選択を残し、無ければ、見出しのある先頭の2列
+        first = self._leading_unnamed_columns if self._leading_unnamed_columns + 1 < len(columns) else 0
         prev_x = self.x_col_combo.currentText()
         prev_y = self.y_col_combo.currentText()
         self.x_col_combo.blockSignals(True)
@@ -533,11 +583,11 @@ class ColumnPreviewDialog(QDialog):
         if prev_x in columns:
             self.x_col_combo.setCurrentText(prev_x)
         elif len(columns) >= 1:
-            self.x_col_combo.setCurrentIndex(0)
+            self.x_col_combo.setCurrentIndex(first)
         if prev_y in columns:
             self.y_col_combo.setCurrentText(prev_y)
         elif len(columns) >= 2:
-            self.y_col_combo.setCurrentIndex(1)
+            self.y_col_combo.setCurrentIndex(first + 1)
         self.x_col_combo.blockSignals(False)
         self.y_col_combo.blockSignals(False)
 
@@ -620,6 +670,9 @@ class ColumnPreviewDialog(QDialog):
                 settings["column_widths"] = self._resolve_column_widths()
             elif self.delimiter_combo.currentData() != self._AUTO_LABEL:
                 settings["delimiter"] = self._resolve_csv_delimiter()
+            if not self.unnamed_columns_combo.isHidden() and (
+                    self.unnamed_columns_combo.currentData() != column_alignment.UNNAMED_FIRST):
+                settings["unnamed_columns"] = self.unnamed_columns_combo.currentData()
         names = {original: column_key(name)
                  for original, name in zip(self._read_columns, self.current_df.columns)
                  if column_key(name) != original}
