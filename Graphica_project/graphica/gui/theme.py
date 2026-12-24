@@ -229,6 +229,15 @@ QLabel#bottom_badge {{
     padding: 0 6px;
     font-size: 10.5px;
 }}
+QLabel#fit_problems {{
+    background: {warning_soft};
+    border-radius: {radius_sm};
+    padding: 5px 8px;
+}}
+QLabel#bottom_badge[ok="false"] {{
+    background: {warning_soft};
+    color: {text_primary};
+}}
 QLabel#bottom_badge[ok="true"] {{
     background: {success_soft};
     color: {success_fg};

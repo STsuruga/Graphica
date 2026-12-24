@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from graphica.core.analysis import calculate_curve_fit
 from graphica.core.fit_models import BUILTIN_FIT_MODELS
+from graphica.core.fit_quality import fit_problems
 
 REQUIRED_DIGITS = 4
 # 係数がこれより合わなければ、桁の不足ではなく別の答えに着いている
@@ -163,6 +164,9 @@ def main():
             detail = f"係数 {value_digits:4.1f} 桁、標準誤差 {error_digits:4.1f} 桁、R² {result['r_squared']:.6f}"
             if min(value_digits, error_digits) >= REQUIRED_DIGITS:
                 outcome = "合う"
+            elif problems := fit_problems({**result, "param_errors": list(result["perr"]),
+                                           "residuals": list(result["residuals"])}):
+                outcome, detail = "知らせた", problems[0]
             else:
                 outcome = "黙った誤り" if value_digits < WRONG_BELOW_DIGITS else "桁が足りない"
         counts[outcome] += 1

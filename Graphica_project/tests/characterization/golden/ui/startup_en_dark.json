@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "63232ff6b5169a1230294a10b2a31dc298d94ee1a4cad4d540da7a60392d31c1",
+  "stylesheet_sha256": "afa35576a6cdcdb8d734e9d2dbbe0ce4e2858beb67d8f8182f93df9b62ea6a98",
   "palette": {
    "Window": "#ff111417",
    "WindowText": "#ffe6e9ec",
@@ -2404,6 +2404,13 @@
                            },
                            {
                             "class": "QLabel",
+                            "text": "",
+                            "visible": false,
+                            "enabled": true
+                           },
+                           {
+                            "class": "QLabel",
+                            "name": "fit_problems",
                             "text": "",
                             "visible": false,
                             "enabled": true
