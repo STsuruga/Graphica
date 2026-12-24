@@ -1,8 +1,12 @@
 """書き出しの経路で共有するもの。matplotlib の rcParams は、書き出しの経路すべてがこれを使うこと。"""
+import io
+import math
+import re
 from contextlib import ExitStack, contextmanager
 
 import matplotlib as mpl
 import numpy as np
+from matplotlib.backends.backend_pdf import Op, PdfFile, PdfPages
 from matplotlib.cbook import STEP_LOOKUP_MAP
 from matplotlib.collections import LineCollection, PathCollection, PolyCollection, QuadMesh
 from matplotlib.contour import ContourSet
@@ -10,9 +14,17 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Polygon, Rectangle
 from matplotlib.path import Path
 from matplotlib.transforms import Bbox
+from PIL import Image
+
+from graphica.core.i18n import tr
 
 # 枠を切り落とすのはベクター形式だけ(ラスタは枠の外を描かないので同じ)
 CROPPABLE_FORMATS = ('svg', 'pdf', 'eps', 'ps')
+
+# 絵のように縮めて書き出せる形式(拡張子が無いときは PNG になる)
+SCALABLE_FORMATS = ('png', 'pdf', 'svg', '')
+# これより下げると小さな文字が描けない(FreeType が文字の大きさ 1 画素未満を拒む。4pt の文字で 10 dpi 程度が下限)
+MIN_TEXT_DPI = 20.0
 
 # これより小さいはみ出し(インチ)は無視する
 _OVERFLOW_TOLERANCE_IN = 1e-3
@@ -123,17 +135,107 @@ def mesh_seams_covered(figure, enabled=True):
         yield
 
 
-def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False, crop_outside_frame=False):
-    """図の大きさどおりに書き出す。保存・コピー・一括書き出しは、形式によらずすべてここを通る。"""
+def is_scalable_format(fmt):
+    return (fmt or '').lower().lstrip('.') in SCALABLE_FORMATS
+
+
+def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False, crop_outside_frame=False, scale=1.0):
+    """図の大きさどおりに書き出す。保存・コピー・一括書き出しは、形式によらずすべてここを通る。
+
+    scale を渡すと、文字と線も含めて絵のように伸び縮みさせ、図の大きさの scale 倍で書き出す(SCALABLE_FORMATS だけ)。
+    """
     is_vector = is_croppable_format(fmt)
+    if scale != 1 and not is_scalable_format(fmt):
+        raise ValueError(tr("この形式では、文字も一緒に縮めて書き出せません。"))
+    render_dpi = dpi * scale
+    # 文字が描けない解像度になるときは、整数倍で描いてから縮める
+    oversample = 1 if scale == 1 else max(1, math.ceil(MIN_TEXT_DPI / render_dpi))
+    render_dpi *= oversample
+    wanted = [round(side * dpi * scale) for side in figure.get_size_inches()]
     save_kwargs = {'transparent': transparent}
     if not is_vector:
-        save_kwargs['dpi'] = dpi
+        save_kwargs['dpi'] = render_dpi
     with mpl.rc_context(export_rc_params(fmt, svg_text_as_path)), \
-            exact_output_frame(figure, None if is_vector else dpi) as frame, \
+            exact_output_frame(figure, None if is_vector else render_dpi) as frame, \
             outside_frame_cropped(figure, crop_outside_frame and is_vector), \
             mesh_seams_covered(figure, is_vector):
-        figure.savefig(target, format=(fmt or '').lower().lstrip('.') or None, bbox_inches=frame, **save_kwargs)
+        save_kwargs['bbox_inches'] = frame
+        fmt = (fmt or '').lower().lstrip('.') or None
+        if scale == 1:
+            figure.savefig(target, format=fmt, **save_kwargs)
+        elif fmt == 'pdf':
+            with _ScaledPdfPages(target, scale) as pages:
+                pages.savefig(figure, **save_kwargs)
+        elif fmt == 'svg':
+            buffer = io.BytesIO()
+            figure.savefig(buffer, format=fmt, **save_kwargs)
+            _write_bytes(target, _scaled_svg(buffer.getvalue(), scale))
+        elif oversample == 1:
+            # 画素は縮めた後のもの、ファイルに書く解像度は元の値(貼り付けた大きさがこれで決まる)
+            figure.savefig(target, format=fmt, pil_kwargs={'dpi': (dpi, dpi)}, **save_kwargs)
+        else:
+            buffer = io.BytesIO()
+            figure.savefig(buffer, format='png', **save_kwargs)
+            _shrink_png(buffer, target, oversample, dpi, wanted)
+
+
+def _write_bytes(target, data):
+    if hasattr(target, 'write'):
+        target.write(data)
+        return
+    with open(target, 'wb') as f:
+        f.write(data)
+
+
+def _shrink_png(source, target, factor, dpi, wanted):
+    """wanted は指定どおりの画素数。中身が収まらずに図が大きくなったときは、描いた画像の大きさに合わせる。"""
+    source.seek(0)
+    with Image.open(source) as image:
+        size = [exact if abs(side / factor - exact) <= 1 else round(side / factor)
+                for side, exact in zip(image.size, wanted)]
+        size = [max(1, side) for side in size]
+        image.resize(size, Image.Resampling.LANCZOS).save(target, format='PNG', dpi=(dpi, dpi))
+
+
+def _scaled_svg(data, scale):
+    """先頭の <svg> の width と height だけを書き換える(viewBox が元のままなので、中身も同じ割合で伸び縮みする)。"""
+    start = data.index(b'<svg')
+    end = data.index(b'>', start)
+    head, count = re.subn(rb'(\s(?:width|height)=")([\d.]+)(pt")',
+                          lambda m: m[1] + f'{float(m[2]) * scale:.6f}'.encode() + m[3], data[start:end])
+    if count != 2:
+        raise ValueError("SVG の大きさを書き換えられませんでした。")
+    return data[:start] + head + data[end:]
+
+
+class _ScaledPdfFile(PdfFile):
+    """用紙と中身を scale 倍にする PDF。描く側(RendererPdf)は元の大きさのまま。"""
+
+    def __init__(self, filename, scale, metadata=None):
+        self._scale = scale
+        super().__init__(filename, metadata=metadata)
+
+    def newPage(self, width, height):
+        super().newPage(width * self._scale, height * self._scale)
+        self.width, self.height = width, height
+        self.output(self._scale, 0, 0, self._scale, 0, 0, Op.concat_matrix)
+
+    def beginStream(self, id, len, extra=None, png=None):
+        # 網掛けの模様はページの座標に置かれ、上の行列が効かない
+        if extra is not None and 'PatternType' in extra:
+            extra = {**extra, 'Matrix': [value * self._scale for value in extra['Matrix']]}
+        super().beginStream(id, len, extra, png)
+
+
+class _ScaledPdfPages(PdfPages):
+    def __init__(self, filename, scale):
+        super().__init__(filename)
+        self._scale = scale
+
+    def _ensure_file(self):
+        if self._file is None:
+            self._file = _ScaledPdfFile(self._filename, self._scale, metadata=self._metadata)
+        return self._file
 
 
 @contextmanager
