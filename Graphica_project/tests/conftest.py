@@ -22,6 +22,8 @@ import gc
 import itertools
 import shutil
 import tempfile
+import urllib.error
+import urllib.request
 
 # アプリが書く場所(オートセーブ・ログ・入れたプラグイン)は get_app_data_dir() が呼ぶたびに環境変数から決める。
 # 利用者の %LOCALAPPDATA%\Graphica に書かない・そこにあるプラグインを読まないよう、プロセスごとの一時フォルダに向ける。
@@ -87,6 +89,25 @@ def qapp():
     gc.freeze()
     yield app
     shutil.rmtree(SETTINGS_CLASS.root, ignore_errors=True)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def no_network():
+    """起動時の更新の確認が本物の GitHub に届くと、新しい版が出たあとに古い版のテストが落ちる。
+
+    確認は別スレッドでテストの終わりをまたぐので、テストごとではなく全体で止める。
+    """
+    real_urlopen = urllib.request.urlopen
+
+    def offline(request, *args, **kwargs):
+        url = request.full_url if isinstance(request, urllib.request.Request) else request
+        if url.startswith("file:"):
+            return real_urlopen(request, *args, **kwargs)
+        raise urllib.error.URLError("テスト中は通信しない")
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(urllib.request, "urlopen", offline)
+        yield
 
 
 @pytest.fixture(autouse=True)

@@ -15,6 +15,16 @@
       "folder": "mass_spec",
       "name": "Mass Spec Pack",
       "repo": "STsuruga/graphica-plugin-mass-spec"
+    },
+    {
+      "folder": "data_sheet",
+      "name": "Data Sheet",
+      "repo": "STsuruga/graphica-plugin-sheet"
+    },
+    {
+      "folder": "nmr",
+      "name": "NMR Pack",
+      "repo": "STsuruga/graphica-plugin-nmr"
     }
   ]
 }
