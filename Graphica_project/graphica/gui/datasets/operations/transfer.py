@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 # スタイルのコピーで写す見た目の属性。data_kind/z_col_name は「どの列を使うか」という構造の選択なので含めない
 # (写すと相手を意図せず2Dマップ扱いにしてしまう)。
-STYLE_ATTRS = ('plot_type', 'color', 'linestyle', 'linewidth', 'marker', 'markersize', 'smoothing',
+STYLE_ATTRS = ('plot_type', 'bar_width_from_spacing', 'color', 'linestyle', 'linewidth', 'marker', 'markersize', 'smoothing',
                'smoothing_method', 'alpha',
                'marker_fill', 'marker_face_color', 'marker_edge', 'marker_edge_color', 'marker_edge_width',
                'error_display', 'colormap', 'vmin', 'vmax', 'grid_interp_method')
