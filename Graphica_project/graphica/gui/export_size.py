@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from graphica.core.i18n import tr
 from graphica.gui import notify
+from graphica.gui.export_settings import MIN_TEXT_DPI
 
 # 単位を切り替えたときの小数の桁と、入力できる最小値
 UNIT_DECIMALS = {'px': 0, 'in': 2, 'cm': 2, 'mm': 1}
@@ -17,8 +18,7 @@ MAX_RASTER_SIDE_PX = 65535
 LARGE_OUTPUT_PIXELS = 100_000_000
 # プレビューは欄の大きさのこの倍の画素で描けば、縮めて見せても粗くならない
 PREVIEW_OVERSAMPLE = 2.0
-# これより下げると小さな文字が描けない(FreeType が文字の大きさ 1 画素未満を拒む。4pt の文字で 10 dpi 程度が下限)
-MIN_PREVIEW_DPI = 20.0
+MIN_PREVIEW_DPI = MIN_TEXT_DPI
 # 下限の解像度でもこれを超える図は、プレビューを描かない(描いても文字が見えず、時間とメモリだけかかる)
 MAX_PREVIEW_PIXELS = 4000 * 4000
 

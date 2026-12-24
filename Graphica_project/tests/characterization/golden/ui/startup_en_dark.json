@@ -3574,7 +3574,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(double)": 2
+                               "valueChanged(double)": 4
                               },
                               "children": [
                                {
@@ -3602,7 +3602,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(double)": 2
+                               "valueChanged(double)": 4
                               },
                               "children": [
                                {
@@ -3704,7 +3704,7 @@
                                 "visible": false,
                                 "enabled": true,
                                 "receivers": {
-                                 "currentIndexChanged(int)": 4
+                                 "currentIndexChanged(int)": 5
                                 },
                                 "children": [
                                  {
@@ -3747,7 +3747,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(int)": 2
+                               "valueChanged(int)": 3
                               },
                               "children": [
                                {
@@ -3768,6 +3768,34 @@
                               "text": "As an image: about 800 × 600 px",
                               "visible": false,
                               "enabled": true
+                             },
+                             {
+                              "class": "QCheckBox",
+                              "text": "Scale text with the graph",
+                              "checked": false,
+                              "visible": false,
+                              "enabled": true,
+                              "tooltip": "When on, changing the width or height scales the whole graph like a picture (text and lines change by the same ratio, and the aspect ratio is kept). When off, text and lines keep the size you set.",
+                              "receivers": {
+                               "toggled(bool)": 3
+                              }
+                             },
+                             {
+                              "class": "QLabel",
+                              "text": "",
+                              "visible": false,
+                              "enabled": true
+                             },
+                             {
+                              "class": "QPushButton",
+                              "text": "Preview on a Page...",
+                              "visible": false,
+                              "enabled": true,
+                              "tooltip": "Place the graph on an A4 page or a slide and set its size with the mouse.",
+                              "receivers": {
+                               "clicked(bool)": 1,
+                               "clicked()": 1
+                              }
                              }
                             ]
                            }
