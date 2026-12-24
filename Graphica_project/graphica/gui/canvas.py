@@ -8,7 +8,7 @@ from matplotlib.figure import Figure
 
 from graphica.core.axis_settings import axis_setting
 from graphica.gui.app_settings import DEFAULT_POINT_LABEL_MAX_POINTS
-from graphica.gui.rendering import annotations, appearance, data_1d, data_2d
+from graphica.gui.rendering import annotations, appearance, data_1d, data_2d, thinning
 # 描画の定数と補助は rendering/common.py にある。テストとほかのモジュールがここから読むので同じ名前で出す
 from graphica.gui.rendering.common import (  # noqa: F401
     _NO_KEY, MAX_TICKS_PER_AXIS, WATERFALL_ZORDER_BASE, WATERFALL_ZORDER_TOP, waterfall_offset_steps,
@@ -53,6 +53,8 @@ class _CanvasDrawingMixin:
         self.downsample_index_map = {}
         # 点を減らして描いたデータセット(2D マップも含む)。プレビューで「間引いて表示」と断るのに使う
         self.thinned_dataset_ids = set()
+        # 間引いた線を、表示範囲に合わせて描き直すための控え(dataset_id ごと。rendering/thinning.py)
+        self.thinned_series = {}
         # 平滑化した曲線のデータセット。点が元の行と対応しないのでクリックで選ばせない。
         # データカーソルモードの一括 set_picker(cursor_mixin.py)もこれを見て除く
         self._non_pickable_dataset_ids = set()
@@ -162,6 +164,7 @@ class _CanvasDrawingMixin:
         self._highlight_artists.clear()
         self.downsample_index_map.clear()
         self.thinned_dataset_ids.clear()
+        self.thinned_series.clear()
         self._non_pickable_dataset_ids.clear()
         self._axis_2d_mappables.clear()
         self._waterfall_transforms.clear()
@@ -277,6 +280,7 @@ class _CanvasDrawingMixin:
         # cla() で古い artist は消えているので、参照を捨てるだけ
         self._annotation_artists.pop(axis_index, None)
         self._annotation_render_keys.pop(axis_index, None)
+        thinning.forget_axis(self, axis_index)
         for dataset_id in [ds.dataset_id for ds in datasets if ds.subplot_target == axis_index]:
             self._highlight_artists.pop(dataset_id, None)
             self.downsample_index_map.pop(dataset_id, None)
@@ -348,6 +352,7 @@ class _CanvasDrawingMixin:
 
         self._annotation_artists.pop(removed_index, None)
         self._annotation_render_keys.pop(removed_index, None)
+        thinning.forget_axis(self, removed_index)
         for dataset_id in [ds.dataset_id for ds in datasets if ds.subplot_target == removed_index]:
             self._highlight_artists.pop(dataset_id, None)
             self.downsample_index_map.pop(dataset_id, None)
@@ -425,17 +430,21 @@ class _CanvasDrawingMixin:
     def _record_x_axis_kind(self, axis_index, datasets):
         return data_1d.record_x_axis_kind(self, axis_index, datasets)
 
-    def _draw_1d_dataset(self, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution):
-        return data_1d.draw_1d_dataset(self, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution)
+    def _draw_1d_dataset(self, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution,
+                         detail=None, whole=None):
+        return data_1d.draw_1d_dataset(
+            self, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution, detail, whole)
 
     def _waterfall_shifted_points(self, ds, waterfall, is_category_x):
         return data_1d.waterfall_shifted_points(self, ds, waterfall, is_category_x)
 
-    def _downsample_for_display(self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution):
-        return data_1d.downsample_for_display(self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution)
+    def _downsample_for_display(self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution,
+                                detail=None, whole=None):
+        return data_1d.downsample_for_display(
+            self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution, detail, whole)
 
-    def _draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs):
-        return data_1d.draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs)
+    def _draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs, detail=None):
+        return data_1d.draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs, detail)
 
     def _draw_plot_type(self, target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs):
         return data_1d.draw_plot_type(self, target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs)
@@ -546,6 +555,10 @@ class MplCanvas(FigureCanvas, _CanvasDrawingMixin):
         self._relayout_timer.setInterval(self.RELAYOUT_DELAY_MS)
         self._relayout_timer.timeout.connect(self._relayout_after_resize)
 
+    def draw(self):
+        thinning.refine_thinned_series(self)
+        super().draw()
+
     def resizeEvent(self, event):
         # 余白は図に対する割合で持つので、大きさが変わると目盛りの文字との釣り合いが崩れる
         super().resizeEvent(event)
@@ -563,3 +576,7 @@ class _HeadlessRenderCanvas(FigureCanvasAgg, _CanvasDrawingMixin):
     def __init__(self, width=5, height=4, dpi=100):
         self._init_drawing_state(width, height, dpi)
         super().__init__(self.fig)
+
+    def draw(self):
+        thinning.refine_thinned_series(self)
+        super().draw()

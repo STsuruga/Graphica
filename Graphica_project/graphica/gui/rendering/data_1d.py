@@ -3,12 +3,13 @@ import logging
 import numpy as np
 import pandas as pd
 from graphica.core.analysis import (
-    calculate_gaussian_smooth, calculate_lttb_downsample, calculate_median_smooth, calculate_moving_average_smooth)
+    calculate_gaussian_smooth, calculate_median_smooth, calculate_moving_average_smooth)
 from graphica.core.dataset import legend_text
 from graphica.core.marker_style import scatter_marker_kwargs
 from graphica.gui.plot_type_drawers import BUILTIN_PLOT_TYPE_DRAWERS
+from graphica.gui.rendering import common, thinning
 from graphica.gui.rendering.common import (
-    DARK_AXES_FACECOLOR, LIGHT_AXES_FACECOLOR, LTTB_DOWNSAMPLE_TARGET_POINTS, LTTB_DOWNSAMPLE_THRESHOLD,
+    DARK_AXES_FACECOLOR, LIGHT_AXES_FACECOLOR,
     WATERFALL_ZORDER_BASE, WATERFALL_ZORDER_TOP, _apply_nan_policy, _waterfall_depth_scale, _waterfall_layout,
     waterfall_offset_steps)
 from matplotlib.collections import LineCollection
@@ -55,7 +56,7 @@ def draw_data(canvas, ax, axis_index, datasets, full_resolution=False):
         target_ax = secondary_ax if ds.use_secondary_y else ax
         if target_ax is None:
             continue
-        canvas._draw_1d_dataset(target_ax, axis_index, ds, waterfall, is_category_x, full_resolution)
+        thinning.draw_recorded(canvas, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution)
 
 
 def _waterfall_x_shift(datasets, waterfall, is_category_x):
@@ -83,7 +84,9 @@ def record_x_axis_kind(canvas, axis_index, datasets):
     return is_category_x
 
 
-def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution):
+def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x, full_resolution,
+                    detail=None, whole=None):
+    """detail と whole は、間引いた線を表示範囲に合わせて描き直すときの区間と、全体の間引き(thinning.py)。"""
     plot_x_data, plot_y_data, plot_kwargs, occlusion_zorder = canvas._waterfall_shifted_points(
         ds, waterfall, is_category_x)
 
@@ -98,14 +101,14 @@ def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x,
 
     all_points = plot_x_data, plot_y_data
     plot_x_data, plot_y_data, downsample_indices = canvas._downsample_for_display(
-        ds, plot_x_data, plot_y_data, is_category_x, full_resolution)
+        ds, plot_x_data, plot_y_data, is_category_x, full_resolution, detail, whole)
 
     # 平滑化は線で結ぶ種別だけ(ほかの種別では平滑化した線がマーカー・棒・塗りを置き換えてしまう)
     is_smoothed_artist = False
     if (ds.smoothing and ds.plot_type in ('Line', 'Line+Scatter')
             and len(plot_x_data) > 1 and not is_category_x):
         is_smoothed_artist = canvas._draw_smoothed(
-            target_ax, ds, all_points, (plot_x_data, plot_y_data), plot_kwargs)
+            target_ax, ds, all_points, (plot_x_data, plot_y_data), plot_kwargs, detail)
     else:
         ds.artist = canvas._draw_plot_type(target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs)
 
@@ -172,21 +175,27 @@ def waterfall_shifted_points(canvas, ds, waterfall, is_category_x):
     return plot_x_data, plot_y_data, {'zorder': zorder}, zorder - step / 2
 
 
-def downsample_for_display(canvas, ds, plot_x_data, plot_y_data, is_category_x, full_resolution):
+def downsample_for_display(canvas, ds, plot_x_data, plot_y_data, is_category_x, full_resolution,
+                           detail=None, whole=None):
     """
     点が多い 'Line' だけ LTTB で間引く(散布図などは点の疎密自体が情報)。X が昇順でないと
     LTTB が形を変えてしまうので、そのときは間引かない。戻り値の3つ目は間引きに使った添字(無ければ None)。
+    detail があれば、その区間だけ細かくする。
     """
     if not (ds.plot_type == 'Line' and not full_resolution and not is_category_x
-            and len(plot_x_data) > LTTB_DOWNSAMPLE_THRESHOLD
+            and len(plot_x_data) > common.LTTB_DOWNSAMPLE_THRESHOLD
             and np.all(np.diff(plot_x_data) >= 0)):
         return plot_x_data, plot_y_data, None
-    indices = calculate_lttb_downsample(plot_x_data, plot_y_data, LTTB_DOWNSAMPLE_TARGET_POINTS)
-    if len(indices) >= len(plot_x_data):
+    if whole is None:
+        whole = thinning.thin_whole(plot_x_data, plot_y_data)
+    if len(whole) >= len(plot_x_data):
         return plot_x_data, plot_y_data, None
+    indices = whole if detail is None else thinning.with_detail(plot_y_data, whole, detail)
     # データカーソルが、間引いた後の添字を visible_df の行に戻すのに使う
     canvas.downsample_index_map[ds.dataset_id] = indices
     canvas.thinned_dataset_ids.add(ds.dataset_id)
+    canvas.thinned_series[ds.dataset_id] = thinning.ThinnedSeries(
+        ds, None, ds.subplot_target, None, whole, x=plot_x_data, shown=indices)
     return plot_x_data[indices], plot_y_data[indices], indices
 
 
@@ -197,7 +206,7 @@ def _points_through_all(x_sorted):
     return np.append(inside.ravel(), x_sorted[-1])
 
 
-def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs):
+def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs, detail=None):
     """平滑化した曲線を描く。平滑化できなければ元の点のまま線で結び、False を返す。
 
     計算は全点(all_points)で行い、表示用に間引いているとき(shown_points が少ないとき)は、できた曲線の方を間引く。
@@ -221,7 +230,13 @@ def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs):
             x_smooth = _points_through_all(x_sorted)
             y_smooth = curve(x_smooth)
         if len(plot_x_data) < len(x_sorted):
-            kept = calculate_lttb_downsample(x_smooth, y_smooth, LTTB_DOWNSAMPLE_TARGET_POINTS)
+            kept = thinning.thin_whole(x_smooth, y_smooth)
+            if detail is not None:
+                # 補間した曲線では、元の点の間が steps 個に分かれている
+                steps = (len(x_smooth) - 1) // (len(x_sorted) - 1)
+                first, last, n_out = detail
+                kept = thinning.with_detail(
+                    y_smooth, kept, (first * steps, (last - 1) * steps + 1, n_out * steps))
             x_smooth, y_smooth = x_smooth[kept], y_smooth[kept]
         if use_line_gradient:
             ds.artist = canvas._add_gradient_line(

@@ -3271,9 +3271,9 @@ def test_full_resolution_bypasses_line_downsampling(canvas):
 @pytest.fixture
 def small_lttb(monkeypatch):
     """間引きの閾値と目標点数を小さくする(本物の 2 万点では、棒やラベルを 1 つずつ描くだけで十数秒かかる)。"""
-    from graphica.gui.rendering import data_1d
-    monkeypatch.setattr(data_1d, 'LTTB_DOWNSAMPLE_THRESHOLD', 200)
-    monkeypatch.setattr(data_1d, 'LTTB_DOWNSAMPLE_TARGET_POINTS', 60)
+    from graphica.gui.rendering import common
+    monkeypatch.setattr(common, 'LTTB_DOWNSAMPLE_THRESHOLD', 200)
+    monkeypatch.setattr(common, 'LTTB_DOWNSAMPLE_TARGET_POINTS', 60)
     return SimpleNamespace(threshold=200, target=60)
 
 
