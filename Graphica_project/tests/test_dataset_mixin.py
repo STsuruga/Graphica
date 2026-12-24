@@ -5892,14 +5892,15 @@ def _make_two_gaussian_dataset(name, n=200):
     return Dataset(name=name, df=df, x_col_name='x', y_col_name='y')
 
 
-def _patch_multi_peak_fit_dialog(monkeypatch, component_type, baseline_type='constant', initial_guesses=None):
+def _patch_multi_peak_fit_dialog(monkeypatch, component_type, baseline_type='constant', initial_guesses=None,
+                                 options=None):
     """
     MultiPeakFitDialog.get_multi_peak_fit_settings (staticmethod) をモーダル表示
     なしのフェイクに差し替える(_patch_fit_dialogの多峰版)。component_type=None
     はダイアログでキャンセルした場合を表す。
     """
-    result = (component_type, baseline_type, initial_guesses) if component_type is not None \
-        else (None, None, None)
+    result = (component_type, baseline_type, initial_guesses, options or {}) if component_type is not None \
+        else (None, None, None, {})
     monkeypatch.setattr(
         fitting_module.MultiPeakFitDialog, "get_multi_peak_fit_settings",
         staticmethod(lambda *a, **k: result)
@@ -6017,6 +6018,38 @@ def test_multi_peak_fit_methods_text_uses_component_type_and_count(tmp_path, mon
     assert "gaussian x2" in clipboard_text
 
 
+def test_multi_peak_fit_adds_the_components_in_one_undo_step(tmp_path, monkeypatch):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    ds = _make_two_gaussian_dataset("d0")
+    ds.df['e'] = 0.1
+    ds.y_err_col_name = 'e'
+    _add_and_select_dataset(window, ds)
+    _patch_multi_peak_fit_dialog(
+        monkeypatch, "gaussian", baseline_type="constant",
+        initial_guesses=[{'center': 0.0, 'height': 5.0, 'width': 2.0}, {'center': 8.0, 'height': 3.0, 'width': 3.0}],
+        options={'weighting': 'relative', 'x_range': (-5.0, 15.0), 'p0_overrides': {}, 'fixed_params': {'b1': 0.0},
+                 'bounds': {}, 'add_components': True},
+    )
+    window.fitting.multi_peak_fit_current_dataset()
+    _pump_events_until_multi_peak_fit_task_done(window)
+
+    _source, total, first, second, baseline = window.project.datasets
+    assert [d.name for d in (first, second, baseline)] == ["ピーク 1 (d0)", "ピーク 2 (d0)", "ベースライン (d0)"]
+    np.testing.assert_allclose(
+        first.df['y_without_baseline'] + second.df['y_without_baseline'] + baseline.df['y_fit'], total.df['y_fit'])
+    np.testing.assert_allclose(first.y_data - baseline.y_data, first.df['y_without_baseline'], atol=1e-12)
+    result = total.fit_result
+    assert (result['sigma_kind'], result['x_range'], result['fixed_params']) == ('relative', [-5.0, 15.0], {'b1': 0.0})
+    assert result['params'][1] == 0.0
+    assert all(d.fit_result is None for d in (first, second, baseline))
+    assert first.provenance['source_dataset_ids'] == [ds.dataset_id]
+
+    window.undo_stack.undo()
+    assert window.project.datasets == [ds]
+    window.undo_stack.redo()
+    assert len(window.project.datasets) == 5
+
+
 def test_multi_peak_fit_passes_and_clears_pending_peak_guesses(tmp_path, monkeypatch):
     """項目C-410: ピーク配置クリックモードで集めたself._pending_peak_guessesが
     ダイアログへ引き継がれ、ダイアログを閉じた後はクリアされること。"""
@@ -6031,7 +6064,7 @@ def test_multi_peak_fit_passes_and_clears_pending_peak_guesses(tmp_path, monkeyp
 
     def fake_get_settings(*args, **kwargs):
         seen_kwargs.update(kwargs)
-        return None, None, None  # キャンセル
+        return None, None, None, {}  # キャンセル
 
     monkeypatch.setattr(
         fitting_module.MultiPeakFitDialog, "get_multi_peak_fit_settings",

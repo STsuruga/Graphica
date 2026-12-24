@@ -19,23 +19,80 @@ from PySide6.QtWidgets import (
     QSpinBox,
     QStackedWidget,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont
 from graphica.core.i18n import tr
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
 from graphica.gui.theme import apply_form_spacing
+from graphica.gui.widgets.fit_param_table import FitParamTable
 from graphica.gui.widgets.number_field import NumberField
 
 logger = logging.getLogger(__name__)
 
 
-class FitDialog(QDialog):
+class _FitConditionRows:
+    """曲線フィットと多峰分離の窓に共通の、重みと範囲の欄。"""
+
+    def _add_weighting_rows(self, layout):
+        self.weighted_checkbox = QCheckBox("Y誤差列を重みとして使用する(設定されている場合)")
+        self.weighted_checkbox.setToolTip(
+            "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n"
+            "対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+        )
+        layout.addWidget(self.weighted_checkbox)
+
+        weighting_form = QFormLayout()
+        weighting_form.setContentsMargins(20, 0, 0, 0)
+        self.sigma_kind_combo = QComboBox()
+        self.sigma_kind_combo.addItem(tr("誤差の大きさをそのまま使う"), "absolute")
+        self.sigma_kind_combo.addItem(tr("点どうしの比だけを使う"), "relative")
+        self.sigma_kind_combo.setToolTip(tr(
+            "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"
+            "比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n"
+            "係数の値は、どちらでも同じです。"))
+        self.sigma_kind_combo.setEnabled(False)
+        self.weighted_checkbox.toggled.connect(self.sigma_kind_combo.setEnabled)
+        weighting_form.addRow(tr("Y誤差の使い方"), self.sigma_kind_combo)
+        layout.addLayout(weighting_form)
+
+    def _add_range_rows(self, layout, x_min, x_max):
+        self.range_checkbox = QCheckBox("フィット範囲を指定する")
+        layout.addWidget(self.range_checkbox)
+
+        range_form = QFormLayout()
+        self.range_min_spinbox = NumberField()
+        self.range_min_spinbox.setEnabled(False)
+        if x_min is not None:
+            self.range_min_spinbox.setValue(x_min)
+        range_form.addRow("最小X", self.range_min_spinbox)
+
+        self.range_max_spinbox = NumberField()
+        self.range_max_spinbox.setEnabled(False)
+        if x_max is not None:
+            self.range_max_spinbox.setValue(x_max)
+        range_form.addRow("最大X", self.range_max_spinbox)
+        layout.addLayout(range_form)
+
+        self.range_checkbox.toggled.connect(self.range_min_spinbox.setEnabled)
+        self.range_checkbox.toggled.connect(self.range_max_spinbox.setEnabled)
+
+    def get_weighting(self):
+        """'absolute' / 'relative' / False(重みを付けない)。"""
+        return self.weighted_checkbox.isChecked() and self.sigma_kind_combo.currentData()
+
+    def get_x_range(self):
+        """指定があれば (最小X, 最大X)、無ければ None。"""
+        if not self.range_checkbox.isChecked():
+            return None
+        return (self.range_min_spinbox.value(), self.range_max_spinbox.value())
+
+
+class FitDialog(_FitConditionRows, QDialog):
     """フィットのモデルと条件を選ぶ。"""
     
     def __init__(self, parent=None, x_min=None, x_max=None):
@@ -70,26 +127,7 @@ class FitDialog(QDialog):
         self.formula_reading_label.setVisible(False)
         layout.addWidget(self.formula_reading_label)
 
-        self.weighted_checkbox = QCheckBox("Y誤差列を重みとして使用する(設定されている場合)")
-        self.weighted_checkbox.setToolTip(
-            "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n"
-            "対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
-        )
-        layout.addWidget(self.weighted_checkbox)
-
-        weighting_form = QFormLayout()
-        weighting_form.setContentsMargins(20, 0, 0, 0)
-        self.sigma_kind_combo = QComboBox()
-        self.sigma_kind_combo.addItem(tr("誤差の大きさをそのまま使う"), "absolute")
-        self.sigma_kind_combo.addItem(tr("点どうしの比だけを使う"), "relative")
-        self.sigma_kind_combo.setToolTip(tr(
-            "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"
-            "比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n"
-            "係数の値は、どちらでも同じです。"))
-        self.sigma_kind_combo.setEnabled(False)
-        self.weighted_checkbox.toggled.connect(self.sigma_kind_combo.setEnabled)
-        weighting_form.addRow(tr("Y誤差の使い方"), self.sigma_kind_combo)
-        layout.addLayout(weighting_form)
+        self._add_weighting_rows(layout)
 
         loss_form = QFormLayout()
         self.loss_combo = QComboBox()
@@ -105,33 +143,10 @@ class FitDialog(QDialog):
         loss_form.addRow("損失関数", self.loss_combo)
         layout.addLayout(loss_form)
 
-        self.range_checkbox = QCheckBox("フィット範囲を指定する")
-        layout.addWidget(self.range_checkbox)
-
-        range_form = QFormLayout()
-        self.range_min_spinbox = NumberField()
-        self.range_min_spinbox.setEnabled(False)
-        if x_min is not None:
-            self.range_min_spinbox.setValue(x_min)
-        range_form.addRow("最小X", self.range_min_spinbox)
-
-        self.range_max_spinbox = NumberField()
-        self.range_max_spinbox.setEnabled(False)
-        if x_max is not None:
-            self.range_max_spinbox.setValue(x_max)
-        range_form.addRow("最大X", self.range_max_spinbox)
-        layout.addLayout(range_form)
-
-        self.range_checkbox.toggled.connect(self.range_min_spinbox.setEnabled)
-        self.range_checkbox.toggled.connect(self.range_max_spinbox.setEnabled)
+        self._add_range_rows(layout, x_min, x_max)
 
         layout.addWidget(QLabel("パラメータごとの初期値・固定・範囲拘束(収束しない場合に指定してください):"))
-        self.param_table = QTableWidget(0, 6)
-        self.param_table.setHorizontalHeaderLabels(
-            ["パラメータ", "初期値/固定値", "固定", "範囲拘束", "最小", "最大"]
-        )
-        self.param_table.verticalHeader().setVisible(False)
-        self.param_table.setMaximumHeight(180)
+        self.param_table = FitParamTable()
         layout.addWidget(self.param_table)
 
         self.fit_type_combo.currentTextChanged.connect(self._rebuild_param_table)
@@ -188,11 +203,7 @@ class FitDialog(QDialog):
         return "\n".join(lines)
 
     def _rebuild_param_table(self, *_args):
-        """フィットの種類か数式が変わるたびにパラメータの行を作り直す。まだ決まらない間は0行。
-
-        値の欄は、「固定」が外れていれば初期値(触った行だけ p0_overrides に入る)、入っていれば固定値。
-        固定したパラメータには範囲拘束を付けられない。
-        """
+        """フィットの種類か数式が変わるたびにパラメータの行を作り直す。まだ決まらない間は0行。"""
         from graphica.core.fit_models import is_custom_formula_type
         fit_type = self.fit_type_combo.currentText()
         custom_formula = self.custom_formula_edit.text().strip() if is_custom_formula_type(fit_type) else None
@@ -203,84 +214,11 @@ class FitDialog(QDialog):
         except ValueError:
             param_names = []
 
-        self.param_table.setRowCount(0)
-        self.param_table.setRowCount(len(param_names))
-        for row, name in enumerate(param_names):
-            name_item = QTableWidgetItem(name)
-            name_item.setFlags(name_item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            self.param_table.setItem(row, 0, name_item)
-
-            value_spin = NumberField()
-            value_spin.blockSignals(True)
-            value_spin.setValue(1.0)
-            value_spin.blockSignals(False)
-            # 触った行だけ初期値を上書きする(触らなければ種類ごとの自動推定のまま)。
-            # 自動推定の値はデータが要るので、このダイアログでは出せない
-            value_spin.setProperty("_user_overridden", False)
-            value_spin.valueChanged.connect(
-                lambda _v, w=value_spin: w.setProperty("_user_overridden", True)
-            )
-            # 最初に見えている値と同じ値を打っても、valueChanged は出ない
-            value_spin.lineEdit().textEdited.connect(
-                lambda _t, w=value_spin: w.setProperty("_user_overridden", True)
-            )
-            self.param_table.setCellWidget(row, 1, value_spin)
-
-            fixed_check = QCheckBox()
-            self.param_table.setCellWidget(row, 2, fixed_check)
-
-            range_check = QCheckBox()
-            self.param_table.setCellWidget(row, 3, range_check)
-
-            min_spin = NumberField()
-            min_spin.setValue(-1e12)
-            min_spin.setEnabled(False)
-            self.param_table.setCellWidget(row, 4, min_spin)
-
-            max_spin = NumberField()
-            max_spin.setValue(1e12)
-            max_spin.setEnabled(False)
-            self.param_table.setCellWidget(row, 5, max_spin)
-
-            fixed_check.toggled.connect(
-                lambda checked, rc=range_check, mn=min_spin, mx=max_spin:
-                    self._on_param_fixed_toggled(checked, rc, mn, mx)
-            )
-            range_check.toggled.connect(
-                lambda checked, mn=min_spin, mx=max_spin: (mn.setEnabled(checked), mx.setEnabled(checked))
-            )
-
-        self.param_table.resizeColumnsToContents()
-
-    @staticmethod
-    def _on_param_fixed_toggled(checked, range_check, min_spin, max_spin):
-        """固定したパラメータは最適化されないので、範囲拘束の欄を無効にする。"""
-        range_check.setEnabled(not checked)
-        min_spin.setEnabled((not checked) and range_check.isChecked())
-        max_spin.setEnabled((not checked) and range_check.isChecked())
+        self.param_table.set_params(param_names)
 
     def get_param_settings(self):
         """calculate_curve_fit() に渡す (p0_overrides, fixed_params, bounds)。何も変えなければ空の dict。"""
-        p0_overrides, fixed_params, bounds = {}, {}, {}
-        for row in range(self.param_table.rowCount()):
-            name = self.param_table.item(row, 0).text()
-            value_spin = self.param_table.cellWidget(row, 1)
-            fixed_check = self.param_table.cellWidget(row, 2)
-            range_check = self.param_table.cellWidget(row, 3)
-            min_spin = self.param_table.cellWidget(row, 4)
-            max_spin = self.param_table.cellWidget(row, 5)
-
-            if fixed_check.isChecked():
-                fixed_params[name] = value_spin.value()
-                continue
-
-            if value_spin.property("_user_overridden"):
-                p0_overrides[name] = value_spin.value()
-
-            if range_check.isChecked():
-                bounds[name] = (min_spin.value(), max_spin.value())
-
-        return p0_overrides, fixed_params, bounds
+        return self.param_table.settings()
 
     def get_band_type(self):
         """"confidence" / "prediction" / None(表示しない)。"""
@@ -291,19 +229,9 @@ class FitDialog(QDialog):
             return "prediction"
         return None
 
-    def get_weighting(self):
-        """'absolute' / 'relative' / False(重みを付けない)。"""
-        return self.weighted_checkbox.isChecked() and self.sigma_kind_combo.currentData()
-
     def get_loss(self):
         """'linear' / 'soft_l1' / 'huber'。"""
         return self.loss_combo.currentData()
-
-    def get_x_range(self):
-        """指定があれば (最小X, 最大X)、無ければ None。"""
-        if not self.range_checkbox.isChecked():
-            return None
-        return (self.range_min_spinbox.value(), self.range_max_spinbox.value())
 
     @staticmethod
     def get_fit_type(parent=None, x_min=None, x_max=None):
@@ -322,7 +250,7 @@ class FitDialog(QDialog):
         return None, None, False, None, {}, {}, {}, None, 'linear'
 
 
-class MultiPeakFitDialog(QDialog):
+class MultiPeakFitDialog(_FitConditionRows, QDialog):
     """多峰分離の設定。各ピークの初期値の行は、手で、ピーク検出から、またはキャンバスのクリックで入れる。"""
 
     COMPONENT_TYPES = [
@@ -366,8 +294,11 @@ class MultiPeakFitDialog(QDialog):
         self.guess_table = QTableWidget(0, 3)
         self.guess_table.setHorizontalHeaderLabels(["中心 (X)", "高さ", "幅 (FWHM)"])
         self.guess_table.verticalHeader().setVisible(False)
+        self.guess_table.setMinimumHeight(110)
         self.guess_table.setMaximumHeight(200)
         layout.addWidget(self.guess_table)
+        # 作り直しの途中(行を足している間など)は、係数の表を触らない
+        self._building_rows = True
 
         row_button_layout = QHBoxLayout()
         add_row_button = QPushButton("行を追加")
@@ -390,11 +321,57 @@ class MultiPeakFitDialog(QDialog):
                 width=guess.get('width', 1.0),
             )
 
+        self._add_weighting_rows(layout)
+        numeric_x = self._numeric_points()[0]
+        self._add_range_rows(layout, *((numeric_x[0], numeric_x[-1]) if len(numeric_x) else (None, None)))
+
+        self.param_checkbox = QCheckBox(tr("係数ごとに、初期値・固定・範囲を指定する"))
+        self.param_checkbox.setToolTip(tr(
+            "名前の数字はピークの番号(表の上から)。a: 高さ(フォークトは面積)、b: 中心、"
+            "c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。"))
+        layout.addWidget(self.param_checkbox)
+        self.param_table = FitParamTable()
+        self.param_table.setMinimumSize(540, 150)
+        self.param_table.setVisible(False)
+        self.param_checkbox.toggled.connect(self.param_table.setVisible)
+        layout.addWidget(self.param_table)
+
+        self.components_checkbox = QCheckBox(tr("成分ごとの曲線も追加する"))
+        self.components_checkbox.setChecked(True)
+        self.components_checkbox.setToolTip(tr(
+            "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。"))
+        layout.addWidget(self.components_checkbox)
+
+        self._building_rows = False
+        self.component_combo.currentIndexChanged.connect(lambda _index: self._refresh_params())
+        self.baseline_combo.currentIndexChanged.connect(lambda _index: self._refresh_params())
+        self._refresh_params()
+
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                        QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self._on_accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
+
+    def _numeric_points(self):
+        """数として読めて、両方そろった点(X の順)。降順や、並びがばらばらのデータでも幅を正しく測るため。"""
+        if self._x_data is None or self._y_data is None:
+            return np.array([]), np.array([])
+        try:
+            x, y = (np.asarray(values, dtype=float) for values in (self._x_data, self._y_data))
+        except (TypeError, ValueError):
+            return np.array([]), np.array([])
+        kept = np.flatnonzero(np.isfinite(x) & np.isfinite(y))
+        kept = kept[np.argsort(x[kept], kind='stable')]
+        return x[kept], y[kept]
+
+    def _refresh_params(self, keep=True):
+        if self._building_rows:
+            return
+        from graphica.core.analysis import multi_peak_start
+        names, values = multi_peak_start(
+            self.get_component_type(), self.get_initial_guesses(), self.get_baseline_type(), self._numeric_points()[1])
+        self.param_table.set_params(names, values, keep=keep)
 
     def _add_guess_row(self, center=0.0, height=0.0, width=1.0):
         row = self.guess_table.rowCount()
@@ -402,12 +379,16 @@ class MultiPeakFitDialog(QDialog):
         for col, value in enumerate((center, height, width)):
             spin = NumberField()
             spin.setValue(float(value))
+            spin.valueChanged.connect(lambda _value: self._refresh_params())
             self.guess_table.setCellWidget(row, col, spin)
+        self._refresh_params()
 
     def _remove_selected_rows(self):
         rows = sorted({idx.row() for idx in self.guess_table.selectedIndexes()}, reverse=True)
         for row in rows:
             self.guess_table.removeRow(row)
+        # 番号がずれるので、前の番号に付けた固定や範囲は引き継がない
+        self._refresh_params(keep=False)
 
     def _on_auto_detect(self):
         """ピーク検出の結果(中心・高さ・FWHM)を行に足す。既にある行は消さない(クリックでの配置と併用できる)。"""
@@ -417,7 +398,7 @@ class MultiPeakFitDialog(QDialog):
         from graphica.core.analysis import calculate_peak_quantification
         try:
             result = calculate_peak_quantification(
-                self._x_data, self._y_data, settings['peak_type'], settings
+                *self._numeric_points(), settings['peak_type'], settings
             )
         except Exception as e:
             logger.exception("ピークの自動検出に失敗しました")
@@ -451,13 +432,24 @@ class MultiPeakFitDialog(QDialog):
             guesses.append({'center': center, 'height': height, 'width': width})
         return guesses
 
+    def get_options(self):
+        """重み・範囲・係数ごとの指定と、成分の曲線を足すか。"""
+        p0_overrides, fixed_params, bounds = (
+            self.param_table.settings() if self.param_checkbox.isChecked() else ({}, {}, {}))
+        return {
+            'weighting': self.get_weighting(), 'x_range': self.get_x_range(),
+            'p0_overrides': p0_overrides, 'fixed_params': fixed_params, 'bounds': bounds,
+            'add_components': self.components_checkbox.isChecked(),
+        }
+
     @staticmethod
     def get_multi_peak_fit_settings(parent=None, x_data=None, y_data=None, initial_guesses=None):
-        """OK なら (component_type, baseline_type, initial_guesses)、キャンセルなら (None, None, None)。"""
+        """OK なら (component_type, baseline_type, initial_guesses, options)、キャンセルなら (None, None, None, {})。"""
         dialog = MultiPeakFitDialog(parent, x_data=x_data, y_data=y_data, initial_guesses=initial_guesses)
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            return dialog.get_component_type(), dialog.get_baseline_type(), dialog.get_initial_guesses()
-        return None, None, None
+            return (dialog.get_component_type(), dialog.get_baseline_type(), dialog.get_initial_guesses(),
+                    dialog.get_options())
+        return None, None, None, {}
 
 
 class PeakSettingsDialog(QDialog):

@@ -2813,7 +2813,7 @@
      "enabled": true
     },
     {
-     "class": "QTableWidget",
+     "class": "FitParamTable",
      "visible": true,
      "enabled": true,
      "children": [
@@ -3976,6 +3976,218 @@
      "text": "ピーク検出から自動配置...",
      "visible": true,
      "enabled": true
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Y誤差列を重みとして使用する(設定されている場合)",
+     "checked": false,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+    },
+    {
+     "class": "QLabel",
+     "text": "Use of the Y errors",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "Use their size as it is",
+      "Use only their ratios"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients follow from the Y errors.\nTheir ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\nThe values of the coefficients are the same either way.",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "フィット範囲を指定する",
+     "checked": false,
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QLabel",
+     "text": "最小X",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "NumberField",
+     "value": "0",
+     "visible": true,
+     "enabled": false,
+     "children": [
+      {
+       "class": "QLineEdit",
+       "name": "qt_spinbox_lineedit",
+       "text": "0",
+       "visible": true,
+       "enabled": false
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
+     "text": "最大X",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "NumberField",
+     "value": "4",
+     "visible": true,
+     "enabled": false,
+     "children": [
+      {
+       "class": "QLineEdit",
+       "name": "qt_spinbox_lineedit",
+       "text": "4",
+       "visible": true,
+       "enabled": false
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Set initial values, fixed values and ranges",
+     "checked": false,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "The number in a name is the peak (from the top of the table). a: height (area for Voigt), b: center, c and w: width (Gaussian c is the standard deviation, Lorentzian c the half width at half maximum, w the full width at half maximum)."
+    },
+    {
+     "class": "FitParamTable",
+     "visible": false,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "NumberField",
+         "value": "0",
+         "visible": false,
+         "enabled": true,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "0",
+           "visible": false,
+           "enabled": true
+          }
+         ]
+        },
+        {
+         "class": "QCheckBox",
+         "text": "",
+         "checked": false,
+         "visible": false,
+         "enabled": true
+        },
+        {
+         "class": "QCheckBox",
+         "text": "",
+         "checked": false,
+         "visible": false,
+         "enabled": true
+        },
+        {
+         "class": "NumberField",
+         "value": "-1000000000000",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "-1000000000000",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        },
+        {
+         "class": "NumberField",
+         "value": "1000000000000",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "1000000000000",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "class": "QHeaderView",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "QWidget",
+         "name": "qt_scrollarea_viewport",
+         "visible": false,
+         "enabled": true
+        }
+       ]
+      },
+      {
+       "class": "QHeaderView",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "QWidget",
+         "name": "qt_scrollarea_viewport",
+         "visible": false,
+         "enabled": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Also add a curve for each component",
+     "checked": true,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "Besides the sum, adds a curve for each peak (with the baseline added) and the baseline."
     },
     {
      "class": "QDialogButtonBox",

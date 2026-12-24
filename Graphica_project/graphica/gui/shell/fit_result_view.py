@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLab
 from graphica.core.fit_models import fit_type_label
 from graphica.core.fit_quality import fit_problems, reduced_chi_squared
 from graphica.core.i18n import tr
+from graphica.core.peak_components import component_quantities
 from graphica.gui import motion
 
 # 見せる値は誤差の有効数字に合わせて丸める(コピーは丸めない)
@@ -58,6 +59,18 @@ def fit_table_rows(fit_result):
     return [(name, value, error, name in fixed) for name, value, error in zip(names, values, errors)]
 
 
+def component_rows(fit_result):
+    """多峰分離の成分ごとの [(名前, 値, 誤差, False)]。中心と高さは係数の表にあるので、フォークトの高さだけ足す。"""
+    if not fit_result or fit_result.get('fit_type') != 'multi_peak':
+        return []
+    shown = [('fwhm', tr("半値全幅")), ('area', tr("面積")), ('area_percent', tr("面積比 (%)"))]
+    if fit_result.get('component_type') == 'voigt':
+        shown.insert(0, ('height', tr("高さ")))
+    return [(f"{tr('ピーク {n}').format(n=i)} {label}", *component[key], False)
+            for i, component in enumerate(component_quantities(fit_result), start=1)
+            for key, label in shown if component[key][0] is not None]
+
+
 def fit_title(fit_result):
     if fit_result.get('fit_type') == 'multi_peak':
         return tr("多峰分離 ({kind} × {count})").format(kind=fit_result.get('component_type', ""),
@@ -71,7 +84,7 @@ def fit_title(fit_result):
 def table_tsv(fit_result):
     """表をタブ区切りで(Excel にそのまま貼れる)。値は丸めない。"""
     lines = ["\t".join(tr(column) for column in TABLE_COLUMNS)]
-    for name, value, error, fixed in fit_table_rows(fit_result):
+    for name, value, error, fixed in fit_table_rows(fit_result) + component_rows(fit_result):
         error_text = tr("固定") if fixed else (f"{error:.{COPY_SIGNIFICANT_DIGITS}g}" if _finite(error) else "")
         relative = "" if fixed else relative_error_text(value, error).replace(" %", "")
         lines.append("\t".join((name, f"{value:.{COPY_SIGNIFICANT_DIGITS}g}", error_text, relative)))
@@ -182,6 +195,7 @@ class FitResultView(QWidget):
         problems = fit_problems(fit_result)
         self.problem_label.setText("\n".join(f"⚠ {problem}" for problem in problems))
         self.problem_label.setVisible(bool(problems))
+        rows = rows + component_rows(fit_result)
         self.table.setRowCount(len(rows))
         for row, (name, value, error, fixed) in enumerate(rows):
             value_text, error_text = format_value_and_error(value, None if fixed else error)

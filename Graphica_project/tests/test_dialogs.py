@@ -1661,16 +1661,18 @@ def test_multi_peak_fit_dialog_get_multi_peak_fit_settings_accepted(monkeypatch)
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(MultiPeakFitDialog, "exec", fake_exec)
-    component_type, baseline_type, guesses = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
+    component_type, baseline_type, guesses, options = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
     assert component_type == 'lorentzian'
     assert baseline_type == 'none'
     assert guesses == [{'center': 1.0, 'height': 2.0, 'width': 0.5}]
+    assert options == {'weighting': False, 'x_range': None, 'p0_overrides': {}, 'fixed_params': {}, 'bounds': {},
+                       'add_components': True}
 
 
 def test_multi_peak_fit_dialog_get_multi_peak_fit_settings_rejected_returns_none_tuple(monkeypatch):
     monkeypatch.setattr(MultiPeakFitDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
     result = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
-    assert result == (None, None, None)
+    assert result == (None, None, None, {})
 
 
 # --- ColumnCalculatorDialog(列の計算プリセット) ---
