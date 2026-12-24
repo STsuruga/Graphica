@@ -148,7 +148,7 @@ Graphica は起動時(1日1回)と **ヘルプ ▸ プラグインの更新を�
 - `version` (必須): プラグイン自身のバージョン文字列(任意の書式。Graphica側は
   中身を検証しません)。
 - `api_version` (必須): このプラグインが対応するGraphicaプラグインAPIの
-  バージョン。現在の値は **`"2.3"`**(`core/plugin_manifest.py` の
+  バージョン。現在の値は **`"2.4"`**(`core/plugin_manifest.py` の
   `PLUGIN_API_VERSION`)。ここが一致しないプラグインは、`__init__.py` を
   importすることすら無く、ロード前に安全にスキップされます。
   **主番号が本体と同じで、小番号が本体以下なら読み込まれます**(下の「版の方針」)。
@@ -182,6 +182,7 @@ Graphica は起動時(1日1回)と **ヘルプ ▸ プラグインの更新を�
 
 | 版 | 増えたもの |
 |---|---|
+| 2.4 | X 軸の向き `ctx.set_x_axis_inverted(inverted, subplot=0)` |
 | 2.3 | プロジェクトに保存するデータ `ctx.project_data()`・`ctx.set_project_data(data)`、通知 `ctx.on_project_saving(callback)`・`ctx.on_project_loaded(callback)`(「プロジェクトにデータを保存する」) |
 | 2.2 | パネルの部品 `graphica.plugin.ui`(節・スイッチ・選択肢のボタン・テーマの色・知らせ。「プラグイン製パネルのスタイルガイド」) |
 | 2.1 | `ctx.undo_group(description)`、`ctx.set_active_color_palette(name)` |
@@ -575,7 +576,8 @@ def register(api):
 | `selected_datasets()` | 選択中のもの(複数選択を含む) |
 | `add_dataset(dataset, description=None)` | データセットを追加(Undo 可) |
 | `set_dataset_properties(dataset, values, description=None)` | 属性をまとめて変更して再描画(Undo 可)。例: `{"color": "#1f77b4", "linewidth": 2.0}`。`Dataset` に無い属性名は `AttributeError` |
-| `undo_group(description)` | `with ctx.undo_group("配色を適用"):` の中で行った `add_dataset` / `set_dataset_properties` を Undo 1回分にまとめる(2.1)。何も変えなければ積まない。入れ子は外側にまとまる。中で足したデータセットのグラフの描き直しは、抜けるとき(と、その Undo / Redo のとき)の1回にまとまる |
+| `undo_group(description)` | `with ctx.undo_group("配色を適用"):` の中で行った `add_dataset` / `set_dataset_properties` / `set_x_axis_inverted` を Undo 1回分にまとめる(2.1)。何も変えなければ積まない。入れ子は外側にまとまる。中で足したデータセットのグラフの描き直しは、抜けるとき(と、その Undo / Redo のとき)の1回にまとまる |
+| `set_x_axis_inverted(inverted, subplot=0, description=None)` | X 軸を右ほど小さい向き(`True`)か大きい向き(`False`)にする(2.4、Undo 可)。すでにその向きなら何もしない。無いサブプロットは `ValueError`。化学シフトや波数のデータを足すときは、`undo_group` の中で `add_dataset` と一緒に呼ぶ |
 | `redraw()` | グラフを描き直す |
 | `on_datasets_changed(callback)` | 追加・削除・変更・読み込みのあとに `callback()`。描き直しのたびに呼ばれるので軽くする |
 | `on_selection_changed(callback)` | 選択が変わったら `callback(current_dataset)` |

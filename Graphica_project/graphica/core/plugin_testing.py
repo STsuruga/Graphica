@@ -114,12 +114,14 @@ class FakePluginContext(PluginContext):
         named_colors (list[dict] | None) / color_palettes (dict | None) / color_cycle (list[str] | None):
             色の初期値。
         project_data (Any): 開いているプロジェクトに入っている、このプラグインのデータ。
+        subplots (int): サブプロットの数。
 
     Attributes:
         messages (list[tuple]): 表示したメッセージ ("info" または "error", タイトル, 本文)。
         undo_descriptions (list[str]): Undo 履歴に積まれた操作の説明。undo_group の中の変更は、
             そのグループの説明1つにまとまる(本体と同じく、何も変えなかったグループは積まない)。
         redraw_count (int): redraw() が呼ばれた回数。
+        x_axis_inverted (list[bool]): サブプロットごとの X 軸の向き。True なら右ほど小さい。
         active_palette_name (str | None): set_active_color_palette() で選んだパレット名。
     """
 
@@ -127,7 +129,7 @@ class FakePluginContext(PluginContext):
                  selected: "list[Dataset] | None" = None, plugin_name: str = "test_plugin",
                  data_dir: str | None = None, named_colors: list[dict[str, str]] | None = None,
                  color_palettes: dict[str, list[str]] | None = None, color_cycle: list[str] | None = None,
-                 project_data: Any = None) -> None:
+                 project_data: Any = None, subplots: int = 1) -> None:
         self._datasets = list(datasets or [])
         self._current = current
         self._selected = list(selected) if selected is not None else ([current] if current else [])
@@ -144,6 +146,7 @@ class FakePluginContext(PluginContext):
         self.messages: list[tuple[str, str, str]] = []  # ("info" / "error", タイトル, 本文)
         self.undo_descriptions: list[str | None] = []
         self.redraw_count = 0
+        self.x_axis_inverted = [False] * subplots
         self.active_palette_name: str | None = None
         self._undo_group: dict[str, Any] | None = None
 
@@ -169,6 +172,14 @@ class FakePluginContext(PluginContext):
             setattr(dataset, key, value)
         self._record_undo(description or f"[{self._plugin_name}] プロパティの変更")
         self.fire_datasets_changed()
+
+    def set_x_axis_inverted(self, inverted: bool, subplot: int = 0, description: str | None = None) -> None:
+        if isinstance(subplot, bool) or not isinstance(subplot, int) or not 0 <= subplot < len(self.x_axis_inverted):
+            raise ValueError(f"サブプロット {subplot} はありません(0〜{len(self.x_axis_inverted) - 1})。")
+        if self.x_axis_inverted[subplot] == bool(inverted):
+            return
+        self.x_axis_inverted[subplot] = bool(inverted)
+        self._record_undo(description or f"[{self._plugin_name}] X 軸の向き")
 
     def _record_undo(self, description: str) -> None:
         group = self._undo_group

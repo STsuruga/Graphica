@@ -2617,12 +2617,13 @@
       "べき乗 (y = a * x^b)",
       "ガウシアン (y = a * exp(-(x-b)^2 / (2c^2)) + d)",
       "ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)",
-      "擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
+      "擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
       "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
       "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)",
       "ボルツマンシグモイド (y = a2 + (a1-a2) / (1 + exp((x-x0)/dx)))",
       "シグモイド (y = a / (1 + exp(-b(x-c))))",
       "ヒルの式 (y = vmax*x^n / (k^n + x^n))",
+      "擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
       "カスタム数式..."
      ],
      "current": 0,
@@ -2664,12 +2665,57 @@
      "enabled": true
     },
     {
+     "class": "QLabel",
+     "text": "",
+     "visible": false,
+     "enabled": true
+    },
+    {
      "class": "QCheckBox",
      "text": "Y誤差列を重みとして使用する(設定されている場合)",
      "checked": false,
      "visible": true,
      "enabled": true,
      "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+    },
+    {
+     "class": "QLabel",
+     "text": "Use of the Y errors",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "Use their size as it is",
+      "Use only their ratios"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients follow from the Y errors.\nTheir ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\nThe values of the coefficients are the same either way.",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
     },
     {
      "class": "QLabel",
@@ -2687,7 +2733,7 @@
      "current": 0,
      "visible": true,
      "enabled": true,
-     "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。",
+     "tooltip": "Use a loss function that outliers pull less (scipy.optimize.least_squares).\nSoft L1 and Huber both limit the influence of outliers; Huber stays closer to ordinary least squares for normal points.\nWhat counts as an outlier follows from the scatter of the residuals (shown in the result).",
      "children": [
       {
        "class": "QFrame",
@@ -2725,15 +2771,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "0.000000",
+     "class": "NumberField",
+     "value": "0",
      "visible": true,
      "enabled": false,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "0.000000",
+       "text": "0",
        "visible": true,
        "enabled": false
       }
@@ -2746,15 +2792,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "10.000000",
+     "class": "NumberField",
+     "value": "10",
      "visible": true,
      "enabled": false,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "10.000000",
+       "text": "10",
        "visible": true,
        "enabled": false
       }
@@ -2767,7 +2813,7 @@
      "enabled": true
     },
     {
-     "class": "QTableWidget",
+     "class": "FitParamTable",
      "visible": true,
      "enabled": true,
      "children": [
@@ -2778,15 +2824,15 @@
        "enabled": true,
        "children": [
         {
-         "class": "QDoubleSpinBox",
-         "value": "1.000000",
+         "class": "NumberField",
+         "value": "1",
          "visible": true,
          "enabled": true,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "1.000000",
+           "text": "1",
            "visible": true,
            "enabled": true
           }
@@ -2807,45 +2853,45 @@
          "enabled": true
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "-1000000000000.000000",
+         "class": "NumberField",
+         "value": "-1000000000000",
          "visible": true,
          "enabled": false,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "-1000000000000.000000",
+           "text": "-1000000000000",
            "visible": true,
            "enabled": false
           }
          ]
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "1000000000000.000000",
+         "class": "NumberField",
+         "value": "1000000000000",
          "visible": true,
          "enabled": false,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "1000000000000.000000",
+           "text": "1000000000000",
            "visible": true,
            "enabled": false
           }
          ]
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "1.000000",
+         "class": "NumberField",
+         "value": "1",
          "visible": true,
          "enabled": true,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "1.000000",
+           "text": "1",
            "visible": true,
            "enabled": true
           }
@@ -2866,30 +2912,30 @@
          "enabled": true
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "-1000000000000.000000",
+         "class": "NumberField",
+         "value": "-1000000000000",
          "visible": true,
          "enabled": false,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "-1000000000000.000000",
+           "text": "-1000000000000",
            "visible": true,
            "enabled": false
           }
          ]
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "1000000000000.000000",
+         "class": "NumberField",
+         "value": "1000000000000",
          "visible": true,
          "enabled": false,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "1000000000000.000000",
+           "text": "1000000000000",
            "visible": true,
            "enabled": false
           }
@@ -3800,7 +3846,8 @@
       "ガウシアン",
       "ローレンツ",
       "擬似フォークト",
-      "フォークト"
+      "フォークト",
+      "擬似フォークト(旧定義)"
      ],
      "current": 0,
      "visible": true,
@@ -3929,6 +3976,218 @@
      "text": "ピーク検出から自動配置...",
      "visible": true,
      "enabled": true
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Y誤差列を重みとして使用する(設定されている場合)",
+     "checked": false,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+    },
+    {
+     "class": "QLabel",
+     "text": "Use of the Y errors",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "Use their size as it is",
+      "Use only their ratios"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients follow from the Y errors.\nTheir ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\nThe values of the coefficients are the same either way.",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "フィット範囲を指定する",
+     "checked": false,
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QLabel",
+     "text": "最小X",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "NumberField",
+     "value": "0",
+     "visible": true,
+     "enabled": false,
+     "children": [
+      {
+       "class": "QLineEdit",
+       "name": "qt_spinbox_lineedit",
+       "text": "0",
+       "visible": true,
+       "enabled": false
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
+     "text": "最大X",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "NumberField",
+     "value": "4",
+     "visible": true,
+     "enabled": false,
+     "children": [
+      {
+       "class": "QLineEdit",
+       "name": "qt_spinbox_lineedit",
+       "text": "4",
+       "visible": true,
+       "enabled": false
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Set initial values, fixed values and ranges",
+     "checked": false,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "The number in a name is the peak (from the top of the table). a: height (area for Voigt), b: center, c and w: width (Gaussian c is the standard deviation, Lorentzian c the half width at half maximum, w the full width at half maximum)."
+    },
+    {
+     "class": "FitParamTable",
+     "visible": false,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "NumberField",
+         "value": "0",
+         "visible": false,
+         "enabled": true,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "0",
+           "visible": false,
+           "enabled": true
+          }
+         ]
+        },
+        {
+         "class": "QCheckBox",
+         "text": "",
+         "checked": false,
+         "visible": false,
+         "enabled": true
+        },
+        {
+         "class": "QCheckBox",
+         "text": "",
+         "checked": false,
+         "visible": false,
+         "enabled": true
+        },
+        {
+         "class": "NumberField",
+         "value": "-1000000000000",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "-1000000000000",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        },
+        {
+         "class": "NumberField",
+         "value": "1000000000000",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QLineEdit",
+           "name": "qt_spinbox_lineedit",
+           "text": "1000000000000",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "class": "QHeaderView",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "QWidget",
+         "name": "qt_scrollarea_viewport",
+         "visible": false,
+         "enabled": true
+        }
+       ]
+      },
+      {
+       "class": "QHeaderView",
+       "visible": false,
+       "enabled": true,
+       "children": [
+        {
+         "class": "QWidget",
+         "name": "qt_scrollarea_viewport",
+         "visible": false,
+         "enabled": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Also add a curve for each component",
+     "checked": true,
+     "visible": true,
+     "enabled": true,
+     "tooltip": "Besides the sum, adds a curve for each peak (with the baseline added) and the baseline."
     },
     {
      "class": "QDialogButtonBox",

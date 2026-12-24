@@ -18,7 +18,7 @@ from graphica.core.plugin_manifest import PLUGIN_API_VERSION
 from graphica.core.plugin_types import AnalysisResult, PluginMenuAction
 
 SNAPSHOT = {
-    "version": "2.3",
+    "version": "2.4",
     "graphica.plugin": ["AnalysisResult", "Dataset", "GraphicaPluginAPI", "PLUGIN_API_VERSION",
                         "PluginContext", "PluginExecutionError"],
     "graphica.plugin.testing": ["FakeGraphicaPluginAPI", "FakePluginContext", "PluginInstallError",
@@ -68,6 +68,7 @@ SNAPSHOT = {
         "show_error": ["text", "title"],
         "show_message": ["text", "title"],
         "undo_group": ["description"],
+        "set_x_axis_inverted": ["inverted", "subplot", "description"],
     },
     "AnalysisResult": ["table", "annotations", "new_datasets"],
     "PluginMenuAction": ["text", "callback", "shortcut", "plugin_name"],

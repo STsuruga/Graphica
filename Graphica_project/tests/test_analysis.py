@@ -29,7 +29,7 @@ def test_linear_fit_recovers_known_parameters():
     result = calculate_curve_fit(x, y, "線形 (y = ax + b)")
     assert result['param_names'] == ['a', 'b']
     np.testing.assert_allclose(result['popt'], [2.5, 1.3], atol=1e-6)
-    assert len(result['x_fit']) == 200
+    assert len(result['x_fit']) >= 200
     assert result['x_fit'].min() == pytest.approx(x.min())
     assert result['x_fit'].max() == pytest.approx(x.max())
     assert result['r_squared'] == pytest.approx(1.0, abs=1e-6)

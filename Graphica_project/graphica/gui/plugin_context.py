@@ -7,9 +7,10 @@ from dataclasses import fields
 
 
 from graphica.gui import notify
+from graphica.core.axis_settings import axis_inverted, axis_setting
 from graphica.core.app_paths import get_plugin_data_dir
 from graphica.core.color_palettes import normalize_palettes
-from graphica.core.commands import SetDatasetPropertiesCommand
+from graphica.core.commands import ChangeLookCommand, SetDatasetPropertiesCommand
 from graphica.core.dataset import Dataset
 from graphica.core.json_utils import to_plain_json
 from graphica.core.named_colors import add_named_color, load_named_colors, save_named_colors
@@ -69,6 +70,23 @@ class TabPluginContext(PluginContext):
                 dataset, changed_keys=new_values.keys(), old_values=old_values, new_values=new_values
             ),
             description=description or f"[{self._plugin_name}] プロパティの変更",
+        ))
+
+    def set_x_axis_inverted(self, inverted, subplot=0, description=None):
+        app = self._app
+        settings_list = app.project.all_plot_settings
+        if isinstance(subplot, bool) or not isinstance(subplot, int) or not 0 <= subplot < len(settings_list):
+            raise ValueError(f"サブプロット {subplot} はありません(0〜{len(settings_list) - 1})。")
+        settings = settings_list[subplot]
+        # 手動の範囲で最小に大きい方を入れていると、設定の値と実際の向きが逆になる
+        if axis_inverted(settings, 'x') == bool(inverted):
+            return
+        old = bool(axis_setting(settings, 'x_invert'))
+        self._start_pending_undo_group()
+        app.undo_stack.push(ChangeLookCommand(
+            app.project, [(subplot, {'x_invert': old}, {'x_invert': not old})], [],
+            on_applied=lambda: app.refresh_after_look_change([], [subplot]),
+            description=description or f"[{self._plugin_name}] X 軸の向き",
         ))
 
     @contextmanager

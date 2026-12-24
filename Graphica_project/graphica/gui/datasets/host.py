@@ -34,15 +34,19 @@ class DatasetHost:
         return self._app.current_dataset()
 
     def add_derived_dataset(self, dataset, source, description):
-        """source と同じフォルダにデータセットを足して描き直す(Undo できる。今の選択は変えない)。"""
+        self.add_derived_datasets([dataset], source, description)
+
+    def add_derived_datasets(self, datasets, source, description):
+        """source と同じフォルダにデータセットを足して描き直す(Undo 1回で消える。今の選択は変えない)。"""
         source_item = self._app.dataset_tree_item(source)
         folder = source_item.parent() if source_item else None
 
         def add():
-            self._app.dataset_order.append(dataset, folder)
+            for dataset in datasets:
+                self._app.dataset_order.append(dataset, folder)
             self._app.redraw()
 
-        self._app.push_dataset_additions(add, [dataset], description)
+        self._app.push_dataset_additions(add, list(datasets), description)
 
     def add_annotation(self, axis_index, annotation, description):
         self._app.add_annotation(axis_index, annotation, description)

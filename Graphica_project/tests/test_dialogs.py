@@ -228,13 +228,16 @@ def test_new_dataset_dialog_no_column_names_returns_empty_list():
 
 def test_fit_dialog_weighted_defaults_to_unchecked():
     dlg = FitDialog()
-    assert dlg.get_weighted() is False
+    assert dlg.get_weighting() is False
+    assert not dlg.sigma_kind_combo.isEnabled()
 
 
 def test_fit_dialog_weighted_reflects_checkbox():
     dlg = FitDialog()
     dlg.weighted_checkbox.setChecked(True)
-    assert dlg.get_weighted() is True
+    assert dlg.get_weighting() == 'absolute'
+    dlg.sigma_kind_combo.setCurrentIndex(1)
+    assert dlg.get_weighting() == 'relative'
 
 
 def test_fit_dialog_x_range_is_none_when_checkbox_unchecked():
@@ -286,7 +289,9 @@ def test_fit_dialog_param_table_rebuilds_when_fit_type_changes():
 
 @pytest.mark.parametrize("display_text, expected_names", [
     ("ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)", ['a', 'b', 'c', 'd']),
-    ("擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
+    ("擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
+     ['a', 'b', 'w', 'eta', 'd']),
+    ("擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
      ['a', 'b', 'c', 'eta', 'd']),
     ("フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
      ['a', 'b', 'sigma', 'gamma', 'd']),
@@ -1656,16 +1661,18 @@ def test_multi_peak_fit_dialog_get_multi_peak_fit_settings_accepted(monkeypatch)
         return QDialog.DialogCode.Accepted
 
     monkeypatch.setattr(MultiPeakFitDialog, "exec", fake_exec)
-    component_type, baseline_type, guesses = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
+    component_type, baseline_type, guesses, options = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
     assert component_type == 'lorentzian'
     assert baseline_type == 'none'
     assert guesses == [{'center': 1.0, 'height': 2.0, 'width': 0.5}]
+    assert options == {'weighting': False, 'x_range': None, 'p0_overrides': {}, 'fixed_params': {}, 'bounds': {},
+                       'add_components': True}
 
 
 def test_multi_peak_fit_dialog_get_multi_peak_fit_settings_rejected_returns_none_tuple(monkeypatch):
     monkeypatch.setattr(MultiPeakFitDialog, "exec", lambda self: QDialog.DialogCode.Rejected)
     result = MultiPeakFitDialog.get_multi_peak_fit_settings(parent=None)
-    assert result == (None, None, None)
+    assert result == (None, None, None, {})
 
 
 # --- ColumnCalculatorDialog(列の計算プリセット) ---

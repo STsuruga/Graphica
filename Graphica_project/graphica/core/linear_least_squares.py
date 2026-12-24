@@ -9,14 +9,16 @@ from scipy.optimize import lsq_linear
 
 
 def solve_linear_least_squares(columns: Any, y: Any, sigma: Any = None, lower: Any = None,
-                               upper: Any = None) -> tuple[np.ndarray, np.ndarray]:
+                               upper: Any = None, absolute_sigma: bool = True) -> tuple[np.ndarray, np.ndarray]:
     """y ≈ Σ 係数 * columns[i] の係数と共分散。
 
-    共分散の決まりは scipy の curve_fit と同じ: sigma は誤差の絶対値として使い、無ければ残差から見積もる。
+    共分散の決まりは scipy の curve_fit と同じ: absolute_sigma なら sigma を誤差の大きさとして使い、
+    そうでなければ(sigma が無いときも)残差のばらつきから見積もる。
     決められないとき(点の数が係数の数以下、列が独立でない)は inf。範囲の端に当たった係数の誤差も、範囲が無いものとして出す。
     """
     matrix = np.column_stack([np.asarray(column, dtype=float) for column in columns])
     target = np.asarray(y, dtype=float)
+    from_residuals = sigma is None or not absolute_sigma
     if sigma is not None:
         weights = 1.0 / np.asarray(sigma, dtype=float)
         matrix, target = matrix * weights[:, None], target * weights
@@ -48,9 +50,9 @@ def solve_linear_least_squares(columns: Any, y: Any, sigma: Any = None, lower: A
             solution = bounded.x
             params = np.clip(solution / norms, lower, upper)
 
-    if not independent.all() or (sigma is None and n_points <= n_params):
+    if not independent.all() or (from_residuals and n_points <= n_params):
         return params, np.full((n_params, n_params), np.inf)
     covariance = (vt.T * inverse ** 2) @ vt / np.outer(norms, norms)
-    if sigma is None:
+    if from_residuals:
         covariance = covariance * (np.sum((target - scaled @ solution) ** 2) / (n_points - n_params))
     return params, covariance

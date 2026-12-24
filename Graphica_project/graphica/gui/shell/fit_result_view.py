@@ -3,59 +3,30 @@
 表は保存したフィット結果(fit_result)から作る。表にできない結果(パラメータの無いもの)は、
 フィットのときに作った文章(fit_info)をそのまま出す。どちらも保存の形式には触れない。
 """
-import math
-
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLabel, QPushButton, QStackedWidget,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from graphica.core.fit_models import fit_type_label
-from graphica.core.fit_quality import fit_problems
+from graphica.core.fit_report import component_rows, format_value_and_error, is_finite_number, param_rows
+from graphica.core.fit_quality import fit_problems, reduced_chi_squared
 from graphica.core.i18n import tr
 from graphica.gui import motion
 
-# 見せる値は誤差の有効数字に合わせて丸める(コピーは丸めない)
-ERROR_SIGNIFICANT_DIGITS = 2
-PLAIN_SIGNIFICANT_DIGITS = 6
 COPY_SIGNIFICANT_DIGITS = 10
 TABLE_COLUMNS = ("パラメータ", "値", "標準誤差", "相対誤差")
 
 
-def _finite(value):
-    return isinstance(value, (int, float)) and math.isfinite(value)
-
-
-def format_value_and_error(value, error):
-    """(値, 誤差) の表示の文字。誤差があれば誤差の有効数字2桁の位まで値を丸める。"""
-    if not _finite(value):
-        return str(value), ""
-    if not _finite(error) or error <= 0:
-        return f"{value:.{PLAIN_SIGNIFICANT_DIGITS}g}", ""
-    decimals = ERROR_SIGNIFICANT_DIGITS - 1 - math.floor(math.log10(error))
-    if decimals > 0 and abs(value) < 1e6:
-        return f"{value:.{decimals}f}", f"± {error:.{decimals}f}"
-    return f"{value:.{PLAIN_SIGNIFICANT_DIGITS}g}", f"± {error:.{ERROR_SIGNIFICANT_DIGITS}g}"
-
-
 def relative_error_text(value, error):
-    if not (_finite(value) and _finite(error)) or value == 0 or error <= 0:
+    if not (is_finite_number(value) and is_finite_number(error)) or value == 0 or error <= 0:
         return ""
     return f"{abs(error / value) * 100:.2g} %"
 
 
 def fit_table_rows(fit_result):
     """[(名前, 値, 誤差, 固定か)]。表にできない結果なら空。"""
-    if not fit_result:
-        return []
-    names = list(fit_result.get('param_names') or [])
-    values = list(fit_result.get('params') or [])
-    errors = list(fit_result.get('param_errors') or [])
-    if not names or len(names) != len(values):
-        return []
-    fixed = fit_result.get('fixed_params') or {}
-    errors += [None] * (len(values) - len(errors))
-    return [(name, value, error, name in fixed) for name, value, error in zip(names, values, errors)]
+    return param_rows(fit_result) if fit_result else []
 
 
 def fit_title(fit_result):
@@ -71,13 +42,16 @@ def fit_title(fit_result):
 def table_tsv(fit_result):
     """表をタブ区切りで(Excel にそのまま貼れる)。値は丸めない。"""
     lines = ["\t".join(tr(column) for column in TABLE_COLUMNS)]
-    for name, value, error, fixed in fit_table_rows(fit_result):
-        error_text = tr("固定") if fixed else (f"{error:.{COPY_SIGNIFICANT_DIGITS}g}" if _finite(error) else "")
+    for name, value, error, fixed in fit_table_rows(fit_result) + component_rows(fit_result):
+        error_text = tr("固定") if fixed else (f"{error:.{COPY_SIGNIFICANT_DIGITS}g}" if is_finite_number(error) else "")
         relative = "" if fixed else relative_error_text(value, error).replace(" %", "")
         lines.append("\t".join((name, f"{value:.{COPY_SIGNIFICANT_DIGITS}g}", error_text, relative)))
     r_squared = fit_result.get('r_squared')
-    if _finite(r_squared):
+    if is_finite_number(r_squared):
         lines.append(f"R²\t{r_squared:.{COPY_SIGNIFICANT_DIGITS}g}")
+    if reduced_chi_squared(fit_result) is not None:
+        lines.append(f"χ²\t{fit_result['chi_squared']:.{COPY_SIGNIFICANT_DIGITS}g}")
+        lines.append(f"{tr('自由度')}\t{fit_result['degrees_of_freedom']}")
     return "\n".join(lines)
 
 
@@ -171,10 +145,15 @@ class FitResultView(QWidget):
         self.stack.setCurrentIndex(0)
         self.title_label.setText(fit_title(fit_result))
         points = len(fit_result.get('residuals') or [])
-        self.detail_label.setText(tr("{points} 点").format(points=points) if points else "")
+        details = [tr("{points} 点").format(points=points)] if points else []
+        reduced = reduced_chi_squared(fit_result)
+        if reduced is not None:
+            details.append(f"χ²/{tr('自由度')} {reduced:.3g}")
+        self.detail_label.setText(" · ".join(details))
         problems = fit_problems(fit_result)
         self.problem_label.setText("\n".join(f"⚠ {problem}" for problem in problems))
         self.problem_label.setVisible(bool(problems))
+        rows = rows + component_rows(fit_result)
         self.table.setRowCount(len(rows))
         for row, (name, value, error, fixed) in enumerate(rows):
             value_text, error_text = format_value_and_error(value, None if fixed else error)

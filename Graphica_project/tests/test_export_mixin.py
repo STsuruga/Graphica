@@ -1055,6 +1055,20 @@ def test_export_python_script_write_failure_shows_warning(tmp_path, monkeypatch)
     assert len(warn_calls) == 1
 
 
+def test_export_python_script_refuses_what_it_cannot_draw_before_asking_for_a_file(tmp_path, monkeypatch):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    _add_dataset(window)
+    window.project.datasets[0].waterfall_enabled = True
+    asked, warnings = [], []
+    monkeypatch.setattr(notify_module.QFileDialog, "getSaveFileName", lambda *a, **k: asked.append(a) or ("", ""))
+    monkeypatch.setattr(notify_module.QMessageBox, "warning", staticmethod(lambda *a, **k: warnings.append(a)))
+
+    window._on_export_python_script()
+
+    assert not asked and len(warnings) == 1
+    assert "d1" in warnings[0][2] and "ウォーターフォール" in warnings[0][2]
+
+
 # --- _on_generate_caption (項目142、C-807) ---
 
 def test_generate_caption_prefills_from_current_plot_title(tmp_path, monkeypatch):
