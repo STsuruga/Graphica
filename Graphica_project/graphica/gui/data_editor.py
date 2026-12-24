@@ -6,7 +6,7 @@ import pandas as pd
 from scipy import stats as scipy_stats
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QPushButton,
                                QTableWidget, QTableWidgetItem, QMenuBar,
-                               QDialogButtonBox)
+                               QDialogButtonBox, QLabel)
 from PySide6.QtGui import QUndoStack, QKeySequence, QColor
 from PySide6.QtCore import Signal, Qt
 
@@ -57,6 +57,7 @@ class DataEditorDialog(QDialog):
         
         # 並べ替えは表示用のコピーに対して行い、dataset.df は変えない
         self.view_df = self.dataset.df.copy()
+        self._remember_data()
         self.sort_state = (None, True)  # (並べ替え中の列名, 昇順か)
 
         # 隠した列の名前(表示だけで dataset.df は変えない)
@@ -68,6 +69,7 @@ class DataEditorDialog(QDialog):
         self._last_search_index = -1
 
         self.undo_stack = QUndoStack(self)
+        self._following = False
         # コマンドは GUI を知らないので、表の描き直しと通知はここでする
         self.undo_stack.indexChanged.connect(self._on_undo_stack_changed)
 
@@ -147,9 +149,13 @@ class DataEditorDialog(QDialog):
         
         undo_action = self.undo_stack.createUndoAction(self, "元に戻す")
         undo_action.setShortcut(QKeySequence.StandardKey.Undo)
+        undo_action.triggered.disconnect()
+        undo_action.triggered.connect(self._on_undo)
         
         redo_action = self.undo_stack.createRedoAction(self, "やり直し")
         redo_action.setShortcut(QKeySequence.StandardKey.Redo)
+        redo_action.triggered.disconnect()
+        redo_action.triggered.connect(self._on_redo)
         
         edit_menu.addAction(undo_action)
         edit_menu.addAction(redo_action)
@@ -157,7 +163,13 @@ class DataEditorDialog(QDialog):
         main_layout.setMenuBar(menu_bar)
 
 
+        self.data_changed_note = QLabel()
+        self.data_changed_note.setObjectName("changed_source_note")
+        self.data_changed_note.setWordWrap(True)
+        self.data_changed_note.hide()
+
         main_layout.addLayout(button_layout)
+        main_layout.addWidget(self.data_changed_note)
         main_layout.addWidget(self.table_widget)
         
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
@@ -248,6 +260,8 @@ class DataEditorDialog(QDialog):
         self._populate_table()
 
     def _on_header_double_clicked(self, logical_index):
+        if self.follow_data():
+            return
         old_name = self.view_df.columns[logical_index]
         new_name, ok = notify.get_text(self, "列名の変更", "新しい列名:", text=str(old_name))
         if not ok:
@@ -260,7 +274,7 @@ class DataEditorDialog(QDialog):
             return
 
         command = RenameColumnCommand(self.dataset, old_name, new_name)
-        self.undo_stack.push(command)
+        self._push(command)
 
     def get_selected_master_indices(self):
         """選んだ行の dataset.df の index ラベル。view_df は並べ替えてあるので view_df.index を通す。"""
@@ -297,13 +311,14 @@ class DataEditorDialog(QDialog):
 
     def _on_cell_changed(self, row, column):
         try:
+            new_value_str = self.table_widget.item(row, column).text()
+            if self.follow_data():
+                return
             # row は表示上の行番号なので、view_df.index で df のラベルにする
             original_index = self.view_df.index[row]
             col_name = self.view_df.columns[column]
             
             old_value = self.dataset.df.loc[original_index, col_name]
-            
-            new_value_str = self.table_widget.item(row, column).text()
             
             try:
                 new_value = parse_cell_text(new_value_str, self.dataset.df[col_name])
@@ -320,7 +335,7 @@ class DataEditorDialog(QDialog):
                (not is_nan_old and is_nan_new) or \
                (not is_nan_old and not is_nan_new and old_value != new_value):
                 command = EditCellCommand(self.dataset, original_index, col_name, old_value, new_value)
-                self.undo_stack.push(command)
+                self._push(command)
             
             else:
                 # 変わっていなくても表示を整える("1.0" を "1.0" に編集したときなど)
@@ -344,47 +359,100 @@ class DataEditorDialog(QDialog):
     def _reset_view(self):
         """view_df を dataset.df から取り直し、並べ替えを戻して描き直す。"""
         self.view_df = self.dataset.df.copy()
+        self._remember_data()
         self.sort_state = (None, True)
         self._populate_table()
 
+    def _remember_data(self):
+        # view_df は並べ替えのときに別の表に置き換わり、書き換えられないので、写しを増やさずに済む
+        self._seen_df = self.view_df
+        self._seen_masked = set(self.dataset.masked_row_indices)
+
+    def follow_data(self):
+        """エディタの外(再読み込み、計算、本体の「元に戻す」、プラグインなど)で変わったデータに、表を合わせる。
+
+        値や行が変わっていたら True。そのときの選択と編集の履歴は、今のデータに使うと古い値や違う行を書き込むので消す。
+        """
+        data_changed = not self._seen_df.equals(self.dataset.df)
+        if not data_changed and self._seen_masked == set(self.dataset.masked_row_indices):
+            return False
+        history = [self.undo_stack.command(i) for i in range(self.undo_stack.count())]
+        # 除外だけが変わったときは、除外の編集を戻すと外で変えた分まで消えるが、値の編集はそのまま戻せる
+        forgets = data_changed or any(isinstance(command, SetMaskedRowsCommand) for command in history)
+        if not data_changed:
+            self._seen_masked = set(self.dataset.masked_row_indices)
+            self._populate_table()
+        else:
+            scroll_bar = self.table_widget.verticalScrollBar()
+            position = scroll_bar.value()
+            # 行を消すと、入力中の欄は値を書き込まずに閉じる
+            self.table_widget.setRowCount(0)
+            self._reset_view()
+            scroll_bar.setValue(position)
+        if forgets and history:
+            # 履歴を消した通知で、表の作り直しとグラフの描き直しを繰り返さない
+            self._following = True
+            self.undo_stack.clear()
+            self._following = False
+        if data_changed or (forgets and history):
+            self._show_data_changed_note(forgets and bool(history))
+        return data_changed
+
+    def _show_data_changed_note(self, forgot_history):
+        text = tr("このウィンドウの外でデータが変わったので、表を今のデータに合わせました。")
+        if forgot_history:
+            text += tr("ここでの編集の履歴は消えました。変わる前のデータに戻すときは、本体の「元に戻す」を使ってください。")
+        self.data_changed_note.setText(text)
+        self.data_changed_note.show()
+
+    def _push(self, command):
+        # 古い履歴の上に積むと、続けて「元に戻す」を押したときに古い編集まで戻る
+        self.follow_data()
+        self.undo_stack.push(command)
+
+    def _on_undo(self):
+        if not self.follow_data():
+            self.undo_stack.undo()
+
+    def _on_redo(self):
+        if not self.follow_data():
+            self.undo_stack.redo()
+
     def _on_undo_stack_changed(self, index):
+        if self._following:
+            return
+        self.data_changed_note.hide()
         self._reset_view()
         self.dataChanged.emit()
 
     def _on_add_row(self):
         command = AddRowCommand(self.dataset)
-        self.undo_stack.push(command)
+        self._push(command)
 
     def _on_delete_rows(self):
+        if self.follow_data():
+            return
         selected_items = self.table_widget.selectedItems()
         if not selected_items: return
             
         view_rows = sorted(list(set(item.row() for item in selected_items)))
         
         try:
-            original_indices_attempt = [self.view_df.index[row] for row in view_rows]
+            indices_to_delete = [self.view_df.index[row] for row in view_rows]
         except IndexError:
              notify.warning(self, "削除エラー", "行インデックスの取得に失敗しました。")
              return
 
-        # view_df と dataset.df の index がずれていた場合に備える
-        valid_indices_to_delete = [
-            idx for idx in original_indices_attempt 
-            if idx in self.dataset.df.index
-        ]
-        
-        if not valid_indices_to_delete:
-            notify.warning(self, "削除エラー", "削除対象のデータがマスターに見つかりませんでした。")
-            return 
-
         # Undo のため、消す前に写しを取る
-        deleted_data = self.dataset.df.loc[valid_indices_to_delete].copy()
+        deleted_data = self.dataset.df.loc[indices_to_delete].copy()
         
-        command = DeleteRowsCommand(self.dataset, valid_indices_to_delete, deleted_data)
-        self.undo_stack.push(command)
+        command = DeleteRowsCommand(self.dataset, indices_to_delete, deleted_data)
+        self._push(command)
 
     def _on_toggle_mask_rows(self):
         """選んだ行のマスクを反転する(行は消さない。Undo できる)。"""
+        if self.follow_data():
+            return
         selected_items = self.table_widget.selectedItems()
         if not selected_items:
             return
@@ -394,9 +462,6 @@ class DataEditorDialog(QDialog):
             master_indices = [self.view_df.index[row] for row in view_rows]
         except IndexError:
             notify.warning(self, "操作エラー", "行インデックスの取得に失敗しました。")
-            return
-        master_indices = [idx for idx in master_indices if idx in self.dataset.df.index]
-        if not master_indices:
             return
 
         old_masked = list(self.dataset.masked_row_indices)
@@ -408,7 +473,7 @@ class DataEditorDialog(QDialog):
                 new_masked.append(idx)
 
         command = SetMaskedRowsCommand(self.dataset, old_masked, new_masked)
-        self.undo_stack.push(command)
+        self._push(command)
 
     def _on_add_column(self):
         col_name, ok = notify.get_text(self, "列の追加", "新しい列名を入力してください:")
@@ -419,9 +484,11 @@ class DataEditorDialog(QDialog):
                 return
             
             command = AddColumnCommand(self.dataset, col_name)
-            self.undo_stack.push(command)
+            self._push(command)
 
     def _on_delete_column(self):
+        if self.follow_data():
+            return
         current_col_index = self.table_widget.currentColumn()
         if current_col_index == -1:
             notify.warning(self,"エラー", "削除する列が選択されていません。")
@@ -440,7 +507,7 @@ class DataEditorDialog(QDialog):
         deleted_column_data = self.dataset.df[col_name].copy()
         
         command = DeleteColumnCommand(self.dataset, col_name, deleted_column_data)
-        self.undo_stack.push(command)
+        self._push(command)
 
 
     def _on_calculate_column(self):
@@ -454,7 +521,7 @@ class DataEditorDialog(QDialog):
                 return
 
             try:
-                self.undo_stack.push(SetColumnsCommand(
+                self._push(SetColumnsCommand(
                     self.dataset, {output_col: safe_eval_column_formula(self.dataset.df, formula)}, "列の計算"))
                 logger.info("計算完了: %s = %s", output_col, formula)
             except Exception as e:
@@ -504,7 +571,7 @@ class DataEditorDialog(QDialog):
                 t_crit = pd.Series(scipy_stats.t.ppf(0.975, dof), index=dof.index)
                 error = t_crit * std / np.sqrt(n)
 
-            self.undo_stack.push(SetColumnsCommand(
+            self._push(SetColumnsCommand(
                 self.dataset, {mean_col_name: mean, error_col_name: error}, "反復測定の誤差の計算"))
             logger.info(
                 "誤差自動計算完了: %s, %s (元列: %s, 統計量: %s)",
@@ -541,7 +608,7 @@ class DataEditorDialog(QDialog):
                 while name in self.dataset.df.columns or name in new_names:
                     name = f"{name}_2"
                 new_names.append(name)
-            self.undo_stack.push(SetColumnsCommand(self.dataset, {
+            self._push(SetColumnsCommand(self.dataset, {
                 name: split_result[col_idx] for name, col_idx in zip(new_names, split_result.columns)}, "列の分割"))
             logger.info("列の分割完了: %s -> %s (区切り文字: %r)", source_col, new_names, delimiter)
 
@@ -564,7 +631,7 @@ class DataEditorDialog(QDialog):
                 logger.exception("列の結合エラー")
                 notify.critical(self, "列の結合エラー", f"結合に失敗しました:\n{e}")
                 return
-            self.undo_stack.push(SetColumnsCommand(self.dataset, {output_col: merged}, "列の結合"))
+            self._push(SetColumnsCommand(self.dataset, {output_col: merged}, "列の結合"))
             logger.info("列の結合完了: %s -> %s (区切り文字: %r)", selected_cols, output_col, separator)
 
         else:
@@ -585,7 +652,7 @@ class DataEditorDialog(QDialog):
                 logger.exception("数値抽出エラー")
                 notify.critical(self, "数値抽出エラー", f"正規表現が不正です:\n{e}")
                 return
-            self.undo_stack.push(SetColumnsCommand(self.dataset, {output_col: values}, "数値の抽出"))
+            self._push(SetColumnsCommand(self.dataset, {output_col: values}, "数値の抽出"))
             logger.info("数値抽出完了: %s -> %s (パターン: %r)", source_col, output_col, pattern)
 
     def _on_toggle_column_visibility(self):
@@ -658,6 +725,7 @@ class DataEditorDialog(QDialog):
             dialog.set_status("検索文字列を入力してください")
             return
 
+        self.follow_data()
         target_col = dialog.get_target_column()
         all_columns = [target_col] if target_col else list(self.dataset.df.columns)
         columns = [c for c in all_columns if self.dataset.df[c].dtype == object]

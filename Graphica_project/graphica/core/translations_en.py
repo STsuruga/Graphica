@@ -803,6 +803,10 @@ TRANSLATIONS = {
     "計算した後に、元のデータが変わりました: {names}": "The source data changed after this was calculated: {names}",
     "計算した後に変わりました": "changed after this was calculated",
     "同じ設定で計算し直す": "Recalculate with the same settings",
+    "このウィンドウの外でデータが変わったので、表を今のデータに合わせました。":
+        "The data changed outside this window, so the table now shows the current data. ",
+    "ここでの編集の履歴は消えました。変わる前のデータに戻すときは、本体の「元に戻す」を使ってください。":
+        "The edit history here was cleared. To go back to the earlier data, use Undo in the main window.",
     "今のデータで計算し直します。1回の「元に戻す」で前の結果に戻せます。":
         "Recalculates from the current data. One Undo brings the previous result back.",
     "計算の設定が残っていないため、計算し直せません。": "Its settings were not saved, so it cannot be recalculated.",

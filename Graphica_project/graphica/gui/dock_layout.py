@@ -134,6 +134,7 @@ def refresh_inspector(app):
     """右の見出しと、節の見出しの右の状態の文字を、表示しているデータセットに合わせる。"""
     dataset = app.property_panel.shown_dataset()
     refresh_changed_source_marks(app)
+    app.panels['dataset_tree'].refresh_data_editor()
     changed = app.changed_source_names.get(getattr(dataset, 'dataset_id', None))
     app.inspector_target.set_dataset(dataset, changed_source_text(changed))
     # 系列の数と並び(行数・列数・自由配置)が変わったのも、描き直しで拾う

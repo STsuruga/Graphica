@@ -351,6 +351,17 @@ class DatasetTreePanel:
 
         self._app._push_dataset_additions(add, [new_dataset for new_dataset, _ in copies], "データセットの複製")
 
+    def refresh_data_editor(self):
+        """描き直すたびに呼ぶ。データを変える操作は、どれも最後に描き直すので、操作ごとに呼ばなくてよい。"""
+        editor = self._app.data_editor_dialog
+        if editor is None or not editor.isVisible():
+            return
+        if any(dataset is editor.dataset for dataset in self._app.project.datasets):
+            editor.follow_data()
+        else:
+            # 削除されたか、別のプロジェクトを開いた
+            editor.close()
+
     def _on_show_data_editor(self):
         dataset = self._app._get_current_dataset()
         if dataset is None:
@@ -358,6 +369,7 @@ class DatasetTreePanel:
 
         # 同じデータセットのエディタが開いていれば、作り直さず(並べ替え・位置・選択が消えるので)前に出すだけ
         if self._app.data_editor_dialog is not None and self._app.data_editor_dialog.dataset is dataset:
+            self._app.data_editor_dialog.follow_data()
             self._app.data_editor_dialog.show()
             self._app.data_editor_dialog.raise_()
             self._app.data_editor_dialog.activateWindow()
