@@ -11,6 +11,7 @@ from scipy.signal import find_peaks, peak_widths, savgol_filter, correlate, corr
 from scipy.special import ndtri, stdtrit, wofz
 from scipy.stats import gaussian_kde
 
+from graphica.core.fit_curve import curve_points
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
 from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK_AT_START, UNDECIDED, cancelling_params,
                                        compare_with_mean, is_already_good, is_stuck_at_start, loss_values,
@@ -449,8 +450,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
     # 退化したフィットでは pcov の対角が負や inf になる。例外にせず nan / inf のまま返す
     perr = np.sqrt(np.diag(pcov))
 
-    x_fit = np.linspace(x_data.min(), x_data.max(), 200)
-    y_fit = fit_func(x_fit, *popt)
+    x_fit, y_fit = curve_points(lambda x: fit_func(x, *popt), x_data)
 
     residuals = y_data - fit_func(x_data, *popt)
     ss_res = np.sum(residuals ** 2)
@@ -641,8 +641,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
     )
 
     perr = np.sqrt(np.diag(pcov))
-    x_fit = np.linspace(x_data.min(), x_data.max(), 200)
-    y_fit = fit_func(x_fit, *popt)
+    x_fit, y_fit = curve_points(lambda x: fit_func(x, *popt), x_data)
     residuals = y_data - fit_func(x_data, *popt)
     ss_res = np.sum(residuals ** 2)
     ss_tot = np.sum((y_data - np.mean(y_data)) ** 2)
