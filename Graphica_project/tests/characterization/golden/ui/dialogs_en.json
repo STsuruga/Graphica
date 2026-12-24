@@ -2673,6 +2673,45 @@
     },
     {
      "class": "QLabel",
+     "text": "Use of the Y errors",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "Use their size as it is",
+      "Use only their ratios"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients follow from the Y errors.\nTheir ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\nThe values of the coefficients are the same either way.",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
      "text": "損失関数",
      "visible": true,
      "enabled": true
