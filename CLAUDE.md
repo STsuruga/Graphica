@@ -171,6 +171,8 @@ self._sub_menu = sub                    # the QMenu
 self._sub_menu_action = sub.menuAction()  # and its opener action
 ```
 
+**The opposite failure is a wrapper that outlives its C++ object** (V-17): putting a *populated* layout into another one (`addLayout()`, as `setupUi()` does) makes PySide create a Python wrapper for every `QWidgetItem` in it and keep it until the layout dies. Moving a widget elsewhere frees the item but not the wrapper, and a `QWindow` later allocated at the same address comes back from `windowHandle()` as a `QWidgetItem` — then the process crashes. `gui/layout_wrappers.py`'s `forget_layout_items(root)` drops those wrappers; it runs right after `setupUi()`, before the builders move anything. Never call it while holding a result of `itemAt()` / `takeRow()`, and do not replace it with a walk over every live wrapper in the process.
+
 Note also the pre-existing limitation that menu items nested two or more levels deep cannot be pinned via the quick-access right-click.
 
 ### AI integration (`graphica/ai/`, `gui/ai_link/`)

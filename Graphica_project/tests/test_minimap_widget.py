@@ -408,3 +408,80 @@ def test_peak_detection_result_shows_as_points_over_the_source_line(minimap):
     minimap.refresh([source, peaks])
     lines = minimap.ax.get_lines()
     assert [line.get_linestyle() for line in lines[:2]] == ["-", "None"]
+
+
+# --- 本体の図と同じ向き・描き方 ---
+
+def _drag(minimap, start, end):
+    """全体図の上を、左端からの割合 start から end までドラッグする。"""
+    minimap.draw()
+    box = minimap.ax.bbox
+    y = box.y0 + box.height * 0.5
+    span = minimap._span_selector
+    for name, frac in (('button_press_event', start), ('motion_notify_event', end), ('button_release_event', end)):
+        event = MouseEvent(name, minimap, box.x0 + box.width * frac, y, button=1)
+        {'button_press_event': span.press, 'motion_notify_event': span.onmove,
+         'button_release_event': span.release}[name](event)
+
+
+@pytest.mark.parametrize("reverse", ["invert", "swapped_range"])
+def test_minimap_runs_in_the_same_direction_as_an_inverted_axis(tmp_path, monkeypatch, reverse):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    window.project.datasets.append(_make_dataset("a"))
+    window._update_plot()
+    assert not window.minimap.ax.xaxis_inverted()
+
+    # 描き直さず見た目だけを当て直す経路(軸の設定の変更)
+    settings = window.project.all_plot_settings[0]
+    if reverse == "invert":
+        settings['x_invert'] = True
+    else:
+        settings.update(x_autoscale=False, x_min=4.0, x_max=0.0)
+    window._update_plot_appearance()
+    assert window.canvas.all_axes[0].xaxis_inverted()
+    assert window.minimap.ax.xaxis_inverted()
+    # データを描き直す経路
+    window._update_plot()
+    assert window.minimap.ax.xaxis_inverted()
+
+    # 左の 1/4 から 1/2 まで = 大きい側。本体は反転したまま、その範囲になる
+    _drag(window.minimap, 0.25, 0.5)
+    left, right = window.canvas.all_axes[0].get_xlim()
+    x_left, x_right = window.minimap.ax.get_xlim()
+    assert (left, right) == pytest.approx((x_left + (x_right - x_left) * 0.25, x_left + (x_right - x_left) * 0.5),
+                                          abs=0.05)
+    assert left > right
+
+
+def test_minimap_keeps_the_normal_direction_when_only_some_subplots_are_inverted(tmp_path, monkeypatch):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    window.subplot_cols_spinbox.setValue(2)
+    first, second = _make_dataset("a"), _make_dataset("b")
+    second.subplot_target = 1
+    window.project.datasets.extend([first, second])
+    window.project.all_plot_settings[1]['x_invert'] = True
+    window._update_plot()
+    assert not window.minimap.ax.xaxis_inverted()
+
+    window._on_minimap_range_selected(1.0, 3.0)
+    assert window.canvas.all_axes[0].get_xlim() == pytest.approx((1.0, 3.0))
+    assert window.canvas.all_axes[1].get_xlim() == pytest.approx((3.0, 1.0))
+
+
+def test_minimap_does_not_join_plugin_plot_types_with_a_line(minimap, monkeypatch):
+    from graphica.core.plugin_api import GraphicaPluginAPI
+    from graphica.gui import minimap_widget as module
+
+    api = GraphicaPluginAPI()
+    monkeypatch.setattr(module, "get_plugin_api", lambda: api)
+    ds = _make_dataset("peaks")
+    ds.plot_type = "sticks"
+    # プラグインが無ければ本体も線で描くので、同じく線
+    minimap.refresh([ds])
+    assert minimap.ax.lines[0].get_linestyle() == '-'
+
+    api._current_plugin_name = "nmr"
+    api.register_plot_type("sticks", lambda ds, ax, x, y: ax.vlines(x, 0, y))
+    minimap.refresh([ds])
+    assert minimap.ax.lines[0].get_linestyle() == 'None'
+    assert minimap.ax.lines[0].get_marker() == 'o'
