@@ -861,6 +861,13 @@ TRANSLATIONS = {
         "X turns back in this data, so each part is calculated separately. Part {n} failed:\n{error}",
     "最小X距離と最小突出度の最初の値は、データの線の幅とノイズから決めています。":
         "The initial minimum X distance and prominence come from the peak widths and the noise in the data.",
+    "最小X距離 (単位: {unit})": "Minimum X distance ({unit})",
+    "FWHM と面積の時間の単位: {unit}": "Time unit of the FWHM and the area: {unit}",
+    "日": "days",
+    "時間": "hours",
+    "分": "minutes",
+    "秒": "seconds",
+    "ミリ秒": "milliseconds",
     "範囲の端の Y は、両隣の点から補間しました。": "Y at the ends of the range was interpolated from the neighbouring points.",
     "半値全幅": "FWHM",
     "ベースライン": "Baseline",

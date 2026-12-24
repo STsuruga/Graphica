@@ -460,8 +460,9 @@ class PeakSettingsDialog(QDialog):
     # height の最小値を「なし」(高さで絞らない)として表示する。
     _HEIGHT_NONE = -1e12
 
-    def __init__(self, parent=None, for_labels=False, data=None):
-        """for_labels=True なら、ラベルの数字の桁数も聞く。data は (x, y) で、最小の距離と突出度の既定をここから決める。"""
+    def __init__(self, parent=None, for_labels=False, data=None, time_unit=None):
+        """for_labels=True なら、ラベルの数字の桁数も聞く。data は (x, y) で、最小の距離と突出度の既定をここから決める。
+        time_unit は、X が日時のときの経過時間の単位の名前(距離はこの単位で入れる)。"""
         super().__init__(parent)
         self.setWindowTitle("ピーク検出 設定")
         layout = QFormLayout(self)
@@ -489,7 +490,8 @@ class PeakSettingsDialog(QDialog):
         self.prominence_spinbox.setValue(prominence)
 
         layout.addRow("Y値の閾値 (Height)", self.height_spinbox)
-        layout.addRow("最小X距離 (Distance)", self.distance_spinbox)
+        layout.addRow("最小X距離 (Distance)" if time_unit is None else
+                      tr("最小X距離 (単位: {unit})").format(unit=tr(time_unit)), self.distance_spinbox)
         layout.addRow("最小突出度 (Prominence)", self.prominence_spinbox)
         if data is not None:
             note = QLabel(tr("最小X距離と最小突出度の最初の値は、データの線の幅とノイズから決めています。"))
@@ -497,7 +499,7 @@ class PeakSettingsDialog(QDialog):
             layout.addRow(note)
 
         self.label_decimals_spinbox = None
-        if for_labels:
+        if for_labels and time_unit is None:
             self.label_decimals_spinbox = QSpinBox()
             self.label_decimals_spinbox.setRange(-1, 8)
             self.label_decimals_spinbox.setSpecialValueText(tr("自動(有効数字4桁)"))
@@ -529,9 +531,9 @@ class PeakSettingsDialog(QDialog):
         return settings
 
     @staticmethod
-    def get_peak_settings(parent=None, for_labels=False, data=None):
+    def get_peak_settings(parent=None, for_labels=False, data=None, time_unit=None):
         """モーダルで開き、OK なら設定の辞書、キャンセルなら None を返す。"""
-        dialog = PeakSettingsDialog(parent, for_labels, data)
+        dialog = PeakSettingsDialog(parent, for_labels, data, time_unit)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             return dialog.get_settings()
         return None
