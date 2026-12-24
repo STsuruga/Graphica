@@ -13,7 +13,16 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-12-24): AI 連携(MCP)を始める
+## 現在地(2026-12-24): 用紙の上で書き出しの大きさを決める窓を足した(PR #182、未公開)
+
+- 「エクスポート」タブの「用紙に置いて確認」(`gui/page_preview.py`)と「文字も一緒に縮める」。ユーザーが触って OK を出し、master に入れた。
+  CHANGELOG の「未リリース」に記載。**次の版の公開はユーザーの指示を待つ。**
+- 縮めた書き出しは `save_figure(scale=)`。PDF は matplotlib の内部(`PdfPages._ensure_file` と `PdfFile.newPage`)を継いでいるので、
+  matplotlib の対応範囲を広げるときは `tests/test_export_scaled.py` を確かめる(3.10 と 3.11 で確認済み)。
+- 分かったこと: 特性テストの `test_startup_window[ja-light]` は、この PC では master でも落ちることがある(`-k startup_window` のように、
+  プロセスの最初に動くと、コンボの一覧の `doScroll` の部品が増える)。全テストでは通る。基準を作り直すときは混ぜないこと。
+
+## 並行(2026-12-24): AI 連携(MCP)を始める
 
 - AI に言葉で指示して Graphica を動かす機能。大枠はユーザーと決めた。計画は `docs/dev/AI_INTEGRATION_PLAN.md`。まず配布版の exe でもつながるかを試し、
   次に見た目の調整から作る。開発は専用のチャットで行う。

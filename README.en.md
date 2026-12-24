@@ -57,6 +57,7 @@ data to a finished figure stays in one place. Free and open source (MIT), for Wi
 **Finishing and exporting**
 - Text and arrow annotations, highlighted regions, insets, and a color-vision-deficiency preview
 - Export to PNG, PDF (with embedded TrueType fonts) and SVG, with a live export preview; batch export; printing
+- Place the graph on a page (A3–A5, B4, B5) or a slide to choose its export size, with or without scaling the text
 - Export the figure as a standalone Python (matplotlib) script, generate LaTeX/Word captions, or an HTML/PDF report
   that records the processing steps
 
