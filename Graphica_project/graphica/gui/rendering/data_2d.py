@@ -19,6 +19,8 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
             continue
         x_grid, y_grid, z_grid = grid['x_grid'], grid['y_grid'], grid['z_grid']
 
+        if not full_resolution and max(len(x_grid), len(y_grid)) > GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS:
+            canvas.thinned_dataset_ids.add(ds.dataset_id)
         if not full_resolution and len(x_grid) > GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS:
             step = int(np.ceil(len(x_grid) / GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS))
             x_grid = x_grid[::step]

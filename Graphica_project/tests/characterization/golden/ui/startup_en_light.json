@@ -3896,12 +3896,12 @@
                              {
                               "class": "QCheckBox",
                               "text": "Save/copy with all data points (no thinning)",
-                              "checked": false,
+                              "checked": true,
                               "visible": false,
                               "enabled": true,
                               "tooltip": "For \"Save As\" and \"Copy\", draws large Line datasets and 2D maps (heat maps/contours) with every data point instead of thinning them for the screen (may be slower). This is separate from the image resolution (dpi). The live preview itself always stays thinned to remain responsive.",
                               "receivers": {
-                               "toggled(bool)": 1
+                               "toggled(bool)": 2
                               }
                              }
                             ]
@@ -3914,6 +3914,12 @@
                         "class": "QLabel",
                         "name": "export_preview_frame",
                         "text": "The preview appears here",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "text": "",
                         "visible": false,
                         "enabled": true
                        },

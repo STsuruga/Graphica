@@ -422,10 +422,10 @@ def test_on_save_clicked_saves_png_file(window_with_plot, monkeypatch, tmp_path)
 
 def test_get_options_includes_full_resolution(window_with_plot):
     panel = window_with_plot.export_preview_panel
-    assert panel.get_options()["full_resolution"] is False  # 既定は無効
+    assert panel.get_options()["full_resolution"] is True  # 既定は全点
 
-    panel.full_resolution_checkbox.setChecked(True)
-    assert panel.get_options()["full_resolution"] is True
+    panel.full_resolution_checkbox.setChecked(False)
+    assert panel.get_options()["full_resolution"] is False
 
 
 def test_on_save_clicked_passes_full_resolution_to_temp_canvas(window_with_plot, monkeypatch, tmp_path):

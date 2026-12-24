@@ -181,6 +181,7 @@ def downsample_for_display(canvas, ds, plot_x_data, plot_y_data, is_category_x, 
         return plot_x_data, plot_y_data, None
     # データカーソルが、間引いた後の添字を visible_df の行に戻すのに使う
     canvas.downsample_index_map[ds.dataset_id] = indices
+    canvas.thinned_dataset_ids.add(ds.dataset_id)
     return plot_x_data[indices], plot_y_data[indices], indices
 
 

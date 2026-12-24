@@ -3896,12 +3896,12 @@
                              {
                               "class": "QCheckBox",
                               "text": "データを間引かずに保存/コピー",
-                              "checked": false,
+                              "checked": true,
                               "visible": false,
                               "enabled": true,
                               "tooltip": "「名前を付けて保存」「コピー」で、点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)を、画面表示用に間引かず全データ点で描きます(処理が遅くなる場合があります)。画像の解像度(dpi)とは別の設定です。常に描き直すプレビュー自体は、応答を優先して間引いたまま表示します。",
                               "receivers": {
-                               "toggled(bool)": 1
+                               "toggled(bool)": 2
                               }
                              }
                             ]
@@ -3914,6 +3914,12 @@
                         "class": "QLabel",
                         "name": "export_preview_frame",
                         "text": "プレビューがここに表示されます",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "text": "",
                         "visible": false,
                         "enabled": true
                        },

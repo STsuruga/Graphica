@@ -51,6 +51,8 @@ class _CanvasDrawingMixin:
         # 間引いたデータセットの「描いた点の添字 -> visible_df の位置」(dataset_id ごと)。
         # データカーソルがクリックした点を正しい行に戻すのに使う。間引いていなければ入らない
         self.downsample_index_map = {}
+        # 点を減らして描いたデータセット(2D マップも含む)。プレビューで「間引いて表示」と断るのに使う
+        self.thinned_dataset_ids = set()
         # 平滑化した曲線のデータセット。点が元の行と対応しないのでクリックで選ばせない。
         # データカーソルモードの一括 set_picker(cursor_mixin.py)もこれを見て除く
         self._non_pickable_dataset_ids = set()
@@ -159,6 +161,7 @@ class _CanvasDrawingMixin:
         self._annotation_render_keys.clear()
         self._highlight_artists.clear()
         self.downsample_index_map.clear()
+        self.thinned_dataset_ids.clear()
         self._non_pickable_dataset_ids.clear()
         self._axis_2d_mappables.clear()
         self._waterfall_transforms.clear()
