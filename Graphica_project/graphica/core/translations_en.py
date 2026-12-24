@@ -491,10 +491,14 @@ TRANSLATIONS = {
         "For \"Save As\" and \"Copy\", draws large Line datasets and 2D maps (heat maps/contours) with every data "
         "point instead of thinning them for the screen (may be slower). This is separate from the image resolution "
         "(dpi). The live preview itself always stays thinned to remain responsive.",
+    "プレビューは点を間引いて表示しています(保存・コピーは全点で描きます)。":
+        "The preview is thinned (saving and copying draw every point).",
+    "点を間引いて表示しています(保存・コピーも間引きます)。":
+        "The preview is thinned (so are saved and copied figures).",
     "データを間引かずにエクスポート": "Export with all data points (no thinning)",
-    "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)は、画面表示と同じく間引いて描かれます。チェックを入れると間引かず、全データ点でエクスポートします(処理が遅くなる場合があります)。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。":
-        "Large Line datasets and 2D maps (heat maps/contours) are thinned like on the screen. When checked, every "
-        "data point is exported instead (may be slower). This is separate from the image resolution (dpi). Markers "
+    "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)も、全データ点でエクスポートします(処理が遅くなる場合があります)。チェックを外すと、画面表示と同じく間引いて描きます。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。":
+        "Exports large Line datasets and 2D maps (heat maps/contours) with every data point (may be slower). When "
+        "unchecked, they are thinned like on the screen. This is separate from the image resolution (dpi). Markers "
         "of Scatter/Line+Scatter are always drawn in full regardless of this setting.",
     "表示中の範囲で書き出す": "Export the visible range",
     "グラフの上でマウスで拡大・移動した範囲で書き出します。外すと、プロットのプロパティで決めた範囲(自動ならデータ全体)で書き出します。":
