@@ -5,13 +5,18 @@ import numpy as np
 import pandas as pd
 
 
-def _comparable(column: Any) -> tuple[str, Any]:
+def comparable(column: Any) -> tuple[str, Any]:
     """(種類, 比べる値)。整数の列が小数の列に変わっても、同じ値なら同じとみなす。"""
     types = pd.api.types
     if types.is_numeric_dtype(column.dtype):
         return "number", pd.to_numeric(column, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
     if types.is_datetime64_any_dtype(column.dtype):
-        return "date", pd.to_datetime(column, utc=True).astype("datetime64[ns, UTC]").astype("int64").to_numpy()
+        dates = pd.to_datetime(column, utc=True)
+        try:
+            return "date", dates.astype("datetime64[ns, UTC]").astype("int64").to_numpy()
+        except pd.errors.OutOfBoundsDatetime:
+            # ns で表せない年(2262 年より後など)
+            return "date", dates.astype("datetime64[s, UTC]").astype("int64").to_numpy()
     return "text", column.map(lambda value: "" if pd.isna(value) else str(value)).to_numpy(dtype=object)
 
 
@@ -31,7 +36,7 @@ def find_same_rows(old_df: Any, old_labels: list[Any], new_df: Any, required: li
     for name in old_df.columns:
         if name not in new_df.columns:
             continue
-        (old_kind, old_values), (new_kind, new_values) = _comparable(old_df[name]), _comparable(new_df[name])
+        (old_kind, old_values), (new_kind, new_values) = comparable(old_df[name]), comparable(new_df[name])
         if old_kind == new_kind:
             old_columns.append(old_values)
             new_columns.append(new_values)

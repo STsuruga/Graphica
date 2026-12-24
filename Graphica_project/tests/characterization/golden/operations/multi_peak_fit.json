@@ -255,6 +255,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -435,6 +436,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -970,6 +972,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_fit",
@@ -1546,6 +1549,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_component",
@@ -1984,6 +1988,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_component",
@@ -2422,6 +2427,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_component",
@@ -2860,6 +2866,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_component",
@@ -3267,6 +3274,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "multi_peak_component",
