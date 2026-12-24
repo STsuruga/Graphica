@@ -845,6 +845,8 @@ TRANSLATIONS = {
         "  and the width may come out narrower than it is. To separate the peaks properly,\n"
         "  use Multi-peak Fit (its starting values can come from peak detection).\n",
     "重なり": "Overlap",
+    "X が折り返すデータなので、折り返しごとに分けて計算しています。{n} 番目の部分で止まりました:\n{error}":
+        "X turns back in this data, so each part is calculated separately. Part {n} failed:\n{error}",
     "最小X距離と最小突出度の最初の値は、データの線の幅とノイズから決めています。":
         "The initial minimum X distance and prominence come from the peak widths and the noise in the data.",
     "範囲の端の Y は、両隣の点から補間しました。": "Y at the ends of the range was interpolated from the neighbouring points.",
