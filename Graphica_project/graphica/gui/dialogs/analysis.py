@@ -303,8 +303,9 @@ class MultiPeakFitDialog(QDialog):
     COMPONENT_TYPES = [
         ('gaussian', 'ガウシアン'),
         ('lorentzian', 'ローレンツ'),
-        ('pseudo_voigt', '擬似フォークト'),
+        ('pseudo_voigt_fwhm', '擬似フォークト'),
         ('voigt', 'フォークト'),
+        ('pseudo_voigt', '擬似フォークト(旧定義)'),
     ]
     BASELINE_TYPES = [
         ('none', 'なし'),

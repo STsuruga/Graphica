@@ -91,12 +91,13 @@ def test_a_large_table_is_thinned_only_for_choosing_the_start():
     np.testing.assert_allclose(result["popt"], (.6, -2, .4, -25, .1), rtol=1e-6)
 
 
-@pytest.mark.parametrize("name", ["gaussian", "lorentzian", "pseudo_voigt", "voigt"])
+@pytest.mark.parametrize("name", ["gaussian", "lorentzian", "pseudo_voigt", "pseudo_voigt_fwhm", "voigt"])
 @pytest.mark.parametrize("sign", [1, -1])
 def test_a_peak_of_a_few_points_is_found_in_a_large_table(name, sign):
     x = np.linspace(0, 1000, 50_000)
     params = {"gaussian": (5, 412.3, .15, 1), "lorentzian": (5, 412.3, .15, 1),
-              "pseudo_voigt": (5, 412.3, .3, .5, 1), "voigt": (2, 412.3, .1, .05, 1)}[name]
+              "pseudo_voigt": (5, 412.3, .3, .5, 1),
+              "pseudo_voigt_fwhm": (5, 412.3, .3, .5, 1), "voigt": (2, 412.3, .1, .05, 1)}[name]
     y = sign * MODELS[name].func(x, *params)
     noise = .01 * np.ptp(y)
     result = calculate_curve_fit(x, y + np.random.default_rng(1).normal(0, noise, len(x)), MODELS[name].menu_label)

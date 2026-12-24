@@ -490,7 +490,12 @@ def _lorentzian_component(x: Any, a: float, b: float, c: float) -> Any:
     return a / (1 + ((x - b) / c) ** 2)
 
 
-def _pseudo_voigt_component(x: Any, a: float, b: float, c: float, eta: float) -> Any:
+def _pseudo_voigt_component(x: Any, a: float, b: float, w: float, eta: float) -> Any:
+    square = ((x - b) / w) ** 2
+    return a * (eta / (1 + 4 * square) + (1 - eta) * np.exp(-4 * np.log(2) * square))
+
+
+def _old_pseudo_voigt_component(x: Any, a: float, b: float, c: float, eta: float) -> Any:
     lorentzian_shape = 1 / (1 + ((x - b) / c) ** 2)
     gaussian_shape = np.exp(-4 * np.log(2) * ((x - b) / c) ** 2)
     return a * (eta * lorentzian_shape + (1 - eta) * gaussian_shape)
@@ -514,8 +519,10 @@ _MULTI_PEAK_COMPONENT_TYPES: dict[str, dict[str, Any]] = {
                  'units': [(0, 1), (1, 0), (1, 0)]},
     'lorentzian': {'label': 'ローレンツ', 'func': _lorentzian_component, 'param_names': ['a', 'b', 'c'],
                    'units': [(0, 1), (1, 0), (1, 0)]},
-    'pseudo_voigt': {'label': '擬似フォークト', 'func': _pseudo_voigt_component, 'param_names': ['a', 'b', 'c', 'eta'],
-                     'units': [(0, 1), (1, 0), (1, 0), (0, 0)]},
+    'pseudo_voigt_fwhm': {'label': '擬似フォークト', 'func': _pseudo_voigt_component, 'param_names': ['a', 'b', 'w', 'eta'],
+                          'units': [(0, 1), (1, 0), (1, 0), (0, 0)]},
+    'pseudo_voigt': {'label': '擬似フォークト(旧定義)', 'func': _old_pseudo_voigt_component,
+                     'param_names': ['a', 'b', 'c', 'eta'], 'units': [(0, 1), (1, 0), (1, 0), (0, 0)]},
     'voigt': {'label': 'フォークト', 'func': _voigt_component, 'param_names': ['a', 'b', 'sigma', 'gamma'],
               'units': [(1, 1), (1, 0), (1, 0), (1, 0)]},
 }
@@ -561,8 +568,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         elif component_type == 'lorentzian':
             # width は FWHM、c は HWHM
             p0.extend([height, center, (width / 2) or 1.0])
-        elif component_type == 'pseudo_voigt':
-            # この定義の c は FWHM そのもの
+        elif component_type in ('pseudo_voigt_fwhm', 'pseudo_voigt'):
             p0.extend([height, center, width, 0.5])
         else:  # voigt
             # 単峰のフォークトと同じ初期値の割り振り

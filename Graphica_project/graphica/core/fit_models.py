@@ -2,7 +2,7 @@
 
 種類は表示名(例「ガウシアン (y = …)」)で渡され、保存ファイルと方法の文章にもそのまま入る。判定の順は、
 プラグインの関数(名前の完全一致)→ カスタム数式 → 組み込み(語の部分一致、表の順:「2成分指数」を「指数関数」より、
-「擬似フォークト」を「フォークト」より、「ボルツマン」を「シグモイド」より先に)。プラグインを先に見ないと、
+「擬似フォークト関数」(旧定義)を「擬似フォークト」より、「擬似フォークト」を「フォークト」より、「ボルツマン」を「シグモイド」より先に)。プラグインを先に見ないと、
 「二重ガウシアン」のような名前が黙って組み込みのガウシアンになる。
 出発点の決め方は fit_starts.py。
 """
@@ -77,7 +77,13 @@ def _lorentzian(x: Any, a: float, b: float, c: float, d: float) -> Any:
     return a / (1 + ((x - b) / c) ** 2) + d
 
 
-def _pseudo_voigt(x: Any, a: float, b: float, c: float, eta: float, d: float) -> Any:
+def _pseudo_voigt(x: Any, a: float, b: float, w: float, eta: float, d: float) -> Any:
+    """w は、ローレンツ・ガウシアンの両方の半値全幅。"""
+    square = ((x - b) / w) ** 2
+    return a * (eta / (1 + 4 * square) + (1 - eta) * np.exp(-4 * np.log(2) * square)) + d
+
+
+def _old_pseudo_voigt(x: Any, a: float, b: float, c: float, eta: float, d: float) -> Any:
     # 共通の中心 b と FWHM c を持つローレンツ型とガウス型を eta で混ぜる
     lorentzian_shape = 1 / (1 + ((x - b) / c) ** 2)
     gaussian_shape = np.exp(-4 * np.log(2) * ((x - b) / c) ** 2)
@@ -126,8 +132,12 @@ def _p0_lorentzian(x: Any, y: Any) -> Starts:
 
 
 def _p0_pseudo_voigt(x: Any, y: Any) -> Starts:
-    # この定義の c は FWHM そのもの
     return peak_starts(x, y, lambda x, center, fwhm: _pseudo_voigt(x, 1.0, center, fwhm, 0.5, 0.0),
+                       lambda a, center, fwhm, d: (a, center, fwhm, 0.5, d))
+
+
+def _p0_old_pseudo_voigt(x: Any, y: Any) -> Starts:
+    return peak_starts(x, y, lambda x, center, fwhm: _old_pseudo_voigt(x, 1.0, center, fwhm, 0.5, 0.0),
                        lambda a, center, fwhm, d: (a, center, fwhm, 0.5, d))
 
 
@@ -188,8 +198,12 @@ BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
              _gaussian, _p0_gaussian, units=(_Y, _X, _X, _Y)),
     FitModel("lorentzian", "ローレンツ", "ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)", ("a", "b", "c", "d"),
              _lorentzian, _p0_lorentzian, units=(_Y, _X, _X, _Y)),
-    FitModel("pseudo_voigt", "擬似フォークト", "擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
-             ("a", "b", "c", "eta", "d"), _pseudo_voigt, _p0_pseudo_voigt,
+    # 旧定義: c がガウシアンでは半値全幅、ローレンツでは半値半幅。表示名しか無い古いファイルもここに当てる
+    FitModel("pseudo_voigt", "擬似フォークト関数", "擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
+             ("a", "b", "c", "eta", "d"), _old_pseudo_voigt, _p0_old_pseudo_voigt,
+             units=(_Y, _X, _X, _PLAIN, _Y)),
+    FitModel("pseudo_voigt_fwhm", "擬似フォークト", "擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
+             ("a", "b", "w", "eta", "d"), _pseudo_voigt, _p0_pseudo_voigt,
              units=(_Y, _X, _X, _PLAIN, _Y)),
     FitModel("voigt", "フォークト", "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
              ("a", "b", "sigma", "gamma", "d"), _voigt, _p0_voigt, units=((1, 1), _X, _X, _X, _Y)),
@@ -204,6 +218,7 @@ BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
 MENU_ORDER: tuple[str, ...] = (
     "線形", "2次多項式", "3次多項式", "指数関数", "対数", "べき乗", "ガウシアン", "ローレンツ",
     "擬似フォークト", "フォークト", "2成分指数", "ボルツマン", "シグモイド", "ヒル",
+    "擬似フォークト関数",
 )
 
 # プラグインの関数名がこれらと同じだと、保存済みの組み込みの種類を取り違えるので、登録を断る

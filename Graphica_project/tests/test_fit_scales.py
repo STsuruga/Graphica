@@ -26,6 +26,7 @@ TRUE_PARAMS = {
     "gaussian": (3, 2, .3, .5),
     "lorentzian": (3, 2, .2, .5),
     "pseudo_voigt": (3, 2, .5, .4, .5),
+    "pseudo_voigt_fwhm": (3, 2, .5, .4, .5),
     "voigt": (1.5, 2, .2, .1, .3),
     "boltzmann_sigmoid": (3, .5, 2, .3),
     "sigmoid": (3, 3, 2),
@@ -35,7 +36,7 @@ X_SCALES = (1e-6, 1e-3, 1, 1e3, 1e6)
 Y_SCALES = (1e-9, 1e-3, 1, 1e3, 1e6)
 SCALE_CASES = [(m, sx, sy) for m in TRUE_PARAMS for sx in X_SCALES for sy in Y_SCALES]
 
-DIP_CASES = ("gaussian", "lorentzian", "pseudo_voigt", "voigt")
+DIP_CASES = ("gaussian", "lorentzian", "pseudo_voigt", "pseudo_voigt_fwhm", "voigt")
 
 DECAY_CASES = [(k1, ratio, weight) for k1 in (3, 6, 12, 25) for ratio in (3, 8, 20) for weight in (.3, .7)]
 

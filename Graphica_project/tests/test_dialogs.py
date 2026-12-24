@@ -289,7 +289,9 @@ def test_fit_dialog_param_table_rebuilds_when_fit_type_changes():
 
 @pytest.mark.parametrize("display_text, expected_names", [
     ("ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)", ['a', 'b', 'c', 'd']),
-    ("擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
+    ("擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
+     ['a', 'b', 'w', 'eta', 'd']),
+    ("擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
      ['a', 'b', 'c', 'eta', 'd']),
     ("フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
      ['a', 'b', 'sigma', 'gamma', 'd']),
