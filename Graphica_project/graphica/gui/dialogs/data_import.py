@@ -27,12 +27,15 @@ from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
 from graphica.gui.theme import apply_form_spacing, current_tokens
 from graphica.gui.widget_translation import translate_widget_texts
-from graphica.gui.workers import NO_HEADER_ROW, take_detected_header_row
+from graphica.gui.workers import NO_HEADER_ROW, convert_column_type, take_detected_header_row
 
 logger = logging.getLogger(__name__)
 
 # 列名の入力欄の最小の幅(px)。数値の列は見出しが狭い
 COLUMN_NAME_EDITOR_MIN_WIDTH = 120
+
+# 列ごとの注意は、列の多いファイルで窓からはみ出すので、この数まで見せる
+MAX_COLUMN_NOTES = 3
 
 
 def _is_text_column(df, name):
@@ -317,6 +320,7 @@ class ColumnPreviewDialog(QDialog):
         form.addRow("X軸の列", self.x_col_combo)
         form.addRow("Y軸の列", self.y_col_combo)
         layout.addLayout(form)
+        self.x_col_combo.currentIndexChanged.connect(self._show_notes)
         self.y_col_combo.currentIndexChanged.connect(self._show_notes)
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
@@ -609,20 +613,12 @@ class ColumnPreviewDialog(QDialog):
                     else:
                         self._text_column_notes[name] = number_reading.note(name, found)
                 continue
-            texts, dates = self._date_columns.get(original, (values, values))
+            texts, _dates = self._date_columns.get(original, (values, values))
             try:
-                if override == "数値":
-                    converted = number_reading.as_numbers(texts, style)
-                elif override == "文字列":
-                    converted = texts.astype(str)
-                elif pd.api.types.is_datetime64_any_dtype(dates):
-                    converted = dates
-                    if original in self._unclear_dates:
-                        unclear[name] = self._unclear_dates[original]
-                else:
-                    converted, reading = date_reading.as_dates(texts, self.date_order_combo.currentData())
-                    if reading.undecided:
-                        unclear[name] = reading
+                converted, reading = convert_column_type(texts, override, {
+                    "number_style": style, "date_order": self.date_order_combo.currentData()})
+                if reading is not None and reading.undecided:
+                    unclear[name] = reading
             except Exception as e:
                 logger.warning("列「%s」の型変換(%s)に失敗しました: %s", name, override, e)
                 continue
@@ -706,8 +702,15 @@ class ColumnPreviewDialog(QDialog):
         self._show_notes()
 
     def _show_notes(self, *_args):
-        notes = [*self._alignment_notes, *self._type_notes, *self._text_column_notes.values()]
-        y_col = self.y_col_combo.currentText()
+        selected = self.get_selected_columns()
+        # 使う列の注意を先に出す
+        column_notes = [*self._type_notes, *(note for name, note in sorted(
+            self._text_column_notes.items(), key=lambda item: item[0] not in selected))]
+        notes = [*self._alignment_notes, *column_notes[:MAX_COLUMN_NOTES]]
+        if len(column_notes) > MAX_COLUMN_NOTES:
+            notes.append(tr("ほかの {count} 列にも、同じような注意があります。").format(
+                count=len(column_notes) - MAX_COLUMN_NOTES))
+        y_col = selected[1]
         if y_col not in self._text_column_notes and _is_text_column(self.current_df, y_col):
             notes.append(tr("Y軸の「{column}」は文字の列なので、値ではなく項目として並びます。").format(column=y_col))
         self.alignment_label.setText("\n".join(notes))
@@ -800,6 +803,11 @@ class ColumnPreviewDialog(QDialog):
             settings["date_order"] = self.date_order_combo.currentData()
         if not self.number_style_combo.isHidden() and self.number_style_combo.currentData() is not None:
             settings["number_style"] = self.number_style_combo.currentData()
+        types = {original: self.type_overrides[column_key(name)]
+                 for original, name in zip(self._read_columns, self.current_df.columns)
+                 if column_key(name) in self.type_overrides}
+        if types:
+            settings["column_types"] = types
         names = {original: column_key(name)
                  for original, name in zip(self._read_columns, self.current_df.columns)
                  if column_key(name) != original}
