@@ -838,6 +838,13 @@ TRANSLATIONS = {
     "ピーク {n}: 中心 {center}, 高さ {height}, 半値全幅 {fwhm}, 面積 {area}, 面積比 {percent}":
         "Peak {n}: center {center}, height {height}, FWHM {fwhm}, area {area}, share of area {percent}",
     "ピーク {n}": "Peak {n}",
+    "* 隣のピークと重なっています。面積は、隣との谷で縦に区切った値です。\n"
+    "  幅は実際より狭く出ることがあります。1本ずつ正しく分けるには、\n"
+    "  「多峰フィット」を使ってください(初期値はピーク検出から入れられます)。\n":
+        "* Overlaps a neighbouring peak. The area is cut off vertically at the valley between them,\n"
+        "  and the width may come out narrower than it is. To separate the peaks properly,\n"
+        "  use Multi-peak Fit (its starting values can come from peak detection).\n",
+    "重なり": "Overlap",
     "半値全幅": "FWHM",
     "ベースライン": "Baseline",
     "面積": "Area",

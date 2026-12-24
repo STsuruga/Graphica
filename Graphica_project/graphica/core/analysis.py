@@ -7,7 +7,7 @@ from scipy.integrate import simpson, cumulative_trapezoid, cumulative_simpson
 from scipy.interpolate import CubicSpline
 from scipy.ndimage import uniform_filter1d, median_filter, gaussian_filter1d
 from scipy.optimize import curve_fit
-from scipy.signal import find_peaks, peak_widths, savgol_filter, correlate, correlation_lags
+from scipy.signal import find_peaks, savgol_filter, correlate, correlation_lags
 from scipy.special import ndtri, stdtrit, wofz
 from scipy.stats import gaussian_kde
 
@@ -20,6 +20,7 @@ from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK
 from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.i18n import tr
 from graphica.core.linear_least_squares import solve_linear_least_squares
+from graphica.core.peak_areas import measure_peak_areas
 from graphica.core.robust_scale import CUTOFF_IN_SPREADS, noise_of, robust_covariance, spread_of
 from graphica.core.sweeps import rising_sweeps
 
@@ -882,10 +883,14 @@ def calculate_peaks(x_data: Any, y_data: Any, peak_type: str, settings: dict[str
     return x_data[peak_rows], y_data[peak_rows]
 
 
+_PEAK_VALUES = ('peak_x', 'peak_y', 'fwhm', 'area', 'centroid')
+
+
 def calculate_peak_quantification(x_data: Any, y_data: Any, peak_type: str, settings: dict[str, Any]) -> dict[str, Any]:
     """ピーク/谷の位置に加え、FWHM・面積・重心を、行の順に返す。
 
     行の並び(昇順・降順・ばらばら)によらず同じ値になる。往復するデータは、行きと帰りを別々に測る。
+    'overlapped' は隣と重なっているピーク(面積は隣との谷で区切った値で、本当の面積とは少し違う)。
     """
     x_data = np.asarray(x_data, dtype=float)
     y_data = np.asarray(y_data, dtype=float)
@@ -894,7 +899,7 @@ def calculate_peak_quantification(x_data: Any, y_data: Any, peak_type: str, sett
         part = _quantify_rising_peaks(x_data[rows], y_data[rows], peak_type, settings)
         parts.append({**part, 'row': rows[part['row']]})
     if not parts:
-        return {key: np.array([]) for key in ('peak_x', 'peak_y', 'fwhm', 'area', 'centroid')}
+        return {**{key: np.array([]) for key in _PEAK_VALUES}, 'overlapped': np.array([], dtype=bool)}
     result = {key: np.concatenate([part[key] for part in parts]) for key in parts[0]}
     order = np.argsort(result.pop('row'))
     return {key: values[order] for key, values in result.items()}
@@ -904,70 +909,16 @@ def _quantify_rising_peaks(x_data: Any, y_data: Any, peak_type: str, settings: d
     """X の小さい順に並んだデータのピークを測る。'row' は頂点の行番号。
 
     谷は反転した信号の上で計算するので、面積は谷でも正の値(検出方向への突出量)になる。
-    ローカル基線は peak_widths(rel_height=1.0) の左右の裾を結ぶ直線(裾の高さが違う
-    非対称なピークでも面積と重心が定まる)。重心の重みは生の Y ではなく基線からの高さ
-    (大きなオフセットの上のピークで重心が引っ張られない)。
     """
     y_signal, kwargs = _peak_detection_signal_and_kwargs(x_data, y_data, peak_type, settings)
     peak_indices, _ = find_peaks(y_signal, **kwargs)
 
     empty = np.array([])
     if len(peak_indices) == 0:
-        return {'row': peak_indices, 'peak_x': empty, 'peak_y': empty, 'fwhm': empty, 'area': empty, 'centroid': empty}
+        return {'row': peak_indices, **{key: empty for key in _PEAK_VALUES}, 'overlapped': empty.astype(bool)}
 
-    idx_axis = np.arange(len(x_data))
-
-    # 幅はインデックス単位で出るので、x_data に補間して X の単位にする(等間隔でなくてよい)
-    _, _, left_ips_half, right_ips_half = peak_widths(y_signal, peak_indices, rel_height=0.5)
-    x_left_half = np.interp(left_ips_half, idx_axis, x_data)
-    x_right_half = np.interp(right_ips_half, idx_axis, x_data)
-    fwhm = x_right_half - x_left_half
-
-    # rel_height=1.0 は prominence を測った高さでの幅、つまりピークの裾
-    _, _, left_ips_full, right_ips_full = peak_widths(y_signal, peak_indices, rel_height=1.0)
-
-    area = np.empty(len(peak_indices))
-    centroid = np.empty(len(peak_indices))
-
-    for i, pk in enumerate(peak_indices):
-        li, ri = left_ips_full[i], right_ips_full[i]
-
-        x_left = np.interp(li, idx_axis, x_data)
-        x_right = np.interp(ri, idx_axis, x_data)
-        y_left = np.interp(li, idx_axis, y_signal)
-        y_right = np.interp(ri, idx_axis, y_signal)
-
-        li_idx, ri_idx = int(np.floor(li)), int(np.ceil(ri))
-        inner_idx = np.arange(max(li_idx, 0), min(ri_idx, len(x_data) - 1) + 1)
-        xs_inner, ys_inner = x_data[inner_idx], y_signal[inner_idx]
-        inner_mask = (xs_inner >= x_left) & (xs_inner <= x_right)
-        xs_inner, ys_inner = xs_inner[inner_mask], ys_inner[inner_mask]
-
-        xs = np.concatenate(([x_left], xs_inner, [x_right]))
-        ys = np.concatenate(([y_left], ys_inner, [y_right]))
-        xs, unique_order = np.unique(xs, return_index=True)
-        ys = ys[unique_order]
-
-        baseline = np.interp(xs, [x_left, x_right], [y_left, y_right])
-        y_above = ys - baseline
-
-        area[i] = np.trapezoid(y_above, xs)
-
-        weights = np.clip(y_above, 0, None)
-        total_weight = np.sum(weights)
-        if total_weight > 0:
-            centroid[i] = np.sum(xs * weights) / total_weight
-        else:
-            centroid[i] = x_data[pk]
-
-    return {
-        'row': peak_indices,
-        'peak_x': x_data[peak_indices],
-        'peak_y': y_data[peak_indices],
-        'fwhm': fwhm,
-        'area': area,
-        'centroid': centroid,
-    }
+    measured = measure_peak_areas(x_data, y_signal, peak_indices)
+    return {'row': peak_indices, 'peak_x': x_data[peak_indices], 'peak_y': y_data[peak_indices], **measured._asdict()}
 
 
 def calculate_savgol(x_data: Any, y_data: Any, window_length: int, polyorder: int,

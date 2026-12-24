@@ -352,3 +352,20 @@ def test_the_result_does_not_depend_on_the_direction_of_the_rows(tmp_path, monke
     assert row["X座標"] == pytest.approx(1700)
     assert row["FWHM"] == pytest.approx(20 * 2.3548, rel=1e-3)
     assert row["面積"] == pytest.approx(20 * 2.5066, rel=1e-3)
+
+
+@pytest.mark.parametrize("spacing, marks", [(6.0, 0), (2.2, 2)])
+def test_overlapping_peaks_are_marked_and_point_to_the_multi_peak_fit(tmp_path, monkeypatch, spacing, marks):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    x = np.linspace(0, 20, 2001)
+    df = pd.DataFrame({"x": x, "y": sum(np.exp(-((x - c) / 0.5) ** 2 / 2) for c in (8, 8 + spacing))})
+    _add_and_select_dataset(window, Dataset(name="d", df=df, x_col_name="x", y_col_name="y"))
+    _patch_peak_dialog(monkeypatch, _SETTINGS)
+
+    window.peaks.find_peaks()
+
+    dialog = window.peaks.result_dialog
+    text = dialog.text_edit.toPlainText()
+    assert ("多峰フィット" in text) == bool(marks)
+    assert sum(line.startswith("*") and "\t" in line for line in text.splitlines()) == marks
+    assert (dialog.csv_data["重なり"].tolist() == ["*", "*"]) if marks else ("重なり" not in dialog.csv_data)
