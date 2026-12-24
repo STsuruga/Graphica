@@ -42,7 +42,7 @@ def write_bytes_atomically(path: str, data: bytes) -> None:
     except OSError as error:
         if error.filename == temporary:
             # 利用者が知らない一時ファイルの名前を、エラーの文に出さない
-            error.filename, error.filename2 = path, None
+            raise OSError(error.errno, error.strerror, path) from error
         raise
     finally:
         # 置き換えた後は、もう無い

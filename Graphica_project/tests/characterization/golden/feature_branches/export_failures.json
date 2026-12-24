@@ -9,7 +9,7 @@
    {
     "kind": "QMessageBox.warning",
     "title": "書き出しエラー",
-    "text": "ファイルの書き出しに失敗しました:\n[Errno 2] No such file or directory: '<CASE>/無いフォルダ/one.csv' -> None"
+    "text": "ファイルの書き出しに失敗しました:\n[Errno 2] No such file or directory: '<CASE>/無いフォルダ/one.csv'"
    }
   ],
   "after": {
@@ -1263,7 +1263,7 @@
    {
     "kind": "QMessageBox.information",
     "title": "書き出し完了",
-    "text": "0件を書き出しました。\n\n失敗:\nA: [Errno 2] No such file or directory: '<CASE>/無いフォルダ/A.csv' -> None\nB: [Errno 2] No such file or directory: '<CASE>/無いフォルダ/B.csv' -> None"
+    "text": "0件を書き出しました。\n\n失敗:\nA: [Errno 2] No such file or directory: '<CASE>/無いフォルダ/A.csv'\nB: [Errno 2] No such file or directory: '<CASE>/無いフォルダ/B.csv'"
    }
   ],
   "after": {

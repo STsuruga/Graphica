@@ -143,3 +143,10 @@ def test_a_csv_has_the_same_bytes_as_pandas_writes(window, messages, target, tmp
     expected = tmp_path / "expected.csv"
     _table('セル内の\n改行と"引用符"').to_csv(expected, index=False, encoding="utf-8-sig")
     assert path.read_bytes() == expected.read_bytes()
+
+
+def test_the_error_names_the_file_the_user_chose(tmp_path):
+    path = str(tmp_path / "missing" / "out.csv")
+    with pytest.raises(FileNotFoundError) as error:
+        atomic_write.write_csv_atomically(path, _table())
+    assert str(error.value) == str(FileNotFoundError(2, "No such file or directory", path))
