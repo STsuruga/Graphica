@@ -73,6 +73,15 @@ def test_manual_range_log_invert_and_ticks_are_applied(window):
     assert isinstance(secondary.yaxis.get_minor_locator(), ticker.MultipleLocator)
 
 
+def test_minor_ticks_of_a_log_axis_follow_their_checkbox(window):
+    window.y2_log_checkbox.setChecked(True)
+    for shown in (False, True, False):
+        window.y2_minor_ticks_visible_checkbox.setChecked(shown)
+        for redraw in (window._update_plot, window._update_plot_appearance):
+            redraw()
+            assert bool(len(_secondary(window).yaxis.get_minorticklocs())) is shown
+
+
 def test_settings_are_saved_per_axis_and_restored(window):
     window.y2_autoscale_checkbox.setChecked(False)
     window.y2_min_spinbox.setValue(0.0)
