@@ -39,6 +39,8 @@ def test_undetermined_errors_are_shown_as_they_are():
 
 
 def test_multi_peak_text_shows_errors():
-    text = fitting_module.multi_peak_summary_text("ガウシアン", 1, ['a1', 'b1'], [2.0, 5.0], [0.1, 0.02], 0.99)
+    text = fitting_module.multi_peak_summary_text({
+        'fit_type': 'multi_peak', 'component_type': 'gaussian', 'n_components': 1, 'param_names': ['a1', 'b1'],
+        'params': [2.0, 5.0], 'param_errors': [0.1, 0.02], 'r_squared': 0.99})
     assert text == ("[多峰分離(ガウシアン x1)] のフィッティング結果:\n"
                     "  a1 =  2.0000e+00 ± 1.0e-01\n  b1 =  5.0000e+00 ± 2.0e-02\n  R^2 =  0.99000\n")

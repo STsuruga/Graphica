@@ -9,7 +9,9 @@ from graphica.core.analysis import (calculate_confidence_band, calculate_curve_f
                                     get_fit_model_id, multi_peak_fit_task)
 from graphica.core.dataset import Dataset
 from graphica.core.fit_models import fit_type_label
-from graphica.core.fit_quality import fit_problems
+from graphica.core.fit_quality import fit_problems, reduced_chi_squared
+from graphica.core.fit_report import CSV_COLUMNS, fit_csv_rows, without_bulky_parts
+from graphica.core.peak_components import component_curves, component_quantities
 from graphica.core.i18n import tr
 from graphica.core.provenance import build_provenance
 from graphica.gui.datasets.operations.runner import Operation
@@ -17,10 +19,24 @@ from graphica.gui.dialogs import FitDialog, MultiPeakFitDialog, ResultDialog
 from graphica.gui.task_runner import TaskRunner
 
 
+_WEIGHTING_KEYS = ('sigma_kind', 'chi_squared', 'degrees_of_freedom')
+
+
+def _conditions(weighted, x_range, p0_overrides, fixed_params, bounds):
+    return {
+        'weighted': bool(weighted),
+        'x_range': [float(x_range[0]), float(x_range[1])] if x_range is not None else None,
+        'p0_overrides': dict(p0_overrides) if p0_overrides else {},
+        'fixed_params': dict(fixed_params) if fixed_params else {},
+        'bounds': {k: [float(v[0]), float(v[1])] for k, v in bounds.items()} if bounds else {},
+    }
+
+
 def build_fit_result_dict(fit_type, custom_formula, fit, weighted, x_range, source_dataset,
-                          p0_overrides=None, fixed_params=None, bounds=None, loss='linear'):
+                          p0_overrides=None, fixed_params=None, bounds=None, loss='linear', excluded_points=0):
     """Dataset.fit_result に保存する形。pickle と JSON の両方で往復できるよう素の Python 型にする。"""
     popt, pcov, perr = fit['popt'], fit['pcov'], fit['perr']
+    conditions = _conditions(weighted, x_range, p0_overrides, fixed_params, bounds)
     return {
         'fit_type': fit_type,
         'fit_model_id': get_fit_model_id(fit_type),
@@ -33,23 +49,31 @@ def build_fit_result_dict(fit_type, custom_formula, fit, weighted, x_range, sour
         'residuals': [float(v) for v in fit['residuals']],
         'residual_x': [float(v) for v in fit['x_data_used']],
         'weighted': bool(weighted),
-        'x_range': [float(x_range[0]), float(x_range[1])] if x_range is not None else None,
+        'x_range': conditions['x_range'],
         'source_dataset_id': source_dataset.dataset_id,
         'source_dataset_name': source_dataset.name,
-        'p0_overrides': dict(p0_overrides) if p0_overrides else {},
-        'fixed_params': dict(fixed_params) if fixed_params else {},
-        'bounds': {k: [float(v[0]), float(v[1])] for k, v in bounds.items()} if bounds else {},
+        'p0_overrides': conditions['p0_overrides'],
+        'fixed_params': conditions['fixed_params'],
+        'bounds': conditions['bounds'],
         'loss': loss,
-        **_problems_entry(fit),
+        **{key: fit[key] for key in (*_WEIGHTING_KEYS, 'outlier_cutoff') if key in fit},
+        **_problems_entry(fit, excluded_points),
     }
 
 
-def _problems_entry(fit):
-    """問題が無ければキーごと入れない(今までのファイルと同じ中身のままにする)。"""
-    return {'problems': list(fit['problems'])} if fit.get('problems') else {}
+def _problems_entry(fit, excluded_points):
+    """問題や除外した点が無ければキーごと入れない(今までのファイルと同じ中身のままにする)。"""
+    return {**({'problems': list(fit['problems'])} if fit.get('problems') else {}),
+            **({'excluded_points': int(excluded_points)} if excluded_points else {})}
 
 
-def build_multi_peak_fit_result_dict(fit, source_dataset):
+def _excluded_points(dataset):
+    """除外してある行の数。フィットを始めるときに数える(計算の間に変わることがある)。"""
+    return len(dataset.df) - len(dataset.visible_df)
+
+
+def build_multi_peak_fit_result_dict(fit, source_dataset, weighted=False, x_range=None, p0_overrides=None,
+                                     fixed_params=None, bounds=None, excluded_points=0):
     """多峰分離版。component_type / n_components は core/methods_text.py が参照するので名前を変えない。"""
     popt, pcov, perr = fit['popt'], fit['pcov'], fit['perr']
     return {
@@ -67,7 +91,9 @@ def build_multi_peak_fit_result_dict(fit, source_dataset):
         'residual_x': [float(v) for v in fit['x_data_used']],
         'source_dataset_id': source_dataset.dataset_id,
         'source_dataset_name': source_dataset.name,
-        **_problems_entry(fit),
+        **_conditions(weighted, x_range, p0_overrides, fixed_params, bounds),
+        **{key: fit[key] for key in _WEIGHTING_KEYS if key in fit},
+        **_problems_entry(fit, excluded_points),
     }
 
 
@@ -81,6 +107,8 @@ def add_band_columns_to_fit_df(fit_df, fit, band_type):
     try:
         band = calculate_confidence_band(
             fit['x_fit'], fit['fit_func'], fit['popt'], fit['pcov'], fit['residuals'], band_type=band_type,
+            x_data=fit['x_data_used'], sigma=fit.get('sigma_used'), absolute_sigma=fit.get('sigma_kind') != 'relative',
+            outlier_cutoff=fit.get('outlier_cutoff'),
         )
     except ValueError:
         return None
@@ -115,14 +143,36 @@ def _finished_title(fit_result, title):
     return tr("フィット結果の確認が必要です") if fit_problems(fit_result) else title
 
 
-def _fit_summary_text(fit_type, custom_formula, param_names, params, param_errors, r_squared,
-                      weighted, x_range, fixed_params, bounds, loss):
-    fit_label = fit_type if custom_formula is None else f"{fit_type} {custom_formula}"
+def _weighting_lines(fit_result):
+    if not fit_result.get('weighted'):
+        return ""
+    kind = fit_result.get('sigma_kind')
+    if kind is None:
+        return "  (Y誤差列を重みとして使用)\n"
+    text = "  (" + (tr("Y誤差列を重みとして使用: 誤差の大きさをそのまま使う") if kind == 'absolute'
+                    else tr("Y誤差列を重みとして使用: 点どうしの比だけを使い、係数の誤差は残差から決める")) + ")\n"
+    chi_squared, freedom = fit_result['chi_squared'], fit_result['degrees_of_freedom']
+    reduced = reduced_chi_squared(fit_result)
+    text += "  " + tr("χ² = {chi_squared}(自由度 {freedom})").format(chi_squared=f"{chi_squared:.4g}", freedom=freedom)
+    return text + (f", χ²/{tr('自由度')} = {reduced:.3g}\n" if reduced is not None else "\n")
+
+
+def _fit_summary_text(fit_result, fit_label):
+    if fit_result.get('custom_formula') is not None:
+        fit_label = f"{fit_label} {fit_result['custom_formula']}"
+    return _result_body(fit_result, fit_label)
+
+
+def _result_body(fit_result, fit_label):
+    fixed_params, bounds = fit_result.get('fixed_params'), fit_result.get('bounds')
+    x_range, loss = fit_result.get('x_range'), fit_result.get('loss', 'linear')
     text = f"[{fit_label}] のフィッティング結果:\n"
-    text += _param_lines(param_names, params, param_errors, fixed_params)
-    text += f"  R^2 = {r_squared: .5f}\n"
-    if weighted:
-        text += "  (Y誤差列を重みとして使用)\n"
+    text += _param_lines(fit_result.get('param_names', []), fit_result.get('params', []),
+                         fit_result.get('param_errors'), fixed_params)
+    text += f"  R^2 = {fit_result.get('r_squared', float('nan')): .5f}\n"
+    text += _weighting_lines(fit_result)
+    if fit_result.get('excluded_points'):
+        text += "  (" + tr("除外した点の数") + f": {fit_result['excluded_points']})\n"
     if x_range is not None:
         text += f"  (フィット範囲: {x_range[0]: .4g} 〜 {x_range[1]: .4g})\n"
     if fixed_params:
@@ -130,37 +180,57 @@ def _fit_summary_text(fit_type, custom_formula, param_names, params, param_error
     if bounds:
         text += f"  (範囲拘束: {bounds})\n"
     if loss != 'linear':
-        text += f"  (ロバストフィット: {loss})\n"
+        cutoff = fit_result.get('outlier_cutoff')
+        text += f"  (ロバストフィット: {loss}"
+        if cutoff is not None:
+            text += ", " + (tr("残差が Y誤差の {cutoff} 倍を超える点の影響を抑える") if fit_result.get('weighted')
+                            else tr("残差が {cutoff} を超える点の影響を抑える")).format(cutoff=f"{cutoff:.3g}")
+        text += ")\n"
     return text
 
 
-def multi_peak_summary_text(component_label, n_components, param_names, params, param_errors, r_squared):
-    text = f"[多峰分離({component_label} x{n_components})] のフィッティング結果:\n"
-    text += _param_lines(param_names, params, param_errors)
-    return text + f"  R^2 = {r_squared: .5f}\n"
+def _with_error(quantity, unit=""):
+    value, error = quantity
+    if value is None:
+        return "—"
+    return f"{value:.4g}" + (f" ± {error:.1g}" if error else "") + unit
+
+
+def component_lines(fit_result):
+    """成分ごとの中心・高さ・半値全幅・面積・面積比。"""
+    text = ""
+    for i, component in enumerate(component_quantities(fit_result), start=1):
+        text += "  " + tr("ピーク {n}: 中心 {center}, 高さ {height}, 半値全幅 {fwhm}, 面積 {area}, 面積比 {percent}").format(
+            n=i, center=_with_error(component['center']), height=_with_error(component['height']),
+            fwhm=_with_error(component['fwhm']), area=_with_error(component['area']),
+            percent=_with_error(component['area_percent'], " %")) + "\n"
+    return text
+
+
+def multi_peak_summary_text(fit_result):
+    kind = fit_result.get('component_type')
+    label = dict(MultiPeakFitDialog.COMPONENT_TYPES).get(kind, kind)
+    text = _result_body(fit_result, f"多峰分離({label} x{fit_result.get('n_components')})")
+    return text + component_lines(fit_result)
 
 
 def format_fit_result_text(fit_result):
     """保存済みの fit_result だけから、フィット直後と同じ体裁の結果文を作る(再フィットしない)。"""
-    return problem_text(fit_result) + _fit_summary_text(
-        fit_type_label(fit_result), fit_result.get('custom_formula'),
-        fit_result.get('param_names', []), fit_result.get('params', []), fit_result.get('param_errors'),
-        fit_result.get('r_squared', float('nan')), fit_result.get('weighted'), fit_result.get('x_range'),
-        fit_result.get('fixed_params'), fit_result.get('bounds'), fit_result.get('loss', 'linear'),
-    )
+    if fit_result.get('fit_type') == 'multi_peak':
+        return problem_text(fit_result) + multi_peak_summary_text(fit_result)
+    return problem_text(fit_result) + _fit_summary_text(fit_result, fit_type_label(fit_result))
 
 
 def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
-                 p0_overrides, fixed_params, bounds, band_type, loss, operation):
+                 p0_overrides, fixed_params, bounds, band_type, loss, operation, excluded_points=0):
     """フィット結果から「Fit (元の名前)」のデータセットを作る。GUI に触れないのでワーカーからも呼べる。"""
     fit_result = build_fit_result_dict(
         fit_type=fit_type, custom_formula=custom_formula, fit=fit,
         weighted=sigma is not None, x_range=x_range, source_dataset=source,
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
+        excluded_points=excluded_points,
     )
-    text = problem_text(fit_result) + _fit_summary_text(
-        fit_type, custom_formula, fit['param_names'], fit['popt'], fit['perr'], fit['r_squared'],
-        sigma is not None, x_range, fixed_params, bounds, loss)
+    text = problem_text(fit_result) + _fit_summary_text(fit_result, fit_type)
     fit_df = pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']})
     applied_band_type = add_band_columns_to_fit_df(fit_df, fit, band_type)
     dataset = Dataset(
@@ -173,7 +243,7 @@ def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
     return dataset, text
 
 
-def batch_fit_worker(datasets, fit_type, custom_formula, use_weighted, x_range,
+def batch_fit_worker(datasets, fit_type, custom_formula, weighting, x_range,
                      p0_overrides, fixed_params, bounds, band_type, loss='linear',
                      report_progress=None, is_cancelled=None):
     """
@@ -187,18 +257,19 @@ def batch_fit_worker(datasets, fit_type, custom_formula, use_weighted, x_range,
             break
         if report_progress is not None:
             report_progress(i, total, dataset.name)
-        sigma = dataset.y_err_data if use_weighted else None
+        sigma = dataset.y_err_data if weighting else None
+        excluded_points = _excluded_points(dataset)
         try:
             fit = calculate_curve_fit(
                 dataset.x_data, dataset.y_data, fit_type, custom_formula=custom_formula,
-                sigma=sigma, x_range=x_range,
+                sigma=sigma, x_range=x_range, absolute_sigma=weighting != 'relative',
                 p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
             )
         except Exception as e:
             results.append({'source_name': dataset.name, 'fit_dataset': None, 'error': str(e)})
             continue
         fit_dataset, _ = _fit_dataset(dataset, fit, fit_type, custom_formula, sigma, x_range,
-                                      p0_overrides, fixed_params, bounds, band_type, loss, 'batch_curve_fit')
+                                      p0_overrides, fixed_params, bounds, band_type, loss, 'batch_curve_fit', excluded_points)
         results.append({'source_name': dataset.name, 'fit_dataset': fit_dataset, 'error': None})
     return results
 
@@ -226,6 +297,10 @@ _FIT_BUSY_TEXT = "別のフィット処理が実行中です。完了までお�
 _EXPORT_TITLE = "フィット結果のエクスポート"
 
 # 計算の終わりを受ける関数は run_operation の外(Qt のシグナル)で呼ばれるので、流れを止める例外は投げない。
+
+
+def _csv_table(fit_result):
+    return pd.DataFrame(fit_csv_rows(fit_result), columns=list(CSV_COLUMNS), dtype=object)
 
 
 def _show_result(op, title, text, csv_data, residual_x, residual_y):
@@ -256,19 +331,21 @@ def fit_current_dataset(op):
     numeric_x = op.as_numbers(source, "x")
     x_min = float(np.min(numeric_x)) if len(numeric_x) else None
     x_max = float(np.max(numeric_x)) if len(numeric_x) else None
-    (fit_type, custom_formula, use_weighted, x_range,
+    (fit_type, custom_formula, weighting, x_range,
      p0_overrides, fixed_params, bounds, band_type, loss) = FitDialog.get_fit_type(op.parent, x_min=x_min, x_max=x_max)
     if fit_type is None:
         op.stop()
-    sigma = source.y_err_data if use_weighted else None
+    sigma = source.y_err_data if weighting else None
+    excluded_points = _excluded_points(source)
 
     runner = TaskRunner(
         fit_curve_task, x_data, y_data, fit_type, custom_formula=custom_formula,
-        sigma=sigma, x_range=x_range,
+        sigma=sigma, x_range=x_range, absolute_sigma=weighting != 'relative',
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
     )
     runner.succeeded.connect(lambda fit: _on_fit_succeeded(
         op, source, fit_type, custom_formula, sigma, x_range, p0_overrides, fixed_params, bounds, band_type, loss, fit,
+        excluded_points,
     ))
     runner.failed.connect(lambda error_message: _on_fit_failed(op, error_message))
     op.state.runners[FIT_RUNNER] = runner
@@ -287,17 +364,14 @@ def _on_fit_failed(op, error_message):
 
 
 def _on_fit_succeeded(op, source, fit_type, custom_formula, sigma, x_range,
-                      p0_overrides, fixed_params, bounds, band_type, loss, fit):
+                      p0_overrides, fixed_params, bounds, band_type, loss, fit, excluded_points=0):
     _finish_fit_runner(op)
     dataset, text = _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
-                                 p0_overrides, fixed_params, bounds, band_type, loss, 'curve_fit')
+                                 p0_overrides, fixed_params, bounds, band_type, loss, 'curve_fit', excluded_points)
     op.host.add_derived_dataset(dataset, source, op.title)
-    csv_data = pd.DataFrame({
-        'パラメータ': list(fit['param_names']) + ['R^2'],
-        '値': list(fit['popt']) + [fit['r_squared']],
-    })
     # 残差は NaN の除外とフィット範囲の適用後の点なので、x もそれに合わせる
-    _show_result(op, _finished_title(dataset.fit_result, "フィッティング完了"), text, csv_data, fit['x_data_used'], fit['residuals'])
+    _show_result(op, _finished_title(dataset.fit_result, "フィッティング完了"), text,
+                 _csv_table(dataset.fit_result), fit['x_data_used'], fit['residuals'])
 
 
 # --- 一括フィット ---
@@ -307,7 +381,7 @@ def batch_fit_selected(op):
     parent = op.parent
     selected = op.selected_datasets(at_least=2, message="2つ以上のデータセットを選択してください。")
     _ensure_idle(op, BATCH_FIT_RUNNER, "別のバッチフィット処理が実行中です。完了までお待ちください。")
-    (fit_type, custom_formula, use_weighted, x_range,
+    (fit_type, custom_formula, weighting, x_range,
      p0_overrides, fixed_params, bounds, band_type, loss) = FitDialog.get_fit_type(parent)
     if fit_type is None:
         op.stop()
@@ -319,7 +393,7 @@ def batch_fit_selected(op):
     progress.setValue(0)
 
     runner = TaskRunner(
-        batch_fit_worker, selected, fit_type, custom_formula, use_weighted, x_range,
+        batch_fit_worker, selected, fit_type, custom_formula, weighting, x_range,
         p0_overrides, fixed_params, bounds, band_type, loss,
     )
     runner.progress.connect(lambda done, total, message: progress.setValue(done))
@@ -371,16 +445,22 @@ def multi_peak_fit_current_dataset(op):
     source = op.current_dataset()
     _ensure_idle(op, MULTI_PEAK_FIT_RUNNER, _FIT_BUSY_TEXT)
     x_data, y_data = source.x_data, source.y_data
-    component_type, baseline_type, initial_guesses = MultiPeakFitDialog.get_multi_peak_fit_settings(
+    component_type, baseline_type, initial_guesses, options = MultiPeakFitDialog.get_multi_peak_fit_settings(
         op.parent, x_data=x_data, y_data=y_data, initial_guesses=op.host.pending_peak_guesses(),
     )
     op.host.finish_peak_placement()
     if component_type is None:
         op.stop()
 
+    weighting = options.get('weighting', False)
+    sigma = source.y_err_data if weighting else None
+    settings = {key: options.get(key) for key in ('x_range', 'p0_overrides', 'fixed_params', 'bounds')}
+    conditions = dict(settings, weighted=sigma is not None, excluded_points=_excluded_points(source))
+
     runner = TaskRunner(multi_peak_fit_task, x_data, y_data, component_type, initial_guesses,
-                        baseline_type=baseline_type)
-    runner.succeeded.connect(lambda fit: _on_multi_peak_fit_succeeded(op, source, fit))
+                        baseline_type=baseline_type, sigma=sigma, absolute_sigma=weighting != 'relative', **settings)
+    runner.succeeded.connect(lambda fit: _on_multi_peak_fit_succeeded(
+        op, source, fit, conditions, options.get('add_components', False)))
     runner.failed.connect(lambda error_message: _on_multi_peak_fit_failed(op, error_message))
     op.state.runners[MULTI_PEAK_FIT_RUNNER] = runner
     op.host.set_multi_peak_fit_button_enabled(False)
@@ -397,15 +477,34 @@ def _on_multi_peak_fit_failed(op, error_message):
     notify.warning(op.parent, "多峰分離フィットエラー", f"フィッティングに失敗しました:\n{error_message}")
 
 
-def _on_multi_peak_fit_succeeded(op, source, fit):
-    _finish_multi_peak_runner(op)
-    popt, param_names, r_squared = fit['popt'], fit['param_names'], fit['r_squared']
-    component_label = dict(MultiPeakFitDialog.COMPONENT_TYPES).get(fit['component_type'], fit['component_type'])
-    fit_result = build_multi_peak_fit_result_dict(fit, source_dataset=source)
-    text = problem_text(fit_result) + multi_peak_summary_text(
-        component_label, fit['n_components'], param_names, popt, fit['perr'], r_squared)
+def _component_datasets(source, fit_result, x):
+    """成分ごとの曲線(ベースラインを足したもの)と、あればベースライン。"""
+    curves, baseline = component_curves(fit_result, x)
+    has_baseline = fit_result['baseline_type'] != 'none'
+    named = [(tr("ピーク {n}").format(n=i), curve + baseline) for i, curve in enumerate(curves, start=1)]
+    if has_baseline:
+        named.append((tr("ベースライン"), baseline))
+    datasets = []
+    for i, (name, y) in enumerate(named):
+        columns = {'x_fit': x, 'y_fit': y}
+        if has_baseline and i < len(curves):
+            columns['y_without_baseline'] = curves[i]
+        params = dict(without_bulky_parts(fit_result), component=i + 1 if i < len(curves) else 'baseline')
+        datasets.append(Dataset(
+            name=f"{name} ({source.name})", df=pd.DataFrame(columns), x_col_name='x_fit', y_col_name='y_fit',
+            color=source.color, linestyle=':', marker='None', linewidth=source.linewidth,
+            use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
+            provenance=build_provenance('multi_peak_component', params, [source]),
+        ))
+    return datasets
 
-    op.host.add_derived_dataset(Dataset(
+
+def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components):
+    _finish_multi_peak_runner(op)
+    fit_result = build_multi_peak_fit_result_dict(fit, source_dataset=source, **conditions)
+    text = format_fit_result_text(fit_result)
+
+    datasets = [Dataset(
         name=f"MultiPeakFit ({source.name})",
         df=pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']}),
         x_col_name='x_fit', y_col_name='y_fit',
@@ -413,9 +512,12 @@ def _on_multi_peak_fit_succeeded(op, source, fit):
         use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
         fit_info=text, fit_result=fit_result,
         provenance=build_provenance('multi_peak_fit', fit_result, [source]),
-    ), source, op.title)
-    csv_data = pd.DataFrame({'パラメータ': list(param_names) + ['R^2'], '値': list(popt) + [r_squared]})
-    _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), text, csv_data, fit['x_data_used'], fit['residuals'])
+    )]
+    if add_components:
+        datasets += _component_datasets(source, fit_result, fit['x_fit'])
+    op.host.add_derived_datasets(datasets, source, op.title)
+    _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), text, _csv_table(fit_result),
+                 fit['x_data_used'], fit['residuals'])
 
 
 # --- 保存済みのフィット結果 ---
@@ -435,11 +537,7 @@ def show_fit_result(op):
             "もの、またはfit_resultを保持しているもの)を選択してください。"
         )
 
-    csv_data = pd.DataFrame({
-        'パラメータ': list(fit_result.get('param_names', [])) + ['R^2'],
-        '値': list(fit_result.get('params', [])) + [fit_result.get('r_squared')],
-    })
-    _show_result(op, op.title, format_fit_result_text(fit_result), csv_data,
+    _show_result(op, op.title, format_fit_result_text(fit_result), _csv_table(fit_result),
                  fit_result.get('residual_x'), fit_result.get('residuals'))
 
     reply = notify.question(

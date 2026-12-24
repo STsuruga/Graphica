@@ -795,6 +795,80 @@ TRANSLATIONS = {
         "This fits the data worse than a horizontal line at the mean. Review the initial values or the formula.",
     "計算が初期値からほとんど動かずに止まりました。この値は答えではありません。初期値を変えてみてください。":
         "The calculation stopped almost where it started. These values are not a solution. Try other initial values.",
+    "平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。":
+        "This is hardly better than a horizontal line at the mean. The data do not clearly show the shape of this formula.",
+    "指定した範囲の端で止まった係数があります: {names}。範囲を広げると、答えが変わることがあります。":
+        "Some coefficients stopped at the end of the range you set: {names}. A wider range may give another answer.",
+    "誤差が値より大きく、決まっていない係数があります: {names}。データの範囲を広げるか、係数の少ない式を試してください。":
+        "Some coefficients are not determined (error larger than the value): {names}. "
+        "Use a wider data range or a formula with fewer coefficients.",
+    "データよりずっと大きな値どうしが打ち消し合っています: {names}。この係数の値は、意味のある大きさではありません。":
+        "Terms far larger than the data cancel each other: {names}. The size of these coefficients has no meaning.",
+    "Y誤差の列に、数値でない値があります。": "The Y error column contains values that are not numbers.",
+    "Y誤差が 0・負・空の点が {count} 個あります(X = {places})。重みに使えないので、誤差を直すか、その点を除くか、"
+    "Y誤差を重みとして使わないでください。":
+        "The Y error is zero, negative or empty at {count} point(s) (X = {places}), so it cannot be used as a weight. "
+        "Correct the errors, exclude those points, or fit without the Y errors.",
+    "Y誤差の使い方": "Use of the Y errors",
+    "係数ごとに、初期値・固定・範囲を指定する": "Set initial values, fixed values and ranges",
+    "名前の数字はピークの番号(表の上から)。a: 高さ(フォークトは面積)、b: 中心、"
+    "c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。":
+        "The number in a name is the peak (from the top of the table). a: height (area for Voigt), b: center, "
+        "c and w: width (Gaussian c is the standard deviation, Lorentzian c the half width at half maximum, "
+        "w the full width at half maximum).",
+    "Y誤差(大きさをそのまま)": "Y errors (size as it is)",
+    "範囲 {low} 〜 {high}": "range {low} to {high}",
+    "初期値 {value}": "initial value {value}",
+    "使った点の数": "Points used",
+    "除外した点の数": "Points excluded",
+    "フィット範囲の最小": "Fit range, minimum",
+    "フィット範囲の最大": "Fit range, maximum",
+    "重み": "Weights",
+    "外れ値に強い方法": "Robust method",
+    "外れ値とみなす大きさ": "Outlier cutoff",
+    "式": "Formula",
+    "確認が必要": "Please check",
+    "成分ごとの曲線も追加する": "Also add a curve for each component",
+    "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。":
+        "Besides the sum, adds a curve for each peak (with the baseline added) and the baseline.",
+    "ピーク {n}: 中心 {center}, 高さ {height}, 半値全幅 {fwhm}, 面積 {area}, 面積比 {percent}":
+        "Peak {n}: center {center}, height {height}, FWHM {fwhm}, area {area}, share of area {percent}",
+    "ピーク {n}": "Peak {n}",
+    "半値全幅": "FWHM",
+    "ベースライン": "Baseline",
+    "面積": "Area",
+    "面積比 (%)": "Share of area (%)",
+    "計算で決める係数: {names}": "Coefficients to fit: {names}",
+    "数として使う名前: {names}": "Names used as numbers: {names}",
+    "べき乗は ^ ではなく ** と書きます(例: x**2)。": "Write powers with **, not ^ (example: x**2).",
+    "まだ式として読めません(かっこや演算子を確かめてください)。":
+        "Not a complete formula yet (check the brackets and operators).",
+    "使えない関数: {names}(掛け算は * が必要です)": "Unknown function: {names} (multiplication needs *)",
+    "式に x がありません。": "The formula does not contain x.",
+    "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\n"
+    "Soft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\n"
+    "Huberの方が正常値付近では通常の最小二乗に近い挙動になる。\n"
+    "外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。":
+        "Use a loss function that outliers pull less (scipy.optimize.least_squares).\n"
+        "Soft L1 and Huber both limit the influence of outliers; Huber stays closer to ordinary least squares "
+        "for normal points.\n"
+        "What counts as an outlier follows from the scatter of the residuals (shown in the result).",
+    "残差が {cutoff} を超える点の影響を抑える": "points with a residual above {cutoff} count less",
+    "残差が Y誤差の {cutoff} 倍を超える点の影響を抑える": "points with a residual above {cutoff} times the Y error count less",
+    "誤差の大きさをそのまま使う": "Use their size as it is",
+    "点どうしの比だけを使う": "Use only their ratios",
+    "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"
+    "比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n"
+    "係数の値は、どちらでも同じです。":
+        "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients "
+        "follow from the Y errors.\n"
+        "Their ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\n"
+        "The values of the coefficients are the same either way.",
+    "Y誤差列を重みとして使用: 誤差の大きさをそのまま使う": "Weighted with the Y errors: their size is used as it is",
+    "Y誤差列を重みとして使用: 点どうしの比だけを使い、係数の誤差は残差から決める":
+        "Weighted with the Y errors: only their ratios are used, and the errors come from the residuals",
+    "χ² = {chi_squared}(自由度 {freedom})": "χ² = {chi_squared} (degrees of freedom {freedom})",
+    "自由度": "degrees of freedom",
     "データの点の数が係数の数と同じなので、誤差を見積もれません。":
         "There are only as many points as coefficients, so the errors cannot be estimated.",
     "係数を1つに決められません(誤差が無限大です)。データの範囲か式を見直してください。":

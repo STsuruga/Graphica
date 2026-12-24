@@ -23,7 +23,7 @@ def test_ids_are_stable():
     # 保存ファイルに入るので、一度決めた ID は変えない
     assert [m.model_id for m in fit_models.BUILTIN_FIT_MODELS] == [
         "linear", "poly2", "poly3", "two_exponentials", "exponential", "logarithmic", "power", "gaussian",
-        "lorentzian", "pseudo_voigt", "voigt", "boltzmann_sigmoid", "sigmoid", "hill",
+        "lorentzian", "pseudo_voigt", "pseudo_voigt_fwhm", "voigt", "boltzmann_sigmoid", "sigmoid", "hill",
     ]
 
 
