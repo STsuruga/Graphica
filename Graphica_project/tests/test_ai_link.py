@@ -205,13 +205,15 @@ def test_choosing_a_legend_place_drops_the_dragged_position(window, tab):
     assert axis(tab, "legend_position") == [0.1, 0.2]
 
 
-def test_undo_after_the_subplot_is_gone_does_not_fail(window, tab):
+def test_undo_after_the_subplot_was_removed(window, tab):
     tab.subplot_cols_spinbox.setValue(2)
     ok(window, tools.CHANGE_LOOK, tab_id=tab.document_id, graphs=[{"graph": 2, "settings": {"title": "右"}}])
     assert tab.project.all_plot_settings[1]["title"] == "右"
     tab.subplot_cols_spinbox.setValue(1)
     tab.undo_stack.undo()
-    assert len(tab.project.all_plot_settings) == 1
+    assert tab.project.all_plot_settings[1]["title"] == "右"
+    tab.undo_stack.undo()
+    assert tab.project.all_plot_settings[1]["title"] == ""
 
 
 def test_ai_can_undo_only_its_own_latest_change(window, tab):

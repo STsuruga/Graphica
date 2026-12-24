@@ -38,6 +38,8 @@ class LayoutEditTool:
         self._layout_selected_axis_index = None
 
     def _on_toggle_free_layout(self, checked):
+        before = self._app.subplot_layout.shape()
+        taken = None
         self._app.project.layout_mode = 'free' if checked else 'grid'
         self.show_layout_mode(checked)
 
@@ -46,7 +48,11 @@ class LayoutEditTool:
             for i, settings in enumerate(self._app.project.all_plot_settings):
                 if not axis_setting(settings, 'free_rect'):
                     settings['free_rect'] = self._app.canvas._default_free_rect(i)
+        elif before.count != before.rows * before.cols:
+            # 自由配置で増減した分を行数×列数に合わせないと、入りきらないサブプロットのデータがどこにも描かれない
+            taken = self._app.panels['axis_settings'].refit_to_grid()
 
+        self._app.subplot_layout.record(before, "自由配置の切り替え", taken)
         self._app._update_plot()
 
     def show_layout_mode(self, checked):
@@ -70,14 +76,12 @@ class LayoutEditTool:
 
     def _on_add_free_subplot(self):
         """空の Axes を1つ足すだけなので、全体を描き直さず canvas.add_free_axis() で足りる。"""
-        default_settings = self._app._gather_settings_from_ui()
-        new_settings = default_settings.copy()
-        # 注釈などは引き継がない。浅いコピーなので、差し替えないと全部で共有してしまう
-        new_settings['annotations'] = []
-        new_settings['legend_order'] = []
+        before = self._app.subplot_layout.shape()
+        new_settings = self._app.subplot_layout.new_settings()
         index = len(self._app.project.all_plot_settings)
         new_settings['free_rect'] = self._app.canvas._default_free_rect(index)
         self._app.project.all_plot_settings.append(new_settings)
+        self._app.subplot_layout.record(before, "サブプロットの追加")
 
         self._app._update_subplot_combos()
         self._app.canvas.add_free_axis(
@@ -89,17 +93,15 @@ class LayoutEditTool:
         """末尾のサブプロットを消す(最低1つは残す)。ほかの番号は変わらないので、全体を描き直さずに済む。"""
         if len(self._app.project.all_plot_settings) <= 1:
             return
-        self._app.project.all_plot_settings.pop()
-        new_total = len(self._app.project.all_plot_settings)
+        before = self._app.subplot_layout.shape()
+        new_total = before.count - 1
+        # 消えたサブプロットの系列は新しい末尾に移る
+        taken = self._app.subplot_layout.remove_last()
         self._app.view_navigation.forget_view(new_total)
         if self._app.project.active_axis_index >= new_total:
             self._app.project.active_axis_index = new_total - 1
 
-        # 消えたサブプロットの系列はどこにも描かれなくなるので、新しい末尾に移す
-        for dataset in self._app.project.datasets:
-            if dataset.subplot_target >= new_total:
-                dataset.subplot_target = new_total - 1
-
+        self._app.subplot_layout.record(before, "サブプロットの削除", taken)
         self._app._update_subplot_combos()
         self._app._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
 
@@ -111,10 +113,13 @@ class LayoutEditTool:
         )
         self._sync_canvas_axes_state_and_side_panels()
 
+        self.forget_missing_selection()
+        self._sync_free_layout_position_controls()
+
+    def forget_missing_selection(self):
         if (self._layout_selected_axis_index is not None and
                 self._layout_selected_axis_index >= len(self._app.project.all_plot_settings)):
             self._layout_selected_axis_index = None
-        self._sync_free_layout_position_controls()
 
     def _sync_canvas_axes_state_and_side_panels(self):
         """Axes を足したり消したりした後、_update_plot() がしている UI の同期を、全体を描き直さずに行う。"""
@@ -240,7 +245,7 @@ class LayoutEditTool:
             return
         ax = self._app.canvas.all_axes[axis_index]
         pos = ax.get_position()
-        self._app.project.all_plot_settings[axis_index]['free_rect'] = (pos.x0, pos.y0, pos.width, pos.height)
+        self._store_rect(axis_index, (pos.x0, pos.y0, pos.width, pos.height))
 
         self._sync_free_layout_position_controls()
 
@@ -287,6 +292,14 @@ class LayoutEditTool:
         ax.set_position([new_left, new_bottom, new_width, new_height])
         self._app.canvas.draw_idle()
 
-        self._app.project.all_plot_settings[axis_index]['free_rect'] = (
-            new_left, new_bottom, new_width, new_height
-        )
+        self._store_rect(axis_index, (new_left, new_bottom, new_width, new_height))
+
+    def _store_rect(self, axis_index, rect):
+        settings = self._app.project.all_plot_settings[axis_index]
+        old_rect = axis_setting(settings, 'free_rect')
+        if old_rect and all(abs(new - old) < 1e-9 for new, old in zip(rect, old_rect)):
+            # 動かさずに離しただけでも、丸めの分だけ値が違うことがある
+            return
+        before = dict(settings)
+        settings['free_rect'] = rect
+        self._app.panels['axis_settings'].record_axis_changes({axis_index: before}, "サブプロットの移動")
