@@ -8,6 +8,7 @@ MainAppWindowは最初のタブを常に run_startup_checks=True で開くため
 経由の遅延呼び出し+モーダルexec())が実際に開いてテストをハングさせないよう、
 該当ダイアログ/QMessageBox.questionを軽量なフェイクに差し替えてから使う。
 """
+import pandas as pd
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QUndoCommand
 from PySide6.QtWidgets import QApplication, QMessageBox
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 import graphica.gui.notify as notify_module
 import graphica.gui.app_settings as app_settings_module
 import graphica.gui.main_window as main_window_module
+from graphica.core.dataset import Dataset
 from graphica.gui.main_app_window import MainAppWindow
 
 
@@ -266,8 +268,10 @@ def test_tab_title_follows_the_save_target_not_the_autosave_file(tmp_path, monke
     original = str(tmp_path / "original.graphica")
     tab.project.save_project(original)
     tab._load_project_from_path(original)
+    tab._add_dataset(Dataset(name="a", df=pd.DataFrame({"x": [0.0], "y": [1.0]}), x_col_name="x", y_col_name="y"))
 
     tab.auto_save()
+    assert (tmp_path / "autosave.graphica").exists()
     tab.project_state_changed.emit()
 
     assert window.tab_widget.tabText(0) == "original.graphica"
