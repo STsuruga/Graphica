@@ -126,7 +126,7 @@ def build_section(title, opened=True, first=False):
             motion.freeze_for_close(clip, keep_picture=switch is not None and not switch.isChecked())
         if not entry.get('_motion_pending'):
             entry['_motion_pending'] = True
-            QTimer.singleShot(0, start_motion)
+            QTimer.singleShot(0, toggle_button, start_motion)
 
     def start_motion():
         entry['_motion_pending'] = False
