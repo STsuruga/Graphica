@@ -183,8 +183,9 @@ class AxisSettingsPanel:
         finally:
             self._records_undo = previous
 
-    def record_axis_changes(self, before, description="軸の設定の変更", follows=None):
-        """before({軸の番号: 変える前の設定})と今の設定の違いを、1回分の Undo として積む。違いが無ければ積まない。"""
+    def record_axis_changes(self, before, description="軸の設定の変更", follows=None, dataset_changes=()):
+        """before({軸の番号: 変える前の設定})と今の設定の違いを、1回分の Undo として積む。違いが無ければ積まない。
+        dataset_changes は、一緒に変えたデータセットの (データセット, 元の値, 新しい値)。"""
         if not self._records_undo:
             return
         changes = []
@@ -195,17 +196,19 @@ class AxisSettingsPanel:
             if keys:
                 changes.append((index, {key: axis_setting(old, key) for key in keys},
                                 {key: axis_setting(new, key) for key in keys}))
-        if not changes:
+        if not changes and not dataset_changes:
             return
+        datasets = [dataset for dataset, _old, _new in dataset_changes]
         indices = [index for index, _old, _new in changes]
         moved = any('free_rect' in new for _index, _old, new in changes)
 
         def show():
-            self._app.refresh_after_look_change([], indices)
+            self._app.refresh_after_look_change(datasets, indices)
             if moved:
                 self._app.redraw()
                 self._app._sync_free_layout_position_controls()
-        self._app.undo_stack.push(EditAxisSettingsCommand(self._app.project, changes, show, description, follows))
+        self._app.undo_stack.push(EditAxisSettingsCommand(self._app.project, changes, show, description, follows,
+                                                          list(dataset_changes)))
 
     def _update_subplot_combos(self):
             total_plots = len(self._app.project.all_plot_settings)

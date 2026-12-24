@@ -212,7 +212,7 @@ class ChangeLookCommand(QUndoCommand):
 
 
 class EditAxisSettingsCommand(ChangeLookCommand):
-    """画面の欄やドラッグで変えた軸の設定。値は積む前に入っているので、最初の redo は何もしない。
+    """画面の欄・ドラッグ・テンプレートで変えた軸の設定(と、一緒に変わったデータセットの属性)。値は積む前に入っているので、最初の redo は何もしない。
 
     同じ欄を続けて変えた分(スピンボックスの連打)と、1つの操作から続けて起きた変更は、1回分にまとめる。
     """
@@ -220,9 +220,10 @@ class EditAxisSettingsCommand(ChangeLookCommand):
     COMMAND_ID = 1
 
     def __init__(self, project: "ProjectModel", axis_changes: list[tuple[int, dict[str, Any], dict[str, Any]]],
-                 on_applied: Callable[[], Any], description: str, follows: str | None = None) -> None:
+                 on_applied: Callable[[], Any], description: str, follows: str | None = None,
+                 dataset_changes: "list[tuple[Dataset, dict[str, Any], dict[str, Any]]] | None" = None) -> None:
         """follows は、このキーを変えた直前のコマンドの続きのとき、そのキーの名前。"""
-        super().__init__(project, copy.deepcopy(axis_changes), [], on_applied, description)
+        super().__init__(project, copy.deepcopy(axis_changes), dataset_changes or [], on_applied, description)
         self.follows = follows
         self.changed_at = time.monotonic()
         self._pushed = False
@@ -237,6 +238,8 @@ class EditAxisSettingsCommand(ChangeLookCommand):
 
     def mergeWith(self, other: QUndoCommand) -> bool:
         if not isinstance(other, EditAxisSettingsCommand) or len(self.axis_changes) != 1 or len(other.axis_changes) != 1:
+            return False
+        if self.dataset_changes or other.dataset_changes:
             return False
         (index, old, new), (other_index, other_old, other_new) = self.axis_changes[0], other.axis_changes[0]
         same_fields = set(other_new) <= set(new) and other.changed_at - self.changed_at < self.MERGE_SECONDS
