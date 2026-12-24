@@ -37,6 +37,7 @@ def test_export_list_keeps_the_saved_json_layout():
         ("theme_color", str, "#0F4C5C"),
         ("ui_mode", str, ""),
         ("ui_animations", bool, True),
+        ("page_margins_json", str, ""),
     ]
 
 

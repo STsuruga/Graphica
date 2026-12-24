@@ -19,7 +19,8 @@
    "wheel_zoom_speed": "normal",
    "theme_color": "#0F4C5C",
    "ui_mode": "",
-   "ui_animations": true
+   "ui_animations": true,
+   "page_margins_json": ""
   }
  },
  "export_modals": [

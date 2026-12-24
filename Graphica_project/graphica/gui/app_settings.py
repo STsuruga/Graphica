@@ -9,6 +9,7 @@ from typing import Any
 from PySide6.QtCore import QSettings
 
 from graphica.core.i18n import DEFAULT_LANGUAGE
+from graphica.core.page_margins import PAGE_MARGINS_SETTINGS_KEY
 from graphica.gui.theme_color import DEFAULT_THEME_COLOR
 
 ORGANIZATION_NAME = "Graphica"
@@ -104,6 +105,8 @@ ANIMATIONS = Setting("ui_animations", True, bool, export_as=bool)
 CUSTOM_COLOR_PALETTES = Setting(COLOR_PALETTES_SETTINGS_KEY, "", export_as=str)
 # 画面の既定は配色パレットのダイアログの既定の名前(読む側が渡す)。書き出しでは空
 ACTIVE_COLOR_PALETTE = Setting(ACTIVE_PALETTE_SETTINGS_KEY, None, export_as=str, export_default="")
+# 「用紙に置いて確認」の、名前を付けた余白(core/page_margins.py)
+PAGE_MARGIN_PRESETS = Setting(PAGE_MARGINS_SETTINGS_KEY, "", export_as=str)
 QUICK_ACCESS_PINNED_ACTIONS = Setting(QUICK_ACCESS_SETTINGS_KEY, [], export_as=list)
 DISABLED_PLUGINS = Setting(DISABLED_PLUGINS_SETTINGS_KEY, [], export_as=list)
 
@@ -129,7 +132,7 @@ AI_SCOPE = Setting("ai_scope", AI_SCOPE_OVERVIEW, str)
 EXPORTED_SETTINGS: tuple[Setting, ...] = (
     LANGUAGE, DARK_MODE, AUTOSAVE_INTERVAL_MIN, POINT_LABEL_MAX_POINTS, SNAP_TO_GRID_ENABLED, SNAP_GRID_INTERVAL_PX,
     CUSTOM_COLOR_PALETTES, ACTIVE_COLOR_PALETTE, QUICK_ACCESS_PINNED_ACTIONS, DISABLED_PLUGINS,
-    WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS,
+    WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS, PAGE_MARGIN_PRESETS,
 )
 
 
