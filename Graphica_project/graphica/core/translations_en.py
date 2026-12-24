@@ -936,6 +936,7 @@ TRANSLATIONS = {
     "日付の順番": "Date order",
     "月/日/年": "month/day/year",
     "数値の書き方": "Number format",
+    "ほかの {count} 列にも、同じような注意があります。": "{count} more columns have similar notes.",
     "数値": "number",
     "日付": "date",
     "ファイルの「{column}」が、前と同じ型({kind})で読めなくなっています(「{example}」など)。再読み込みは中止しました。\n\n「データセット追加」から、読み方を選んで追加し直してください。": "\"{column}\" in the file can no longer be read as the same type ({kind}), for example \"{example}\". Nothing was reloaded.\n\nAdd the file again with \"Add dataset\" and choose how to read it.",

@@ -34,6 +34,9 @@ logger = logging.getLogger(__name__)
 # 列名の入力欄の最小の幅(px)。数値の列は見出しが狭い
 COLUMN_NAME_EDITOR_MIN_WIDTH = 120
 
+# 列ごとの注意は、列の多いファイルで窓からはみ出すので、この数まで見せる
+MAX_COLUMN_NOTES = 3
+
 
 def _is_text_column(df, name):
     return name in df.columns and df[name].dtype == object and any(isinstance(value, str) for value in df[name])
@@ -317,6 +320,7 @@ class ColumnPreviewDialog(QDialog):
         form.addRow("X軸の列", self.x_col_combo)
         form.addRow("Y軸の列", self.y_col_combo)
         layout.addLayout(form)
+        self.x_col_combo.currentIndexChanged.connect(self._show_notes)
         self.y_col_combo.currentIndexChanged.connect(self._show_notes)
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
@@ -698,8 +702,15 @@ class ColumnPreviewDialog(QDialog):
         self._show_notes()
 
     def _show_notes(self, *_args):
-        notes = [*self._alignment_notes, *self._type_notes, *self._text_column_notes.values()]
-        y_col = self.y_col_combo.currentText()
+        selected = self.get_selected_columns()
+        # 使う列の注意を先に出す
+        column_notes = [*self._type_notes, *(note for name, note in sorted(
+            self._text_column_notes.items(), key=lambda item: item[0] not in selected))]
+        notes = [*self._alignment_notes, *column_notes[:MAX_COLUMN_NOTES]]
+        if len(column_notes) > MAX_COLUMN_NOTES:
+            notes.append(tr("ほかの {count} 列にも、同じような注意があります。").format(
+                count=len(column_notes) - MAX_COLUMN_NOTES))
+        y_col = selected[1]
         if y_col not in self._text_column_notes and _is_text_column(self.current_df, y_col):
             notes.append(tr("Y軸の「{column}」は文字の列なので、値ではなく項目として並びます。").format(column=y_col))
         self.alignment_label.setText("\n".join(notes))
