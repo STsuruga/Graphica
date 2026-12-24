@@ -959,6 +959,32 @@ TRANSLATIONS = {
     "日付の順番": "Date order",
     "月/日/年": "month/day/year",
     "数値の書き方": "Number format",
+    "「{column}」": "\"{column}\"",
+    "「{column}」{count} 個": "\"{column}\" ({count})",
+    " ほか {count} 列": " and {count} more",
+    "・直した値: {columns}": "- Edited values: {columns}",
+    "・ファイルに無い列: {columns}": "- Columns not in the file: {columns}",
+    "・消した列(また現れます): {columns}": "- Deleted columns (they come back): {columns}",
+    "・足した行: {count} 行": "- Added rows: {count}",
+    "・消した行(ファイルにあれば、また現れます): {count} 行": "- Deleted rows (they come back if they are in the file): {count}",
+    "・ファイルの中身も変わっているので、ほかに直した値があるかは分かりません。直した値も消えます。":
+        "- The file has also changed, so Graphica cannot tell whether you edited other values. Edited values are lost too.",
+    "・ファイルと値が違う列: {columns}\n"
+    "  前の版で読み込んだデータなので、直した値なのか、ファイルが変わったのかは分かりません。":
+        "- Columns that differ from the file: {columns}\n"
+        "  This data was imported with an earlier version, so Graphica cannot tell whether you edited the values or the file changed.",
+    "「{name}」を読み直すと、次のものが消えます。\n\n{edits}\n\n"
+    "読み直しますか?(読み直した後も、「元に戻す」で戻せます)":
+        "Reloading \"{name}\" will discard the following.\n\n{edits}\n\n"
+        "Reload? (You can still use Undo afterwards.)",
+    "名前を変えた列が、ファイルのほかの列と同じ名前になります: {columns}\n\n"
+    "どちらの列か決められないので、再読み込みは中止しました。データエディタで別の名前にしてください。":
+        "A column you renamed has the same name as another column in the file: {columns}\n\n"
+        "Graphica cannot tell which one to use, so the reload was cancelled. Give it another name in the data editor.",
+    "使っている列 {columns} は、読み込んだ後に足した列で、ファイルにはありません。再読み込みは中止しました。\n\n"
+    "再読み込みするには、先に「プロパティ」で、ファイルにある列を使うように変えてください。":
+        "The column {columns} in use was added after importing and is not in the file. The reload was cancelled.\n\n"
+        "To reload, first choose columns that are in the file under Properties.",
     "ほかの {count} 列にも、同じような注意があります。": "{count} more columns have similar notes.",
     "数値": "number",
     "日付": "date",

@@ -19,8 +19,11 @@ def _write(path, rows):
 @pytest.fixture
 def messages(monkeypatch):
     shown = []
-    for name in ("information", "warning"):
-        monkeypatch.setattr(QMessageBox, name, staticmethod(lambda *args, _name=name, **kwargs: shown.append((_name, args[2]))))
+    for name in ("information", "warning", "question"):
+        def show(*args, _name=name, **kwargs):
+            shown.append((_name, args[2]))
+            return QMessageBox.StandardButton.Yes
+        monkeypatch.setattr(QMessageBox, name, staticmethod(show))
     return shown
 
 
@@ -36,8 +39,10 @@ def _add(tab, dataset):
 
 
 def _loaded(tab, path, **options):
-    return _add(tab, Dataset(name="d", df=read_data_file(str(path)), x_col_name="x", y_col_name="y", x_err_col_name="e",
-                             y_err_col_name="e", source_file=str(path), **options))
+    dataset = Dataset(name="d", df=read_data_file(str(path)), x_col_name="x", y_col_name="y", x_err_col_name="e",
+                      y_err_col_name="e", source_file=str(path), **options)
+    dataset.remember_source_content()
+    return _add(tab, dataset)
 
 
 @pytest.mark.parametrize("rows,kept", [

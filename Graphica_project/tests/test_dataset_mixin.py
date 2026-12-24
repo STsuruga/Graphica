@@ -6913,6 +6913,7 @@ def test_reload_dataset_replaces_data_and_preserves_style(tmp_path, monkeypatch)
     old_df = pd.DataFrame({'x': [1, 3], 'y': [2, 4]})
     dataset = Dataset(name="measurement", df=old_df, x_col_name='x', y_col_name='y',
                        color='#ff0000', source_file=str(path))
+    dataset.remember_source_content()
     _add_and_select_dataset(window, dataset)
 
     # ファイルを更新してから再読み込み(測定やり直しを模す)
@@ -6948,6 +6949,7 @@ def test_reload_dataset_is_undoable(tmp_path, monkeypatch):
 
     old_df = pd.DataFrame({'x': [1, 3], 'y': [2, 4]})
     dataset = Dataset(name="measurement", df=old_df, x_col_name='x', y_col_name='y', source_file=str(path))
+    dataset.remember_source_content()
     _add_and_select_dataset(window, dataset)
 
     path.write_text("x,y\n1,20\n3,40\n", encoding='utf-8')

@@ -6,11 +6,12 @@ import re
 import uuid
 
 import pandas as pd
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
+from graphica.core.data_content import find_lost_edits
 from graphica.core.dataset import COLUMN_REFERENCE_FIELDS, with_string_columns
 from graphica.core.i18n import tr
 from graphica.core.methods_text import generate_methods_text
@@ -230,11 +231,67 @@ def keep_column_types(op, dataset, new_df, settings):
     return notes
 
 
+# 確認の文に名前を挙げる列の数。多いと窓が画面からはみ出す
+MAX_LISTED_COLUMNS = 5
+
+
+def _column_list(names, counts=None):
+    counts = counts or {}
+    listed = tr("、").join(
+        tr("「{column}」").format(column=name) if counts.get(name) is None
+        else tr("「{column}」{count} 個").format(column=name, count=counts[name])
+        for name in list(names)[:MAX_LISTED_COLUMNS])
+    if len(names) > MAX_LISTED_COLUMNS:
+        listed += tr(" ほか {count} 列").format(count=len(names) - MAX_LISTED_COLUMNS)
+    return listed
+
+
+def describe_lost_edits(lost):
+    """再読み込みで消える編集を、1行に1種類ずつ書く。"""
+    lines = []
+    if lost.changed_columns:
+        lines.append(tr("・直した値: {columns}").format(
+            columns=_column_list(lost.changed_columns, lost.changed_columns)))
+    if lost.added_columns:
+        lines.append(tr("・ファイルに無い列: {columns}").format(columns=_column_list(lost.added_columns)))
+    if lost.deleted_columns:
+        lines.append(tr("・消した列(また現れます): {columns}").format(columns=_column_list(lost.deleted_columns)))
+    if lost.added_rows:
+        lines.append(tr("・足した行: {count} 行").format(count=lost.added_rows))
+    if lost.deleted_rows:
+        lines.append(tr("・消した行(ファイルにあれば、また現れます): {count} 行").format(count=lost.deleted_rows))
+    if lost.cells_unknown:
+        lines.append(tr("・ファイルの中身も変わっているので、ほかに直した値があるかは分かりません。直した値も消えます。"))
+    if lost.unexplained_columns:
+        lines.append(tr("・ファイルと値が違う列: {columns}\n"
+                        "  前の版で読み込んだデータなので、直した値なのか、ファイルが変わったのかは分かりません。").format(
+            columns=_column_list(lost.unexplained_columns)))
+    return "\n".join(lines)
+
+
+def confirm_losing_edits(op, dataset, new_df):
+    """読み直すと消える編集があれば、挙げて確かめる。続けないなら何も変えずに止める。"""
+    lost = find_lost_edits(dataset.df, dataset.source_content, dataset.source_column_names(), new_df)
+    if not lost:
+        return
+    answer = notify.question(
+        op.parent, tr(op.title),
+        tr("「{name}」を読み直すと、次のものが消えます。\n\n{edits}\n\n"
+           "読み直しますか?(読み直した後も、「元に戻す」で戻せます)").format(
+            name=dataset.name, edits=describe_lost_edits(lost)),
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    )
+    if answer != QMessageBox.StandardButton.Yes:
+        op.stop()
+
+
 def reload_from_source(op):
     """
     元のファイルを読み直して df だけを差し替える。書式・注釈・使う列の選択はそのまま。
     列の選択で変えた読み方(source_read_settings)は同じにし、ほかは自動判定で読み直す。
     使っている列が無くなっていたら何も変えずに止める。除外は、すべての値が同じ行に引き継ぐ。
+    直した値や足した列など、読み直すと消えるものがあれば、続けるかを確かめる。
     """
     dataset = op.current_dataset()
     if not dataset.source_file:
@@ -257,6 +314,21 @@ def reload_from_source(op):
         logger.exception("元ファイルからの再読み込みに失敗しました")
         op.stop_with_warning(f"ファイルの読み込みに失敗しました:\n{e}")
 
+    duplicated = list(new_df.columns[new_df.columns.duplicated()])
+    if duplicated:
+        op.stop_with_warning(tr(
+            "名前を変えた列が、ファイルのほかの列と同じ名前になります: {columns}\n\n"
+            "どちらの列か決められないので、再読み込みは中止しました。データエディタで別の名前にしてください。"
+        ).format(columns=_column_list(duplicated)))
+
+    original_names = dataset.source_column_names()
+    added = [column for column in missing if dataset.source_content and column in dataset.df.columns
+             and original_names.get(column, column) not in dataset.source_content["columns"]]
+    if added:
+        op.stop_with_warning(tr(
+            "使っている列 {columns} は、読み込んだ後に足した列で、ファイルにはありません。再読み込みは中止しました。\n\n"
+            "再読み込みするには、先に「プロパティ」で、ファイルにある列を使うように変えてください。"
+        ).format(columns=_column_list(added)))
     if missing:
         op.stop_with_warning(
             "再読み込みしたファイルに、現在使用中の列が見つかりませんでした:\n"
@@ -267,6 +339,7 @@ def reload_from_source(op):
         )
 
     notes = keep_column_types(op, dataset, new_df, settings)
+    confirm_losing_edits(op, dataset, new_df)
     old_masked = [label for label in dataset.masked_row_indices if label in dataset.df.index]
     masked = find_same_rows(dataset.df, old_masked, new_df,
                             [dataset.x_col_name, dataset.y_col_name]) if old_masked else []
@@ -274,8 +347,12 @@ def reload_from_source(op):
         notes.append(tr("除外していた {total} 行のうち {lost} 行は、ファイルの中に同じ値の行が無いので、除外を引き継げませんでした。").format(
             total=len(old_masked), lost=len(old_masked) - len(masked)))
 
-    old_values = {'df': dataset.df, 'masked_row_indices': list(dataset.masked_row_indices)}
-    new_values = {'df': new_df, 'masked_row_indices': masked}
+    # 読み直した後に列名を変えてから取り消しても、列の指定が df と食い違わないようにする
+    kept = {name: getattr(dataset, name) for name in (*COLUMN_REFERENCE_FIELDS, 'source_read_settings')}
+    old_values = {'df': dataset.df, 'masked_row_indices': list(dataset.masked_row_indices),
+                  'source_content': dataset.source_content, **kept}
+    new_values = {'df': new_df, 'masked_row_indices': masked,
+                  'source_content': dataset.source_content_of(new_df), **kept}
     # DataFrame を含む辞書は == で比べられないので、変化の有無は確かめずに積む。
     op.host.push_property_change(dataset, old_values, new_values,
                                  f"「{dataset.name}」を再読み込み", skip_if_unchanged=False)

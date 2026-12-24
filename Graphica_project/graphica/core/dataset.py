@@ -246,6 +246,9 @@ class Dataset:
     # 列の選択で自動判定から変えた読み方(「再読み込み」が同じ読み方をするため)。すべて自動なら None。
     # header_row(1 始まり、0 は見出しなし)/ encoding / delimiter / column_widths / column_names({元の列名: 付けた列名})
     source_read_settings: dict | None = field(default=None)
+    # ファイルから読んだときの中身の控え(data_content.content_of)。再読み込みで編集が消えることを知らせるのに使う。
+    # 前の版で読み込んだデータは None
+    source_content: dict | None = field(default=None)
 
     # 欠損値の描き方。描くときだけ効き、データは変えない。
     # 'gap'(線を切る)/ 'ffill'(前の値で埋める)/ 'drop'(除いてつなぐ)
@@ -362,6 +365,41 @@ class Dataset:
         for field_name in COLUMN_REFERENCE_FIELDS:
             if getattr(self, field_name) == old_name:
                 setattr(self, field_name, new_name)
+        self._remember_source_column_name(old_name, new_name)
+
+    def source_column_names(self) -> dict[str, str]:
+        """{今の列名: ファイルでの列名}。名前を変えた列だけ。"""
+        return {given: original for original, given in ((self.source_read_settings or {}).get('column_names') or {}).items()}
+
+    def _remember_source_column_name(self, old_name: str, new_name: str) -> None:
+        """ファイルから読んだ列の名前を変えたら、再読み込みでも同じ名前にする。"""
+        if not self.source_file:
+            return
+        original = self.source_column_names().get(old_name, old_name)
+        if self.source_content and original not in self.source_content['columns']:
+            return  # 後から足した列
+        # 取り消しの控えが持つ dict を変えないよう、作り直す
+        settings = dict(self.source_read_settings or {})
+        names = dict(settings.pop('column_names', None) or {})
+        names.pop(original, None)
+        if new_name != original:
+            names[original] = new_name
+        if names:
+            settings['column_names'] = names
+        self.source_read_settings = settings or None
+
+    def remember_source_content(self) -> None:
+        """今の df を、ファイルから読んだままの中身として控える。"""
+        self.source_content = self.source_content_of(self.df)
+
+    def source_content_of(self, df: Any) -> dict[str, Any]:
+        """ファイルから読んだ表の控え。列はファイルでの名前で控える。"""
+        from graphica.core.data_content import content_of
+
+        names = self.source_column_names()
+        content = content_of(with_string_columns(df))
+        content['columns'] = {names.get(name, name): digest for name, digest in content['columns'].items()}
+        return content
 
     def restore_column(self, col_name: str, column_data: pd.Series) -> None:
         """remove_column で消した列を末尾に戻す。"""
