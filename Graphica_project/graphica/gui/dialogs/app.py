@@ -40,7 +40,8 @@ class PreferencesDialog(QDialog):
                  snap_to_grid_enabled=False, snap_grid_interval_px=10,
                  plugin_records=None, plugin_registration_errors=None, disabled_plugin_names=None,
                  default_style_template="", wheel_zoom_speed="normal", theme_color=DEFAULT_THEME_COLOR,
-                 on_check_plugin_updates=None, animations=True, ai_link_enabled=False, ai_scope="overview"):
+                 on_check_plugin_updates=None, animations=True, ai_link_enabled=False, ai_scope="overview",
+                 default_style_template_with_content=False):
         """plugin_records=None は一度も読み込んでいない(セーフモードなど)。空のリスト(1つも無い)とは区別して表示する。"""
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
@@ -144,6 +145,11 @@ class PreferencesDialog(QDialog):
         template_row.addWidget(self.default_style_template_browse_button)
         template_row.addWidget(self.default_style_template_clear_button)
         template_form.addRow(tr("既定の書式テンプレート"), template_row)
+        self.template_with_content_checkbox = QCheckBox(tr("題・軸ラベル・範囲なども当てる"))
+        self.template_with_content_checkbox.setToolTip(tr(
+            "オフなら、色・線・文字などの見た目だけを当てます。オンにすると、範囲の外のデータは図に出なくなります。"))
+        self.template_with_content_checkbox.setChecked(default_style_template_with_content)
+        template_form.addRow("", self.template_with_content_checkbox)
         layout.addWidget(template_group)
 
         navigation_group = QGroupBox(tr("グラフの操作"))
@@ -397,6 +403,9 @@ class PreferencesDialog(QDialog):
     def get_default_style_template(self):
         """新しいタブ・プロジェクトに当てる書式テンプレートのパス。空なら使わない。"""
         return self._default_style_template
+
+    def get_default_style_template_with_content(self):
+        return self.template_with_content_checkbox.isChecked()
 
     def _set_theme_color(self, color):
         self._theme_color = theme_color_or_default(color)

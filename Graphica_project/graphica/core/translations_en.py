@@ -10,6 +10,12 @@ TRANSLATIONS = {
     "最近使ったファイル": "Recent Files",
     "書式テンプレートを保存(&T)...": "Save Style Template(&T)...",
     "書式テンプレートを適用(&A)...": "Apply Style Template(&A)...",
+    "書式テンプレートを適用(題・軸ラベル・範囲も)...": "Apply Style Template with Title, Labels and Ranges...",
+    "見た目だけを当てました。題・軸ラベル・範囲はそのままです。":
+        "Applied the look only. The title, axis labels and ranges are unchanged.",
+    "題・軸ラベル・範囲なども当てる": "Also apply the title, axis labels and ranges",
+    "オフなら、色・線・文字などの見た目だけを当てます。オンにすると、範囲の外のデータは図に出なくなります。":
+        "Off: only the look (colors, lines, fonts). On: data outside the saved range will not be visible.",
     "名前を付けてエクスポート(&S)...": "Export As(&S)...",
     "グラフをコピー(&C)": "Copy Plot(&C)",
     "印刷(&R)...": "Print(&R)...",

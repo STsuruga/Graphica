@@ -5343,6 +5343,14 @@
              "text": "使わない",
              "visible": true,
              "enabled": true
+            },
+            {
+             "class": "QCheckBox",
+             "text": "題・軸ラベル・範囲なども当てる",
+             "checked": false,
+             "visible": true,
+             "enabled": true,
+             "tooltip": "オフなら、色・線・文字などの見た目だけを当てます。オンにすると、範囲の外のデータは図に出なくなります。"
             }
            ]
           },

@@ -294,6 +294,15 @@
      }
     },
     {
+     "text": "Apply Style Template with Title, Labels and Ranges...",
+     "tooltip": "Apply Style Template with Title, Labels and Ranges",
+     "receivers": {
+      "triggered(bool)": 2,
+      "triggered()": 2,
+      "hovered()": 1
+     }
+    },
+    {
      "separator": true
     },
     {
