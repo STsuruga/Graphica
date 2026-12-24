@@ -10,7 +10,7 @@ from PIL import Image
 
 from graphica.core.dataset import Dataset
 from graphica.gui.canvas import _HeadlessRenderCanvas
-from graphica.gui.export_settings import save_figure
+from graphica.gui.export_settings import save_figure, settle_layout
 from graphica.gui.export_text_sizes import figure_text_sizes
 
 FONT_SIZES = {"axis_label_font": 11, "tick_font": 8, "legend_font": 7}
@@ -119,3 +119,24 @@ def test_text_sizes_are_read_from_the_drawn_figure():
     canvas.fig.draw_without_rendering()
     assert figure_text_sizes(canvas.fig) == {
         "title": [11.0], "axis_label": [11.0], "tick": [8.0], "legend": [7.0], "other": [9.0]}
+
+
+def test_an_automatic_legend_stays_where_the_full_size_output_puts_it():
+    """この図では、凡例の置き場所の候補が競り合い、描く解像度で別の隅へ移る。"""
+    x = np.linspace(0, 10, 200)
+    datasets = [Dataset(name=f"series {i + 1}", df=pd.DataFrame({"x": x, "y": np.sin(x + i) * (i + 1)}),
+                        x_col_name="x", y_col_name="y") for i in range(3)]
+    corners = {}
+    for settled in (False, True):
+        for dpi in (20, 60, 110, 150, 300):
+            canvas = _HeadlessRenderCanvas(width=4.32, height=3.24, dpi=dpi)
+            canvas.redraw_all(datasets, 1, 1, [{"title": "T", "x_label": "X", "y_label": "Y", "legend_visible": True}])
+            if settled:
+                settle_layout(canvas.fig, 150)
+                assert canvas.fig.dpi == dpi
+            ax = canvas.fig.axes[0]
+            canvas.fig.draw_without_rendering()
+            box = ax.get_legend().get_window_extent().transformed(ax.transAxes.inverted())
+            corners[settled, dpi] = (box.x0, box.y0)
+    for dpi in (20, 60, 110, 300):
+        assert corners[True, dpi] == pytest.approx(corners[False, 150], abs=0.02)

@@ -20,7 +20,8 @@ from graphica.gui import dialog_dirs
 from graphica.gui.canvas import MplCanvas
 from graphica.core.plugin_api import get_plugin_api, get_registered_exporters
 from graphica.core.plugin_types import PluginExecutionError
-from graphica.gui.export_settings import is_scalable_format, project_has_raster_gradient_fill, save_figure
+from graphica.gui.export_settings import (
+    is_scalable_format, project_has_raster_gradient_fill, save_figure, settle_layout)
 from graphica.gui.export_size import (
     MIN_PREVIEW_DPI, ExportSizeFields, confirm_output_size, convert_length, preview_dpi, preview_too_large_text)
 from graphica.gui.export_text_sizes import figure_text_sizes
@@ -424,6 +425,9 @@ class ExportPreviewPanel(QWidget):
             panel_labels_enabled=mw.project.panel_labels_enabled,
             full_resolution=full_resolution,
         )
+        if self._scale_reference is not None:
+            # 等倍で書き出した図と同じ配置にして、倍率が変わっても動かないようにする
+            settle_layout(temp_canvas.fig, self.dpi_spinbox.value())
         return temp_canvas
 
     def _make_temp_canvas_for_output(self, width_in, height_in, dpi, scale, full_resolution):

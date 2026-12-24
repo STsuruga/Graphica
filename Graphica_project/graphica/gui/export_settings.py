@@ -25,6 +25,8 @@ CROPPABLE_FORMATS = ('svg', 'pdf', 'eps', 'ps')
 SCALABLE_FORMATS = ('png', 'pdf', 'svg', '')
 # これより下げると小さな文字が描けない(FreeType が文字の大きさ 1 画素未満を拒む。4pt の文字で 10 dpi 程度が下限)
 MIN_TEXT_DPI = 20.0
+# 配置を測るときの画素数の上限
+_LAYOUT_MAX_PIXELS = 4000 * 4000
 
 # これより小さいはみ出し(インチ)は無視する
 _OVERFLOW_TOLERANCE_IN = 1e-3
@@ -177,6 +179,29 @@ def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False
             buffer = io.BytesIO()
             figure.savefig(buffer, format='png', **save_kwargs)
             _shrink_png(buffer, target, oversample, dpi, wanted)
+
+
+def settle_layout(figure, dpi):
+    """余白と、位置が自動の凡例を、dpi で描いたときの配置に固定する。
+
+    どちらも画素で測った文字の幅で決まるので、描く解像度が変わるとずれ、凡例は別の隅へ移ることもある。
+    """
+    # 大きな図をそのままの解像度で測ると、その分の画像のメモリを取ってしまう
+    dpi = min(dpi, max(MIN_TEXT_DPI, math.sqrt(_LAYOUT_MAX_PIXELS / math.prod(figure.get_size_inches()))))
+    original = figure.dpi
+    figure.dpi = dpi
+    try:
+        refit = getattr(figure.canvas, '_fit_layout', None)
+        if refit is not None:
+            refit()
+        figure.draw_without_rendering()
+        for ax in _all_axes(figure):
+            legend = ax.get_legend()
+            if legend is not None and legend._loc == 0:
+                box = legend.get_window_extent().transformed(ax.transAxes.inverted())
+                legend.set_loc((box.x0, box.y0))
+    finally:
+        figure.dpi = original
 
 
 def _write_bytes(target, data):
