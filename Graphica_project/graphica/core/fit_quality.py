@@ -8,6 +8,7 @@ import numpy as np
 from scipy.special import fdtrc
 
 from graphica.core.i18n import tr
+from graphica.core.sweeps import rising_sweeps
 
 WORSE_THAN_MEAN = 'worse_than_mean'
 STUCK_AT_START = 'stuck_at_start'
@@ -16,11 +17,15 @@ SAME_AS_MEAN = 'same_as_mean'
 AT_LIMIT = 'at_limit'
 UNDECIDED = 'undecided'
 CANCELLING = 'cancelling'
+MIXED_SWEEPS = 'mixed_sweeps'
 
 # 保存した R² の丸めの誤差は、負とみなさない
 _R_SQUARED_TOLERANCE = 1e-9
 # 残差に残った傾き(係数を動かしたときの曲線の変化と残差の相関)。解では 0 になり、単位に左右されない
 _REMAINING_SLOPE = 1e-2
+# 行きと帰りの違いが、残差のこの割合を超え、データ全体のばらつきのこの割合も超えたら知らせる
+_SWEEPS_IN_RESIDUALS = 0.3
+_SWEEPS_IN_DATA = 0.01
 
 
 def loss_values(z: Any, loss: str) -> tuple[Any, Any]:
@@ -81,6 +86,26 @@ def compare_with_mean(x: Any, y: Any, residuals: Any, n_free: int, sigma: Any = 
     ordered = residuals[np.argsort(x, kind='stable')]
     has_shape = len(ordered) >= 20 and np.sum(np.diff(ordered) ** 2) < 0.5 * np.sum(ordered ** 2)
     return SAME_AS_MEAN if has_shape and fitted > 0.8 * flat else None
+
+
+def mixes_sweeps(x: Any, y: Any, residuals: Any) -> bool:
+    """X が往復するデータで、行きと帰りの値が違うのに、まとめて当てはめているか。x は行の順。"""
+    x, y, residuals = (np.asarray(values, dtype=float) for values in (x, y, residuals))
+    sweeps = rising_sweeps(x)
+    if len(sweeps) < 2 or not np.isfinite(residuals).all():
+        return False
+    # 点が少ないのに細かく区切ると、ノイズだけでも違って見える
+    n_bins = int(np.clip(len(x) // (10 * len(sweeps)), 1, 10))
+    bins = np.minimum((x - x.min()) / np.ptp(x) * n_bins, n_bins - 1).astype(int)
+    count, total = np.zeros((len(sweeps), n_bins)), np.zeros((len(sweeps), n_bins))
+    for i, rows in enumerate(sweeps):
+        count[i] = np.bincount(bins[rows], minlength=n_bins)
+        total[i] = np.bincount(bins[rows], residuals[rows], minlength=n_bins)
+    each = np.sum(total ** 2 / np.maximum(count, 1), axis=0)
+    together = total.sum(axis=0) ** 2 / np.maximum(count.sum(axis=0), 1)
+    difference = float(np.sum(each - together))
+    return bool(difference > _SWEEPS_IN_RESIDUALS * np.sum(residuals ** 2)
+                and difference > _SWEEPS_IN_DATA * np.sum((y - np.mean(y)) ** 2))
 
 
 def params_at_limit(names: Sequence[str], params: Any, errors: Any, bounds: Mapping[str, Any] | None,
@@ -195,6 +220,9 @@ def fit_problems(fit_result: Mapping[str, Any]) -> list[str]:
         reasons.append(tr("計算が初期値からほとんど動かずに止まりました。この値は答えではありません。初期値を変えてみてください。"))
     if SAME_AS_MEAN in codes:
         reasons.append(tr("平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。"))
+    if MIXED_SWEEPS in codes:
+        reasons.append(tr("X が往復するデータの行きと帰りを、1本の曲線にまとめて当てはめています。値が違うので、"
+                          "行きだけ・帰りだけのデータに分けてから当てはめてください。"))
     if names := _named(codes, AT_LIMIT):
         reasons.append(tr("指定した範囲の端で止まった係数があります: {names}。範囲を広げると、答えが変わることがあります。")
                        .format(names=names))

@@ -2,19 +2,24 @@
 
 期待値は、アプリの今の出力から作らない。
 """
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from graphica.core.analysis import (
-    calculate_baseline_als, calculate_cross_correlation_alignment, calculate_interval_integral, calculate_peak_quantification,
-    calculate_savgol,
+    calculate_baseline_als, calculate_cross_correlation_alignment, calculate_curve_fit, calculate_interval_integral,
+    calculate_interval_integral_of_each_sweep, calculate_peak_quantification, calculate_savgol,
 )
 from graphica.core.dataset import Dataset
+from graphica.core.fit_quality import fit_problems
 from graphica.core.grid_data import compute_z_grid
 from graphica.core.local_polynomial import fit_in_windows
 from graphica.gui.canvas import MplCanvas
-from graphica.gui.dialogs import BaselineCorrectionDialog, PeakSettingsDialog, SavGolDialog
+from graphica.gui.dialogs import (
+    BaselineCorrectionDialog, CumulativeIntegralDialog, IntervalIntegralDialog, PeakSettingsDialog, SavGolDialog,
+)
 from tests.test_dataset_mixin import _add_and_select_dataset, _make_isolated_plotter_app, _patch_warning_capture
 
 PEAKS = "上に凸 (Peaks)"
@@ -184,6 +189,82 @@ def test_a_smoothed_line_follows_the_sweep(method):
     inside = slice(20, -20)
     np.testing.assert_allclose(drawn_y[:turn][inside], 1 + drawn_x[:turn][inside], atol=1e-2)
     np.testing.assert_allclose(drawn_y[turn + 2:][inside], -2 + drawn_x[turn + 2:][inside] ** 2, atol=1e-2)
+
+
+# --- 行って帰るデータの積分・位置合わせ・フィット (V-38) ---
+
+TWO_LEVELS = np.concatenate([np.full(501, 3.0), np.full(501, -1.0)])
+
+
+def _integrate(tmp_path, monkeypatch, x, y, low, high, method):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    _add_and_select_dataset(window, Dataset(name="d", df=pd.DataFrame({"x": x, "y": y}), x_col_name="x", y_col_name="y"))
+
+    def choose(dialog):
+        dialog.method_combo.setCurrentText(method)
+        dialog.range_min_spinbox.setValue(low)
+        dialog.range_max_spinbox.setValue(high)
+        return dialog.DialogCode.Accepted
+    monkeypatch.setattr(IntervalIntegralDialog, "exec", choose)
+    window.processing.interval_integral()
+    return window.processing.integral_result_dialog
+
+
+@pytest.mark.parametrize("method", IntervalIntegralDialog.METHODS)
+def test_each_way_of_a_sweep_is_integrated_separately(tmp_path, monkeypatch, method):
+    result = _integrate(tmp_path, monkeypatch, SWEEP, TWO_LEVELS, -0.5, 0.501, method)
+    text = result.text_edit.toPlainText()
+    values = [float(value) for value in re.findall(r"積分値 = +(\S+)", text)]
+    np.testing.assert_allclose(values, [3 * 1.001, -1.001], rtol=1e-6)
+    assert "1: X -1 → 1" in text and "2: X 1 → -1" in text
+    assert list(result.csv_data["折り返し"].unique()) == [1, 2]
+
+
+def test_a_part_that_does_not_reach_the_range_is_not_integrated(tmp_path, monkeypatch):
+    # 0 から始まる CV: 0 → 1 → -1 → 0
+    x = np.concatenate([np.linspace(0, 1, 251), np.linspace(1, -1, 501), np.linspace(-1, 0, 251)])
+    text = _integrate(tmp_path, monkeypatch, x, np.ones(len(x)), -0.5, 0.5, "Simpson則").text_edit.toPlainText()
+    assert text.count("計算していません") == 2 and len(re.findall("積分値 =", text)) == 1
+
+
+def test_no_part_reaches_the_whole_range():
+    x = np.concatenate([np.linspace(0, 0.6, 50), np.linspace(0.6, 0.3, 50), np.linspace(0.3, 1, 50)])
+    with pytest.raises(ValueError, match="全部を通っている部分"):
+        calculate_interval_integral_of_each_sweep(x, x, (0.1, 0.9))
+
+
+@pytest.mark.parametrize("method", CumulativeIntegralDialog.METHODS)
+def test_the_cumulative_integral_keeps_the_two_ways_apart(tmp_path, monkeypatch, method):
+    result, = _run(tmp_path, monkeypatch, CumulativeIntegralDialog, "cumulative_integral", SWEEP, TWO_LEVELS,
+                   lambda dialog: dialog.method_combo.setCurrentText(method))
+    np.testing.assert_allclose(result.x_data, SWEEP)
+    np.testing.assert_allclose(result.y_data, TWO_LEVELS * (SWEEP + 1), atol=1e-9)
+
+
+def _voltammogram(x, turn):
+    return np.concatenate([2 + _gauss(x[:turn], 0.2, 8, 0.06), -2 - _gauss(x[turn:], 0.1, 7, 0.06)])
+
+
+@pytest.mark.parametrize("points", [501, 350])
+def test_sweeps_are_aligned_way_by_way(points):
+    other = np.concatenate([np.linspace(-0.9, 1, points), np.linspace(1, -0.9, points)])
+    result = calculate_cross_correlation_alignment(SWEEP, _voltammogram(SWEEP, 501), other, _voltammogram(other + 0.05, points))
+    assert result["shift"] == pytest.approx(0.05, abs=0.001)
+
+
+def test_a_single_scan_is_aligned_with_the_same_way_of_a_sweep():
+    down = np.linspace(1, -1, 401)
+    result = calculate_cross_correlation_alignment(SWEEP, _voltammogram(SWEEP, 501), down, -_gauss(down + 0.05, 0.1, 7, 0.06))
+    assert result["shift"] == pytest.approx(0.05, abs=0.001)
+
+
+@pytest.mark.parametrize("back_shift, warned", [(0.0, False), (0.02, False), (-4.0, True)])
+def test_a_fit_through_two_different_ways_is_reported(back_shift, warned):
+    noise = np.random.default_rng(0).normal(0, 0.05, len(SWEEP))
+    y = 3 * SWEEP + 2 + np.where(np.arange(len(SWEEP)) < 501, 0, back_shift) + noise
+    fit = calculate_curve_fit(SWEEP, y, "線形 (y = ax + b)")
+    assert ("mixed_sweeps" in fit["problems"]) == warned
+    assert any("往復" in reason for reason in fit_problems(fit)) == warned
 
 
 # --- 残りの処理 (V-37) ---

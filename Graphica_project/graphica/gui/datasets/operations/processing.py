@@ -14,7 +14,7 @@ from graphica.core.provenance import build_provenance
 from graphica.core.analysis import (calculate_savgol,
                            calculate_baseline_als, calculate_baseline_polynomial,
                            calculate_baseline_rubberband, calculate_baseline_manual,
-                           calculate_interval_integral, calculate_cumulative_integral,
+                           calculate_interval_integral_of_each_sweep, calculate_cumulative_integral,
                            calculate_average_duplicate_x,
                            calculate_zscore_outliers, calculate_iqr_outliers,
                            calculate_resample_to_grid, calculate_histogram, calculate_kde, calculate_error_propagation,
@@ -322,7 +322,7 @@ def interval_integral(op):
     dialog = op.ask(IntervalIntegralDialog(original_dataset.name, x_min=x_min, x_max=x_max, parent=op.parent))
     method, x_range, subtract_baseline = dialog.get_settings()
 
-    result = op.calculate(lambda: calculate_interval_integral(
+    parts = op.calculate(lambda: calculate_interval_integral_of_each_sweep(
         x_data, y_data, x_range, method=method, subtract_baseline=subtract_baseline))
 
     method_label = "台形則(Trapezoidal)" if method == "trapezoid" else "Simpson則"
@@ -330,17 +330,38 @@ def interval_integral(op):
     result_text += f"  積分方法: {method_label}\n"
     result_text += f"  積分範囲: {x_range[0]: .6g} 〜 {x_range[1]: .6g}\n"
     result_text += f"  ベースライン差し引き: {'あり(範囲両端を結ぶ直線)' if subtract_baseline else 'なし'}\n"
-    result_text += f"  使用データ点数: {result['n_points']}\n"
-    if result['interpolated_ends']:
-        result_text += "  " + tr("範囲の端の Y は、両隣の点から補間しました。") + "\n"
-    result_text += f"  積分値 = {result['integral']: .6e}\n"
+    result_text += _interval_integral_lines(parts)
 
     op.show_result_window(INTEGRAL_RESULT_WINDOW, lambda: ResultDialog(
-        "区間積分完了", result_text, op.parent, csv_data=pd.DataFrame({
-            'X': result['x_used'],
-            'Y(元データ)': result['y_raw_used'],
-            'Y(積分に使用)': result['y_used'],
-        })))
+        "区間積分完了", result_text, op.parent, csv_data=_interval_integral_table(parts)))
+
+
+def _interval_integral_lines(parts):
+    done = [part for part in parts if 'integral' in part]
+    ends = ("  " + tr("範囲の端の Y は、両隣の点から補間しました。") + "\n"
+            if any(part['interpolated_ends'] for part in done) else "")
+    if len(parts) == 1:
+        return f"  使用データ点数: {done[0]['n_points']}\n{ends}  積分値 = {done[0]['integral']: .6e}\n"
+    text = ends + "\n  " + tr("X が折り返すデータなので、折り返しごとに分けて積分しました。\n"
+                             "  どの向きも、X の小さい方から大きい方へ積分した値です。") + "\n"
+    for number, part in enumerate(parts, 1):
+        text += f"  {number}: X {part['x_from']:.6g} → {part['x_to']:.6g}\n"
+        if 'integral' in part:
+            text += f"      使用データ点数: {part['n_points']}\n      積分値 = {part['integral']: .6e}\n"
+        else:
+            text += "      " + tr("積分範囲の全部を通っていないので、計算していません。") + "\n"
+    return text
+
+
+def _interval_integral_table(parts):
+    tables = []
+    for number, part in enumerate(parts, 1):
+        if 'integral' in part:
+            table = pd.DataFrame({'X': part['x_used'], 'Y(元データ)': part['y_raw_used'], 'Y(積分に使用)': part['y_used']})
+            if len(parts) > 1:
+                table.insert(0, '折り返し', number)
+            tables.append(table)
+    return pd.concat(tables, ignore_index=True)
 
 
 def cumulative_integral(op):
