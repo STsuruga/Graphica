@@ -28,6 +28,7 @@ from PySide6.QtGui import QFont
 from graphica.core.i18n import tr
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
+from graphica.core.atomic_write import write_csv_atomically
 from graphica.gui.theme import apply_form_spacing
 
 logger = logging.getLogger(__name__)
@@ -617,7 +618,7 @@ class ResultDialog(QDialog):
         if not file_path:
             return
         try:
-            self.csv_data.to_csv(file_path, index=False, encoding='utf-8-sig')
+            write_csv_atomically(file_path, self.csv_data)
             notify.information(self, "保存完了", f"CSVファイルとして保存しました:\n{file_path}")
         except Exception as e:
             logger.exception("結果の CSV 保存に失敗しました")
