@@ -4,6 +4,7 @@ import os
 import secrets
 import shutil
 import time
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QDialog, QMessageBox
 from datetime import datetime
 from graphica.core.i18n import tr
@@ -273,6 +274,36 @@ def manual_load(app):
         app._load_project_from_path(filepath)
 
 
+def _show_layout_of_the_project(app):
+    """読み込んだプロジェクトの配置と軸の設定を、欄に出す。"""
+    project = app.project
+    is_free_layout = project.layout_mode == 'free'
+    # 欄を1つ変えるたびに通知が動くと、行だけ合って列がまだ前の値、といった途中の状態に
+    # 読み込んだ軸の設定とデータが合わせられてしまう
+    blockers = [QSignalBlocker(widget) for widget in (
+        app.subplot_rows_spinbox, app.subplot_cols_spinbox, app.free_layout_checkbox,
+        app.share_x_checkbox, app.share_y_checkbox,
+    )]
+    app.subplot_rows_spinbox.setValue(project.layout_rows)
+    app.subplot_cols_spinbox.setValue(project.layout_cols)
+    app.free_layout_checkbox.setChecked(is_free_layout)
+    app.share_x_checkbox.setChecked(project.share_x_axis)
+    app.share_y_checkbox.setChecked(project.share_y_axis)
+    for blocker in blockers:
+        blocker.unblock()
+    app.panel_labels_action.setChecked(project.panel_labels_enabled)
+    app.mouse_tools['layout_edit'].show_layout_mode(is_free_layout)
+
+    if project.all_plot_settings:
+        if project.active_axis_index >= len(project.all_plot_settings):
+            project.active_axis_index = 0
+        app._apply_settings_to_ui_controls(project.all_plot_settings[project.active_axis_index])
+    # 設定が空で1枚だけのファイルは、既定の値で描かれるので補わない
+    if not is_free_layout and max(len(project.all_plot_settings), 1) != project.layout_rows * project.layout_cols:
+        app.panels['axis_settings'].fit_axis_settings_to_grid()
+    app._update_subplot_combos()
+
+
 def load_project_from_path(app, filepath, add_to_recent=True):
     """add_to_recent=False はオートセーブからの復元。最近使ったファイルに載せず、上書き保存の対象にもしない。"""
     try:
@@ -286,30 +317,7 @@ def load_project_from_path(app, filepath, add_to_recent=True):
 
         app._rebuild_dataset_tree_widget()
 
-        app._block_all_signals(True)
-        app.subplot_rows_spinbox.setValue(app.project.layout_rows)
-        app.subplot_cols_spinbox.setValue(app.project.layout_cols)
-        is_free_layout = getattr(app.project, 'layout_mode', 'grid') == 'free'
-        app.free_layout_checkbox.setChecked(is_free_layout)
-        app.subplot_rows_spinbox.setEnabled(not is_free_layout)
-        app.subplot_cols_spinbox.setEnabled(not is_free_layout)
-        app.add_free_subplot_button.setEnabled(is_free_layout)
-        app.remove_free_subplot_button.setEnabled(is_free_layout)
-        app.layout_edit_action.setEnabled(is_free_layout)
-        if not is_free_layout and app.layout_edit_action.isChecked():
-            app.layout_edit_action.setChecked(False)
-            app._toggle_layout_edit_mode(False)
-        app.panel_labels_action.setChecked(app.project.panel_labels_enabled)
-        app.share_x_checkbox.setChecked(getattr(app.project, 'share_x_axis', False))
-        app.share_y_checkbox.setChecked(getattr(app.project, 'share_y_axis', False))
-        app.share_x_checkbox.setEnabled(not is_free_layout)
-        app.share_y_checkbox.setEnabled(not is_free_layout)
-        app._block_all_signals(False)
-
-        if app.project.all_plot_settings:
-            app._apply_settings_to_ui_controls(
-                app.project.all_plot_settings[app.project.active_axis_index]
-            )
+        _show_layout_of_the_project(app)
 
         # 前の文書へのコマンドは datasets をリストごと差し戻すので、残すと
         # Undo 1回で読み込んだ内容が前の文書に置き換わる。

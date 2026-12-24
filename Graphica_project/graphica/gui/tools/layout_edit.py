@@ -39,7 +39,18 @@ class LayoutEditTool:
 
     def _on_toggle_free_layout(self, checked):
         self._app.project.layout_mode = 'free' if checked else 'grid'
+        self.show_layout_mode(checked)
 
+        if checked:
+            # 矩形をまだ持たないサブプロットには既定の矩形を割り当てる
+            for i, settings in enumerate(self._app.project.all_plot_settings):
+                if not axis_setting(settings, 'free_rect'):
+                    settings['free_rect'] = self._app.canvas._default_free_rect(i)
+
+        self._app._update_plot()
+
+    def show_layout_mode(self, checked):
+        """自由配置かどうかに合わせて、欄の有効と無効を切り替える(プロジェクトは変えない)。"""
         self._app.subplot_rows_spinbox.setEnabled(not checked)
         self._app.subplot_cols_spinbox.setEnabled(not checked)
         self._app.add_free_subplot_button.setEnabled(checked)
@@ -56,14 +67,6 @@ class LayoutEditTool:
         if not checked:
             self._layout_selected_axis_index = None
             self._app.free_layout_position_group.setVisible(False)
-
-        if checked:
-            # 矩形をまだ持たないサブプロットには既定の矩形を割り当てる
-            for i, settings in enumerate(self._app.project.all_plot_settings):
-                if not axis_setting(settings, 'free_rect'):
-                    settings['free_rect'] = self._app.canvas._default_free_rect(i)
-
-        self._app._update_plot()
 
     def _on_add_free_subplot(self):
         """空の Axes を1つ足すだけなので、全体を描き直さず canvas.add_free_axis() で足りる。"""

@@ -75,8 +75,8 @@ def _different_keys(before, after):
 @pytest.mark.parametrize("rows, cols", [
     (1, 2),
     (2, 1),
-    pytest.param(2, 2, marks=_broken("V-15")),
-    pytest.param(2, 3, marks=_broken("V-15")),
+    (2, 2),
+    (2, 3),
 ])
 def test_reopening_in_a_new_window_gives_the_same_document(make_window, tmp_path, rows, cols):
     path = str(tmp_path / "saved.gra")
@@ -100,7 +100,7 @@ _TAB_GRIDS = ((1, 1), (2, 1), (1, 2), (2, 2), (3, 3))
 _FILE_GRIDS = ((1, 3), (2, 2), (3, 1), (2, 3))
 
 
-def _write_grid_project(path, rows, cols):
+def _write_grid_project(path, rows, cols, **attributes):
     project = ProjectModel()
     project.layout_rows, project.layout_cols = rows, cols
     project.all_plot_settings = [{"title": f"T{i}"} for i in range(rows * cols)]
@@ -110,12 +110,13 @@ def _write_grid_project(path, rows, cols):
         for i in range(rows * cols)
     ]
     project.dataset_group_tree = {"name": "", "children": [{"dataset": ds} for ds in project.datasets]}
+    for name, value in attributes.items():
+        setattr(project, name, value)
     project.save_project(path)
 
 
 @pytest.mark.parametrize("tab_rows, tab_cols, file_rows, file_cols", [
-    pytest.param(r, c, fr, fc, id=f"tab{r}x{c}-file{fr}x{fc}",
-                 marks=[_broken("V-15")] if r != fr and c < fc else [])
+    pytest.param(r, c, fr, fc, id=f"tab{r}x{c}-file{fr}x{fc}")
     for r, c in _TAB_GRIDS for fr, fc in _FILE_GRIDS
 ])
 def test_the_grid_of_the_tab_does_not_change_the_opened_file(make_window, tmp_path, tab_rows, tab_cols,
@@ -133,6 +134,48 @@ def test_the_grid_of_the_tab_does_not_change_the_opened_file(make_window, tmp_pa
     assert [s["title"] for s in window.project.all_plot_settings] == [f"T{i}" for i in range(count)]
     assert len(window.canvas.all_axes) == count
     assert window.active_axis_combo.count() == count
+
+
+@pytest.mark.parametrize("tab_shares", [(False, False), (True, False), (False, True), (True, True)])
+@pytest.mark.parametrize("share_x, share_y", [(True, False), (False, True), (True, True), (False, False)])
+def test_shared_axes_of_the_tab_do_not_change_the_opened_file(make_window, tmp_path, share_x, share_y, tab_shares):
+    path = str(tmp_path / "shared.gra")
+    _write_grid_project(path, 2, 2, share_x_axis=share_x, share_y_axis=share_y)
+    window = make_window()
+    window.share_x_checkbox.setChecked(tab_shares[0])
+    window.share_y_checkbox.setChecked(tab_shares[1])
+
+    window._load_project_from_path(path)
+
+    assert (window.project.share_x_axis, window.project.share_y_axis) == (share_x, share_y)
+    assert (window.share_x_checkbox.isChecked(), window.share_y_checkbox.isChecked()) == (share_x, share_y)
+
+
+@pytest.mark.parametrize("tab_is_free, file_mode", [(True, "grid"), (False, "free"), (True, "free")])
+def test_the_layout_mode_of_the_tab_does_not_change_the_opened_file(make_window, tmp_path, tab_is_free, file_mode):
+    path = str(tmp_path / "mode.gra")
+    _write_grid_project(path, 2, 2, layout_mode=file_mode)
+    window = make_window()
+    window.free_layout_checkbox.setChecked(tab_is_free)
+
+    window._load_project_from_path(path)
+
+    assert window.project.layout_mode == file_mode
+    assert [s["title"] for s in window.project.all_plot_settings] == [f"T{i}" for i in range(4)]
+    assert [ds.subplot_target for ds in window.project.datasets] == [0, 1, 2, 3]
+    assert len(window.canvas.all_axes) == window.active_axis_combo.count() == 4
+    assert window.subplot_rows_spinbox.isEnabled() == (file_mode == "grid")
+
+
+def test_a_file_with_too_few_axis_settings_gets_the_missing_ones(make_window, tmp_path):
+    path = str(tmp_path / "short.gra")
+    _write_grid_project(path, 2, 2, all_plot_settings=[{"title": "T0"}])
+    window = make_window()
+
+    window._load_project_from_path(path)
+
+    assert len(window.project.all_plot_settings) == len(window.canvas.all_axes) == 4
+    assert [ds.subplot_target for ds in window.project.datasets] == [0, 1, 2, 3]
 
 
 # --- どの軸にも、見える範囲に数字の付いた目盛が2つ以上ある ---
