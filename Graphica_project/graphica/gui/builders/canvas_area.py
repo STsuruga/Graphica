@@ -83,7 +83,7 @@ def _create_mode_actions(app):
     app.fit_tool_action = QAction(_svg_icon("math-function"), tr("フィット"), app)
     app.fit_tool_action.setToolTip(tr("曲線フィット..."))
     app.fit_tool_action.triggered.connect(lambda _checked=False: app.fitting.fit_current_dataset())
-    # 表示だけの「表示を平滑化」(プロパティ)と違い、平滑化した新しいデータセットを作る。道具の文字は短く
+    # 表示だけの「見た目だけなめらかに」(プロパティ)と違い、平滑化した新しいデータセットを作る。道具の文字は短く
     app.smoothing_tool_action = QAction(_svg_icon("chart-line"), tr("平滑化したデータを作る"), app)
     app.smoothing_tool_action.setIconText(tr("平滑化"))
     app.smoothing_tool_action.setToolTip(tr("平滑化したデータを作る (Savitzky-Golayフィルタ)") + "...")
