@@ -482,7 +482,7 @@
     "y_err_col_name": null,
     "error_display": "bar",
     "masked_row_indices": [],
-    "fit_info": "[線形 (y = ax + b)] のフィッティング結果:\n  a = -7.2797e-02 ± 5.0e-02\n  b =  1.4537e+00 ± 2.9e-01\n  R^2 =  0.05094\n",
+    "fit_info": "⚠ 結果を確認してください。\n  ・平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。\n\n[線形 (y = ax + b)] のフィッティング結果:\n  a = -7.2797e-02 ± 5.0e-02\n  b =  1.4537e+00 ± 2.9e-01\n  R^2 =  0.05094\n",
     "fit_result": {
      "fit_type": "線形 (y = ax + b)",
      "fit_model_id": "linear",
@@ -603,7 +603,10 @@
      "p0_overrides": {},
      "fixed_params": {},
      "bounds": {},
-     "loss": "linear"
+     "loss": "linear",
+     "problems": [
+      "same_as_mean"
+     ]
     },
     "fit_band_display": null,
     "source_plugin": null,
@@ -733,7 +736,10 @@
       "p0_overrides": {},
       "fixed_params": {},
       "bounds": {},
-      "loss": "linear"
+      "loss": "linear",
+      "problems": [
+       "same_as_mean"
+      ]
      },
      "source_dataset_ids": [
       "00000000000000000000000000000001"
@@ -765,10 +771,10 @@
   "windows": [
    {
     "class": "ResultDialog",
-    "title": "フィッティング完了",
+    "title": "フィット結果の確認が必要です",
     "contents": [
      {
-      "text": "[線形 (y = ax + b)] のフィッティング結果:\n  a = -7.2797e-02 ± 5.0e-02\n  b =  1.4537e+00 ± 2.9e-01\n  R^2 =  0.05094\n"
+      "text": "⚠ 結果を確認してください。\n  ・平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。\n\n[線形 (y = ax + b)] のフィッティング結果:\n  a = -7.2797e-02 ± 5.0e-02\n  b =  1.4537e+00 ± 2.9e-01\n  R^2 =  0.05094\n"
      },
      "残差プロット (実測値 - フィット値)",
      "コピー",
