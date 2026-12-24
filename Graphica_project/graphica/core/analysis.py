@@ -85,12 +85,14 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                                    bounds: dict[str, tuple[float, float]] | None, fit_type_label: str,
                                    loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
                                    scales: Any = None, stop_when_good: bool = False,
-                                   accept: Callable[[Any], bool] | None = None, absolute_sigma: bool = True,
+                                   accept: Callable[[Any], bool] | None = None,
+                                   gives_way: Callable[[Any], bool] | None = None, absolute_sigma: bool = True,
                                    ) -> tuple[np.ndarray, np.ndarray, bool, float | None]:
     """初期値の上書き・固定・範囲拘束を適用し、starts のそれぞれから計算して、いちばん合う答えを返す。basis があり loss が既定なら、反復せずに直接解く。
 
     scales は各係数のおおよその大きさ。無ければ最初の初期値の大きさを使う。stop_when_good なら、最初の答えの残差が
     ノイズだけに見えればほかは試さない。accept は、2つめからの出発点の答え(全部の係数)を使ってよいか。
+    gives_way は、最初の答えを、合い具合が劣っても accept を通る答えに譲るか。
     popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。残りは、出発点から動けずに止まったかと、
     loss が既定でないときの、外れ値とみなす残差の大きさ(sigma があれば、その何倍か)。
     """
@@ -210,6 +212,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     first_error: Exception | None = None
     tried: list[np.ndarray] = []
     same_answers = 0
+    giving_way = False
     for params in itertools.islice(itertools.chain([p0], starts), CURVE_FIT_MAX_STARTS):
         start = scaled_start(params)
         if any(np.array_equal(start, other) for other in tried):
@@ -232,12 +235,14 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         cost = misfit(solution)
         if best is None:
             best = (cost, start, solution, covariance)
+            giving_way = gives_way is not None and gives_way(
+                _with_fixed_params(solution * free_scales, covariance, free_indices, fixed_values)[0])
             if stop_when_good and is_already_good(x_data, y_data, y_data - scaled_func(x_data, *solution)):
                 break
-        elif cost < best[0] * (1 - 1e-6) - rounding:
+        elif giving_way or cost < best[0] * (1 - 1e-6) - rounding:
             full = _with_fixed_params(solution * free_scales, covariance, free_indices, fixed_values)[0]
             if accept is None or accept(full):
-                best, same_answers = (cost, start, solution, covariance), 0
+                best, same_answers, giving_way = (cost, start, solution, covariance), 0, False
         elif cost <= best[0] * (1 + 1e-6) + rounding:
             same_answers += 1
             if same_answers >= 2:
@@ -634,13 +639,20 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         return bool(np.array_equal(nearest, np.arange(n_components)) and not turned.any()
                     and np.all((centers >= x_data.min()) & (centers <= x_data.max())))
 
+    def cancels_out(params: Any) -> bool:
+        """データの幅よりずっと大きな成分どうしが、打ち消し合っているか。"""
+        parts = params[:n_components * n_component_params].reshape(n_components, -1)
+        with np.errstate(all='ignore'):
+            largest = max(np.max(np.abs(component_func(x_data, *part))) for part in parts)
+        return bool(largest > 10 * np.ptp(y_data))
+
     fit_type_label = f"多峰分離({component_info['label']} x{n_components})"
     baseline_units = {'constant': [(0, 1)], 'linear': [(-1, 1), (0, 1)], 'none': []}[baseline_type]
     scales = _param_scales(component_info['units'] * n_components + baseline_units, x_data, y_data)[0]
     popt, pcov, stuck, _cutoff = _run_curve_fit_with_overrides(
         fit_func, params_info, itertools.chain([p0], other_starts()), x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type_label, scales=scales, accept=keeps_the_places,
-        absolute_sigma=absolute_sigma,
+        gives_way=cancels_out, absolute_sigma=absolute_sigma,
     )
 
     perr = np.sqrt(np.diag(pcov))
