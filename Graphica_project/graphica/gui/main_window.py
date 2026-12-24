@@ -692,8 +692,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
     def _update_autosave_path(self):
         return project_files.update_autosave_path(self)
 
-    def _rotate_autosave_generations(self):
-        return project_files.rotate_autosave_generations(self)
+    def _rotate_autosave_generations(self, previous):
+        return project_files.rotate_autosave_generations(self, previous)
 
     def _sync_project_from_ui(self):
         return project_files.sync_project_from_ui(self)
