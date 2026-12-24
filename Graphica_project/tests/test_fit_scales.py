@@ -36,7 +36,6 @@ Y_SCALES = (1e-9, 1e-3, 1, 1e3, 1e6)
 SCALE_CASES = [(m, sx, sy) for m in TRUE_PARAMS for sx in X_SCALES for sy in Y_SCALES]
 
 DIP_CASES = ("gaussian", "lorentzian", "pseudo_voigt", "voigt")
-KNOWN_DIP_FAILURES = {"lorentzian", "pseudo_voigt", "voigt"}
 
 DECAY_CASES = [(k1, ratio, weight) for k1 in (3, 6, 12, 25) for ratio in (3, 8, 20) for weight in (.3, .7)]
 
@@ -174,21 +173,17 @@ def test_a_coefficient_stays_inside_its_range_after_returning_to_the_units():
         assert low <= value <= high
 
 
-@pytest.mark.parametrize("model_id", [
-    pytest.param(m, marks=[pytest.mark.xfail(strict=True, reason="V-22")] if m in KNOWN_DIP_FAILURES else [])
-    for m in DIP_CASES
-])
+@pytest.mark.parametrize("model_id", DIP_CASES)
 def test_a_dip_is_fitted_like_a_peak(model_id):
     assert dip_is_correct(model_id)
 
 
 # 条件ごとの当たり外れは計算の最後の桁で変わるので、数だけを見る
-@pytest.mark.xfail(strict=True, reason="V-22, V-23")
+@pytest.mark.xfail(strict=True, reason="V-23")
 def test_two_component_decays_are_found():
     assert list(decay_outcomes().values()).count("correct") >= 23
 
 
-@pytest.mark.xfail(strict=True, reason="V-22, V-23, V-24")
 def test_no_two_component_decay_is_silently_wrong():
     assert [case for case, outcome in decay_outcomes().items() if outcome == "silently wrong"] == []
 

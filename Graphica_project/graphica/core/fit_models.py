@@ -4,7 +4,7 @@
 プラグインの関数(名前の完全一致)→ カスタム数式 → 組み込み(語の部分一致、表の順:「2成分指数」を「指数関数」より、
 「擬似フォークト」を「フォークト」より、「ボルツマン」を「シグモイド」より先に)。プラグインを先に見ないと、
 「二重ガウシアン」のような名前が黙って組み込みのガウシアンになる。
-初期値の式は結果の popt が 1 ビットも変わらないよう、演算の順まで変えないこと。
+出発点の決め方は fit_starts.py。
 """
 import re
 from dataclasses import dataclass
@@ -13,6 +13,8 @@ from typing import Any, Callable, Mapping
 import numpy as np
 from scipy.special import wofz
 
+from graphica.core.fit_starts import (Starts, boltzmann_starts, exponential_starts, hill_starts, peak_starts, power_starts,
+                                      sigmoid_starts, two_exponential_starts)
 from graphica.core.safe_eval import DEFAULT_FUNCTIONS, safe_eval_formula
 
 CUSTOM_FORMULA_KEYWORD = "カスタム数式"
@@ -96,108 +98,43 @@ def _hill(x: Any, vmax: float, k: float, n: float) -> Any:
     return (vmax * np.power(x, n)) / (np.power(k, n) + np.power(x, n))
 
 
-def _estimate_fwhm(x_arr: Any, y_arr: Any, amplitude: float) -> float:
-    """半値を横切る X の幅を FWHM の粗い推定にする(裾の広い形で誤った局所解に落ちないため)。"""
-    half_level = np.nanmin(y_arr) + amplitude / 2
-    above_half = x_arr[y_arr >= half_level]
-    if len(above_half) == 0:
-        return (np.nanmax(x_arr) - np.nanmin(x_arr)) / 4 or 1.0
-    return (above_half.max() - above_half.min()) or 1.0
+def _p0_linear(x: Any, y: Any) -> Starts:
+    return [[1.0, 0.0]]
 
 
-def _p0_linear(x: Any, y: Any) -> list[Any]:
-    return [1.0, 0.0]
+def _p0_poly2(x: Any, y: Any) -> Starts:
+    return [[1.0, 1.0, 0.0]]
 
 
-def _p0_poly2(x: Any, y: Any) -> list[Any]:
-    return [1.0, 1.0, 0.0]
+def _p0_poly3(x: Any, y: Any) -> Starts:
+    return [[1.0, 1.0, 1.0, 0.0]]
 
 
-def _p0_poly3(x: Any, y: Any) -> list[Any]:
-    return [1.0, 1.0, 1.0, 0.0]
+def _p0_logarithmic(x: Any, y: Any) -> Starts:
+    return [[1.0, 0.0]]
 
 
-def _p0_two_exponentials(x: Any, y: Any) -> list[Any]:
-    amplitude = (np.nanmax(y) - np.nanmin(y)) / 2 or 1.0
-    x_span = (np.nanmax(x) - np.nanmin(x)) or 1.0
-    # 2成分が同じ初期値だと縮退して収束しないので、符号の違う率から始める
-    rate0 = 2.0 / x_span
-    return [amplitude, rate0, amplitude, -rate0, np.nanmin(y)]
+def _p0_gaussian(x: Any, y: Any) -> Starts:
+    return peak_starts(x, y, lambda x, center, fwhm: _gaussian(x, 1.0, center, fwhm / 2.355, 0.0),
+                       lambda a, center, fwhm, d: (a, center, fwhm / 2.355, d))
 
 
-def _p0_exponential(x: Any, y: Any) -> list[Any]:
-    amplitude = np.nanmean(np.abs(y)) or 1.0
-    return [amplitude, 0.01]
-
-
-def _p0_logarithmic(x: Any, y: Any) -> list[Any]:
-    return [1.0, 0.0]
-
-
-def _p0_power(x: Any, y: Any) -> list[Any]:
-    return [1.0, 1.0]
-
-
-def _peak_amplitude_and_center(x: Any, y: Any) -> tuple[Any, Any]:
-    amplitude = (np.nanmax(y) - np.nanmin(y)) or 1.0
-    center = x[np.nanargmax(y)] if len(x) else 0.0
-    return amplitude, center
-
-
-def _p0_gaussian(x: Any, y: Any) -> list[Any]:
-    amplitude, center = _peak_amplitude_and_center(x, y)
-    width = (np.nanmax(x) - np.nanmin(x)) / 4 or 1.0
-    return [amplitude, center, width, np.nanmin(y)]
-
-
-def _p0_lorentzian(x: Any, y: Any) -> list[Any]:
-    amplitude, center = _peak_amplitude_and_center(x, y)
+def _p0_lorentzian(x: Any, y: Any) -> Starts:
     # c は HWHM なので FWHM の半分
-    fwhm0 = _estimate_fwhm(x, y, amplitude)
-    return [amplitude, center, fwhm0 / 2, np.nanmin(y)]
+    return peak_starts(x, y, lambda x, center, fwhm: _lorentzian(x, 1.0, center, fwhm / 2, 0.0),
+                       lambda a, center, fwhm, d: (a, center, fwhm / 2, d))
 
 
-def _p0_pseudo_voigt(x: Any, y: Any) -> list[Any]:
-    amplitude, center = _peak_amplitude_and_center(x, y)
+def _p0_pseudo_voigt(x: Any, y: Any) -> Starts:
     # この定義の c は FWHM そのもの
-    fwhm0 = _estimate_fwhm(x, y, amplitude)
-    return [amplitude, center, fwhm0, 0.5, np.nanmin(y)]
+    return peak_starts(x, y, lambda x, center, fwhm: _pseudo_voigt(x, 1.0, center, fwhm, 0.5, 0.0),
+                       lambda a, center, fwhm, d: (a, center, fwhm, 0.5, d))
 
 
-def _p0_voigt(x: Any, y: Any) -> list[Any]:
-    amplitude, center = _peak_amplitude_and_center(x, y)
-    fwhm0 = _estimate_fwhm(x, y, amplitude)
+def _p0_voigt(x: Any, y: Any) -> Starts:
     # FWHM をガウス成分とローレンツ成分に大まかに割り振る経験的な初期値
-    sigma0 = (fwhm0 / 2.355) or 1.0
-    gamma0 = (fwhm0 / 4) or 1.0
-    # _voigt の正規化に合わせ、ピーク高さが振幅に近くなるよう a をスケールする
-    return [amplitude * sigma0 * np.sqrt(2 * np.pi), center, sigma0, gamma0, np.nanmin(y)]
-
-
-def _p0_boltzmann_sigmoid(x: Any, y: Any) -> list[Any]:
-    order = np.argsort(x)
-    x_sorted, y_sorted = x[order], y[order]
-    y_start = y_sorted[0]
-    y_end = y_sorted[-1]
-    mid_level = (y_start + y_end) / 2
-    # 遷移の中心は Y の中点を最初に横切る X から推定する(X の平均だと局所解に落ちやすい)
-    crossing_mask = y_sorted < mid_level if y_start >= y_end else y_sorted > mid_level
-    crossing_indices = np.flatnonzero(crossing_mask)
-    x0 = x_sorted[crossing_indices[0]] if len(crossing_indices) else np.nanmean(x)
-    dx0 = (np.nanmax(x) - np.nanmin(x)) / 10 or 1.0
-    return [y_start, y_end, x0, dx0]
-
-
-def _p0_sigmoid(x: Any, y: Any) -> list[Any]:
-    amplitude = np.nanmax(y) or 1.0
-    return [amplitude, 1.0, np.nanmean(x)]
-
-
-def _p0_hill(x: Any, y: Any) -> list[Any]:
-    vmax0 = np.nanmax(y) or 1.0
-    positive_x = x[x > 0]
-    k0 = np.nanmedian(positive_x) if len(positive_x) else 1.0
-    return [vmax0, k0, 1.0]
+    return peak_starts(x, y, lambda x, center, fwhm: _voigt(x, 1.0, center, fwhm / 2.355, fwhm / 4, 0.0),
+                       lambda a, center, fwhm, d: (a, center, fwhm / 2.355, fwhm / 4, d))
 
 
 def _require_positive_x(message: str) -> Callable[[Any], None]:
@@ -219,7 +156,7 @@ class FitModel:
     menu_label: str            # ダイアログの選択肢(= 保存される fit_type)
     param_names: tuple[str, ...]
     func: Callable[..., Any]
-    initial_guess: Callable[[Any, Any], list[Any]]
+    starts: Callable[[Any, Any], Starts]   # データから決めた出発点(よく合う順。決められなければ空)
     check_data: Callable[[Any], None] | None = None   # 使えないデータなら ValueError
     # 係数について1次の式のとき、各係数に掛かる値(param_names の順)。あれば反復せずに解く
     basis: Callable[[Any], list[Any]] | None = None
@@ -238,13 +175,13 @@ BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
     FitModel("poly3", "3次多項式", "3次多項式 (y = ax^3 + bx^2 + cx + d)", ("a", "b", "c", "d"), _poly3, _p0_poly3,
              basis=_polynomial_basis(3), units=((-3, 1), (-2, 1), (-1, 1), _Y)),
     FitModel("two_exponentials", "2成分指数", "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)", ("a1", "b1", "a2", "b2", "c"),
-             _two_exponentials, _p0_two_exponentials, units=(_Y, _PER_X, _Y, _PER_X, _Y)),
-    FitModel("exponential", "指数関数", "指数関数 (y = a * exp(bx))", ("a", "b"), _exponential, _p0_exponential,
+             _two_exponentials, two_exponential_starts, units=(_Y, _PER_X, _Y, _PER_X, _Y)),
+    FitModel("exponential", "指数関数", "指数関数 (y = a * exp(bx))", ("a", "b"), _exponential, exponential_starts,
              units=(_Y, _PER_X)),
     FitModel("logarithmic", "対数", "対数 (y = a * ln(x) + b)", ("a", "b"), _logarithmic, _p0_logarithmic,
              _require_positive_x("対数フィットは X > 0 のデータにのみ使用できます。"),
              basis=_logarithm_basis, units=(_Y, _Y)),
-    FitModel("power", "べき乗", "べき乗 (y = a * x^b)", ("a", "b"), _power, _p0_power,
+    FitModel("power", "べき乗", "べき乗 (y = a * x^b)", ("a", "b"), _power, power_starts,
              _require_positive_x("べき乗フィットは X > 0 のデータにのみ使用できます。"),
              units=((-1, 1), _PLAIN)),  # a の単位は b で変わる。出発点の b = 1 のときのもの
     FitModel("gaussian", "ガウシアン", "ガウシアン (y = a * exp(-(x-b)^2 / (2c^2)) + d)", ("a", "b", "c", "d"),
@@ -257,10 +194,10 @@ BUILTIN_FIT_MODELS: tuple[FitModel, ...] = (
     FitModel("voigt", "フォークト", "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
              ("a", "b", "sigma", "gamma", "d"), _voigt, _p0_voigt, units=((1, 1), _X, _X, _X, _Y)),
     FitModel("boltzmann_sigmoid", "ボルツマン", "ボルツマンシグモイド (y = a2 + (a1-a2) / (1 + exp((x-x0)/dx)))",
-             ("a1", "a2", "x0", "dx"), _boltzmann_sigmoid, _p0_boltzmann_sigmoid, units=(_Y, _Y, _X, _X)),
-    FitModel("sigmoid", "シグモイド", "シグモイド (y = a / (1 + exp(-b(x-c))))", ("a", "b", "c"), _sigmoid, _p0_sigmoid,
+             ("a1", "a2", "x0", "dx"), _boltzmann_sigmoid, boltzmann_starts, units=(_Y, _Y, _X, _X)),
+    FitModel("sigmoid", "シグモイド", "シグモイド (y = a / (1 + exp(-b(x-c))))", ("a", "b", "c"), _sigmoid, sigmoid_starts,
              units=(_Y, _PER_X, _X)),
-    FitModel("hill", "ヒル", "ヒルの式 (y = vmax*x^n / (k^n + x^n))", ("vmax", "k", "n"), _hill, _p0_hill,
+    FitModel("hill", "ヒル", "ヒルの式 (y = vmax*x^n / (k^n + x^n))", ("vmax", "k", "n"), _hill, hill_starts,
              _require_non_negative_x, units=(_Y, _X, _PLAIN)),
 )
 
@@ -309,7 +246,7 @@ class ResolvedFitModel:
     """種類の名前から決まったモデル。param_names はプラグインのときは登録されたリストそのもの。"""
     param_names: list[str]
     func: Callable[..., Any]
-    initial_guess: Callable[[Any, Any], list[Any]]
+    starts: Callable[[Any, Any], Starts]
     check_data: Callable[[Any], None] | None = None
     basis: Callable[[Any], list[Any]] | None = None
     units: tuple[tuple[int, int], ...] | None = None
@@ -387,12 +324,13 @@ def resolve_fit_model(fit_type: str, custom_formula: str | None,
         params = extract_formula_params(_custom_formula_or_raise(custom_formula))
         # *params 形式ではパラメータ数を推定できないので p0 で数を伝える
         return ResolvedFitModel(params, build_custom_fit_func(custom_formula or "", params),
-                                lambda x, y: [1.0] * len(params))
+                                lambda x, y: [[1.0] * len(params)])
     if kind == "builtin":
-        return ResolvedFitModel(list(target.param_names), target.func, target.initial_guess, target.check_data,
+        return ResolvedFitModel(list(target.param_names), target.func, target.starts, target.check_data,
                                 target.basis, target.units)
     entry = plugin_functions[target]
-    return ResolvedFitModel(entry["params"], entry["func"], _plugin_initial_guess(entry))
+    initial_guess = _plugin_initial_guess(entry)
+    return ResolvedFitModel(entry["params"], entry["func"], lambda x, y: [initial_guess(x, y)])
 
 
 def _plugin_initial_guess(entry: dict[str, Any]) -> Callable[[Any, Any], list[Any]]:

@@ -274,11 +274,12 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
     fit_func, params_info = model.func, model.param_names
     scales = None
     if model.units is not None:
-        # 初期値の式の中の定数(0.01 や 1.0)が単位に左右されないよう、大きさをそろえたデータで求める
+        # 出発点の決め方が単位に左右されないよう、大きさをそろえたデータで求める
         scales, x_size, y_size = _param_scales(model.units, x_data, y_data)
-        p0 = np.asarray(model.initial_guess(x_data / x_size, y_data / y_size), dtype=float) * scales
+        starts = [np.array(start) * scales for start in model.starts(x_data / x_size, y_data / y_size)]
+        p0 = starts[0] if starts else scales
     else:
-        p0 = model.initial_guess(x_data, y_data)
+        p0 = model.starts(x_data, y_data)[0]
 
     popt, pcov, stuck = _run_curve_fit_with_overrides(
         fit_func, params_info, p0, x_data, y_data, sigma,
