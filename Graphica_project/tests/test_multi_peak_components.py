@@ -144,3 +144,11 @@ def test_a_component_is_explained_in_the_history():
     params = {"component_type": "gaussian", "n_components": 2, "component": 1}
     provenance = {"operation": "multi_peak_component", "params": params}
     assert describe_operation(provenance) == "多峰分離フィット(gaussian x2)のピーク1の計算"
+
+
+def test_a_downward_peak_placed_with_a_positive_height_is_still_found():
+    # ピーク検出は、下向きのピークの高さに Y の値そのものを入れる
+    y = 10 - 4 * np.exp(-(X - 2) ** 2 / (2 * .6 ** 2)) - 2 * np.exp(-(X - 8) ** 2 / (2 * .9 ** 2))
+    fit = calculate_multi_peak_fit(X, y, "gaussian", [{"center": 2, "height": 6, "width": 1.4},
+                                                      {"center": 8, "height": 8, "width": 2.1}])
+    np.testing.assert_allclose(fit["popt"][[0, 3, 6]], [-4, -2, 10], rtol=1e-6)
