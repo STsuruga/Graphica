@@ -22,6 +22,7 @@ from graphica.core.analysis import (calculate_savgol,
 from graphica.core.i18n import tr
 from graphica.core.dataset import Dataset
 from graphica.core.safe_eval import safe_eval_column_formula
+from graphica.core.sweeps import for_each_sweep
 from graphica.gui.datasets.operations.runner import Operation
 from graphica.gui.dialogs import (ResultDialog, ColumnCalculatorDialog, DatasetArithmeticDialog, NormalizeDatasetDialog, SavGolDialog, BaselineCorrectionDialog, IntervalIntegralDialog, CumulativeIntegralDialog,
                          ResampleDatasetDialog, DuplicateXDialog, RowFilterDialog, OutlierDetectionDialog,
@@ -233,7 +234,7 @@ def savgol_smooth(op):
     op.require_output_name(output_name)
 
     x_sorted, y_result = op.calculate(
-        lambda: calculate_savgol(x_data, y_data, window_length, polyorder, deriv=deriv))
+        lambda: for_each_sweep(x_data, y_data, lambda x, y: calculate_savgol(x, y, window_length, polyorder, deriv=deriv)))
 
     op.add_and_report(Dataset(
         name=output_name, df=pd.DataFrame({'x': x_sorted, 'y': y_result}), x_col_name='x', y_col_name='y',
@@ -259,6 +260,26 @@ def _baseline(method, params, x_data, y_data):
     return calculate_baseline_manual(x_data, y_data, anchor_x=anchor_x, method=params["method"])
 
 
+def _baseline_of_each_sweep(method, params, x_data, y_data):
+    """X が往復するデータは区間ごとに引く。CV の帰りのようにピークが下向きの区間は、上側から引く。"""
+    def one_sweep(x, y):
+        if len(x) == len(x_data) or method == "manual" or not _peaks_point_down(x, y):
+            return _baseline(method, params, x, y)
+        x, baseline, corrected = _baseline(method, params, x, -y)
+        return x, -baseline, -corrected
+
+    return for_each_sweep(x_data, y_data, one_sweep)
+
+
+def _peaks_point_down(x, y):
+    """両端を結ぶ直線から見て、真ん中の値が上寄りなら、突き出ているのは下側。x は昇順。"""
+    ends = max(1, len(y) // 20)
+    line = np.interp(x, [x[0], x[-1]], [np.median(y[:ends]), np.median(y[-ends:])])
+    rest = y - line
+    middle = np.median(rest)
+    return middle - rest.min() > rest.max() - middle
+
+
 def baseline_correction(op):
     """今のデータセットからベースラインを引いた新しいデータセットを作る(選べばベースライン自体も足す)。"""
     original_dataset = op.current_dataset()
@@ -271,7 +292,8 @@ def baseline_correction(op):
     method, params, output_name, add_baseline_dataset = dialog.get_settings()
     op.require_output_name(output_name)
 
-    x_sorted, baseline, corrected = op.calculate(lambda: _baseline(method, params, x_data, y_data))
+    x_sorted, baseline, corrected = op.calculate(
+        lambda: _baseline_of_each_sweep(method, params, x_data, y_data))
 
     # ベースライン曲線も足すときは、補正したものと合わせて Undo 1回分にする
     with op.host.undo_macro(op.title, enabled=add_baseline_dataset):

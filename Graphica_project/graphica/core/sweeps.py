@@ -2,9 +2,11 @@
 
 X だけで並べ替えると、行きと帰りの点が交互に混ざって、どちらでもない線になる。
 """
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
+
+from graphica.core.i18n import tr
 
 # X の範囲に対してこの割合より小さい後戻りは、測定の揺れとみなす
 _MIN_RETURN = 0.02
@@ -30,6 +32,27 @@ def rising_sweeps(x: Any) -> list[np.ndarray]:
         starts = [0]
     return [rows[start:end][np.argsort(values[start:end], kind='stable')]
             for start, end in zip(starts, [*starts[1:], len(rows)])]
+
+
+def for_each_sweep(x: Any, y: Any, compute: Callable[..., tuple[np.ndarray, ...]]) -> tuple[np.ndarray, ...]:
+    """往復するデータなら compute(x, y) を区間ごとに呼び、結果を元の行の順に戻して返す。
+
+    compute は、X の小さい順に並んだ点を受け取り、同じ点数の列を返す。往復しないデータは、並びを変えずに
+    そのまま渡し、結果の並びも compute に任せる。
+    """
+    x, y = np.asarray(x), np.asarray(y)
+    sweeps = rising_sweeps(x)
+    if len(sweeps) < 2:
+        return compute(x, y)
+    parts = []
+    for number, rows in enumerate(sweeps, 1):
+        try:
+            parts.append(compute(x[rows], y[rows]))
+        except ValueError as e:
+            raise ValueError(tr("X が折り返すデータなので、折り返しごとに分けて計算しています。{n} 番目の部分で止まりました:\n{error}")
+                             .format(n=number, error=e)) from e
+    order = np.argsort(np.concatenate(sweeps))
+    return tuple(np.concatenate(columns)[order] for columns in zip(*parts))
 
 
 def _sweep_starts(values: np.ndarray) -> list[int]:

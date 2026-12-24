@@ -7,13 +7,13 @@ import pandas as pd
 import pytest
 
 from graphica.core.analysis import (
-    calculate_baseline_polynomial, calculate_baseline_rubberband, calculate_cross_correlation_alignment,
-    calculate_interval_integral, calculate_peak_quantification, calculate_savgol,
+    calculate_cross_correlation_alignment, calculate_interval_integral, calculate_peak_quantification, calculate_savgol,
 )
 from graphica.core.dataset import Dataset
 from graphica.core.grid_data import compute_z_grid
-from graphica.gui.dialogs import BaselineCorrectionDialog, PeakSettingsDialog
-from tests.test_dataset_mixin import _add_and_select_dataset, _make_isolated_plotter_app
+from graphica.gui.canvas import MplCanvas
+from graphica.gui.dialogs import BaselineCorrectionDialog, PeakSettingsDialog, SavGolDialog
+from tests.test_dataset_mixin import _add_and_select_dataset, _make_isolated_plotter_app, _patch_warning_capture
 
 PEAKS = "上に凸 (Peaks)"
 FWHM = 2 * np.sqrt(2 * np.log(2))  # 半値全幅 / σ
@@ -112,23 +112,80 @@ def test_an_integral_covers_the_whole_range(method, function, x_range, expected)
 
 # --- 行って帰るデータの平滑化とベースライン (V-36) ---
 
-@_broken("V-36")
-def test_smoothing_keeps_the_two_ways_apart():
+def _run(tmp_path, monkeypatch, dialog, operation, x, y, choose):
+    """画面の操作を、設定の窓を choose(窓) で埋めて行い、足されたデータセットを返す。"""
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    _add_and_select_dataset(window, Dataset(name="d", df=pd.DataFrame({"x": x, "y": y}), x_col_name="x", y_col_name="y"))
+    monkeypatch.setattr(dialog, "exec", lambda self: choose(self) or dialog.DialogCode.Accepted)
+    getattr(window.processing, operation)()
+    return window.project.datasets[1:]
+
+
+@pytest.mark.parametrize("mode, expected", [
+    (SavGolDialog.MODE_SMOOTH, [1 + SWEEP[OUT], -2 + SWEEP[BACK] ** 2]),
+    (SavGolDialog.MODE_DERIV1, [np.ones(501), 2 * SWEEP[BACK]]),
+])
+def test_smoothing_keeps_the_two_ways_apart(tmp_path, monkeypatch, mode, expected):
     y = np.concatenate([1 + SWEEP[OUT], -2 + SWEEP[BACK] ** 2])
-    x, smooth = calculate_savgol(SWEEP, y, 11, 2)
-    np.testing.assert_allclose(x, SWEEP)
-    np.testing.assert_allclose(smooth, y, atol=1e-9)
+    result, = _run(tmp_path, monkeypatch, SavGolDialog, "savgol_smooth", SWEEP, y,
+                   lambda dialog: dialog.mode_combo.setCurrentText(mode))
+    np.testing.assert_allclose(result.x_data, SWEEP)
+    np.testing.assert_allclose(result.y_data, np.concatenate(expected), atol=1e-9)
 
 
-@_broken("V-36")
-@pytest.mark.parametrize("baseline", [lambda x, y: calculate_baseline_polynomial(x, y, 1), calculate_baseline_rubberband],
-                         ids=["polynomial", "rubberband"])
-def test_each_way_gets_its_own_baseline(baseline):
+def _baseline_choice(method, degree=1, anchors="-1, 0, 1"):
+    def choose(dialog):
+        dialog.method_combo.setCurrentText(method)
+        dialog.poly_degree_spinbox.setValue(degree)
+        dialog.manual_anchor_edit.setPlainText(anchors)
+        dialog.add_baseline_checkbox.setChecked(True)
+    return choose
+
+
+@pytest.mark.parametrize("method", BaselineCorrectionDialog.METHODS)
+def test_each_way_gets_its_own_baseline(tmp_path, monkeypatch, method):
     background = np.concatenate([1 + 0.2 * SWEEP[OUT], -1 + 0.2 * SWEEP[BACK]])
-    x, found, corrected = baseline(SWEEP, background)
-    np.testing.assert_allclose(x, SWEEP)
-    np.testing.assert_allclose(found, background, atol=1e-9)
-    np.testing.assert_allclose(corrected, 0, atol=1e-9)
+    corrected, baseline = _run(tmp_path, monkeypatch, BaselineCorrectionDialog, "baseline_correction",
+                               SWEEP, background, _baseline_choice(method))
+    np.testing.assert_allclose(baseline.x_data, SWEEP)
+    np.testing.assert_allclose(baseline.y_data, background, atol=1e-5)
+    np.testing.assert_allclose(corrected.y_data, 0, atol=1e-5)
+
+
+@pytest.mark.parametrize("method", [BaselineCorrectionDialog.METHOD_ALS, BaselineCorrectionDialog.METHOD_POLYNOMIAL,
+                                    BaselineCorrectionDialog.METHOD_RUBBERBAND])
+@pytest.mark.parametrize("sign", [1, -1])
+def test_the_returning_peak_of_a_voltammogram_is_kept(tmp_path, monkeypatch, method, sign):
+    background = np.concatenate([2 + 1.5 * SWEEP[OUT], -2 + 1.5 * SWEEP[BACK]])
+    peaks = np.concatenate([_gauss(SWEEP[OUT], 0.2, 8, 0.05), -_gauss(SWEEP[BACK], 0.1, 7, 0.05)])
+    corrected, _baseline = _run(tmp_path, monkeypatch, BaselineCorrectionDialog, "baseline_correction",
+                                SWEEP, sign * (background + peaks), _baseline_choice(method))
+    np.testing.assert_allclose(corrected.y_data, sign * peaks, atol=0.35)
+
+
+def test_the_message_says_which_part_of_a_sweep_failed(tmp_path, monkeypatch):
+    x = np.concatenate([np.linspace(0, 1, 300), np.linspace(1, -1, 501)])
+    warnings = _patch_warning_capture(monkeypatch)
+    manual = next(method for method in BaselineCorrectionDialog.METHODS if "手動" in method)
+    added = _run(tmp_path, monkeypatch, BaselineCorrectionDialog, "baseline_correction", x, x, _baseline_choice(manual))
+    assert added == []
+    assert "1 番目の部分" in str(warnings) and "アンカー点" in str(warnings)
+
+
+@pytest.mark.parametrize("method", ["cubic_spline", "moving_average", "median", "gaussian"])
+def test_a_smoothed_line_follows_the_sweep(method):
+    x = SWEEP + np.concatenate([np.zeros(501), np.full(501, 1e-4)])  # 行きと帰りで X が少しずれていても混ぜない
+    y = np.concatenate([1 + SWEEP[OUT], -2 + SWEEP[BACK] ** 2])
+    dataset = Dataset(name="d", df=pd.DataFrame({"x": x, "y": y}), x_col_name="x", y_col_name="y",
+                      smoothing=True, smoothing_method=method)
+    canvas = MplCanvas()
+    canvas.redraw_all([dataset], 1, 1, [{}])
+    drawn_x, drawn_y = dataset.artist.get_data()
+    turn = int(np.argmax(drawn_x))
+    assert np.all(np.diff(drawn_x[:turn + 1]) >= 0) and np.all(np.diff(drawn_x[turn + 1:]) <= 0)
+    inside = slice(20, -20)
+    np.testing.assert_allclose(drawn_y[:turn][inside], 1 + drawn_x[:turn][inside], atol=1e-2)
+    np.testing.assert_allclose(drawn_y[turn + 2:][inside], -2 + drawn_x[turn + 2:][inside] ** 2, atol=1e-2)
 
 
 # --- 残りの処理 (V-37) ---

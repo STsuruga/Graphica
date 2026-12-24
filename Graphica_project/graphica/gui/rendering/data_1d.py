@@ -7,6 +7,7 @@ from graphica.core.analysis import (
 from graphica.core.bar_layout import side_by_side_bars
 from graphica.core.dataset import legend_text
 from graphica.core.marker_style import scatter_marker_kwargs
+from graphica.core.sweeps import rising_sweeps
 from graphica.gui.plot_type_drawers import BUILTIN_PLOT_TYPE_DRAWERS
 from graphica.gui.rendering import common, thinning
 from graphica.gui.rendering.common import (
@@ -214,6 +215,28 @@ def _points_through_all(x_sorted):
     return np.append(inside.ravel(), x_sorted[-1])
 
 
+def _smooth_curve(method, x_sorted, y_sorted):
+    """cubic_spline は点の間を補間して滑らかにする。ほかはノイズを減らすのが目的なので点数はそのまま。"""
+    if method == 'moving_average':
+        return calculate_moving_average_smooth(x_sorted, y_sorted)
+    if method == 'median':
+        return calculate_median_smooth(x_sorted, y_sorted)
+    if method == 'gaussian':
+        return calculate_gaussian_smooth(x_sorted, y_sorted)
+    curve = CubicSpline(x_sorted, y_sorted)
+    x_smooth = _points_through_all(x_sorted)
+    return x_smooth, curve(x_smooth)
+
+
+def _smooth_each_sweep(method, x, y, sweeps):
+    """X が往復するデータの曲線を区間ごとに作り、元の進む向きでつなぐ。"""
+    curves = []
+    for rows in sweeps:
+        curve = np.array(_smooth_curve(method, x[rows], y[rows]))
+        curves.append(curve if rows[0] <= rows[-1] else curve[:, ::-1])
+    return np.concatenate(curves, axis=1)
+
+
 def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs, detail=None):
     """平滑化した曲線を描く。平滑化できなければ元の点のまま線で結び、False を返す。
 
@@ -226,17 +249,11 @@ def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs, 
     use_line_gradient = ds.gradient_enabled and ds.gradient_target in ('line', 'both')
     smoothing_method = getattr(ds, 'smoothing_method', 'cubic_spline')
     try:
-        # cubic_spline は点の間を補間して滑らかにする。ほかはノイズを減らすのが目的なので点数はそのまま
-        if smoothing_method == 'moving_average':
-            x_smooth, y_smooth = calculate_moving_average_smooth(x_sorted, y_sorted)
-        elif smoothing_method == 'median':
-            x_smooth, y_smooth = calculate_median_smooth(x_sorted, y_sorted)
-        elif smoothing_method == 'gaussian':
-            x_smooth, y_smooth = calculate_gaussian_smooth(x_sorted, y_sorted)
+        sweeps = rising_sweeps(all_points[0])
+        if len(sweeps) > 1:
+            x_smooth, y_smooth = _smooth_each_sweep(smoothing_method, *all_points, sweeps)
         else:
-            curve = CubicSpline(x_sorted, y_sorted)
-            x_smooth = _points_through_all(x_sorted)
-            y_smooth = curve(x_smooth)
+            x_smooth, y_smooth = _smooth_curve(smoothing_method, x_sorted, y_sorted)
         if len(plot_x_data) < len(x_sorted):
             kept = thinning.thin_whole(x_smooth, y_smooth)
             if detail is not None:
