@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "f31e8b20e6e199072c6d76c4bb9947ab80cf2fa314f255444795157b0760ff13",
+  "stylesheet_sha256": "0f71995862a5d59f7b4b59ec2af28cc5382922fd2151242d2dabb662774f157a",
   "palette": {
    "Window": "#fff1f2f4",
    "WindowText": "#ff191d1f",
@@ -884,6 +884,18 @@
         ]
        },
        {
+        "class": "QPushButton",
+        "name": "header_ai_button",
+        "text": "AI",
+        "visible": false,
+        "enabled": true,
+        "tooltip": "AI のアプリからの操作を受け付けています(押すと設定を開きます)",
+        "receivers": {
+         "clicked(bool)": 1,
+         "clicked()": 1
+        }
+       },
+       {
         "class": "ModeToggle",
         "name": "mode_switch",
         "visible": true,
@@ -1002,7 +1014,7 @@
       "visible": true,
       "enabled": true,
       "receivers": {
-       "currentChanged(int)": 1,
+       "currentChanged(int)": 2,
        "tabCloseRequested(int)": 1
       },
       "children": [
@@ -10247,6 +10259,43 @@
         ]
        }
       ]
+     }
+    ]
+   },
+   {
+    "class": "AiNotice",
+    "name": "ai_notice",
+    "visible": false,
+    "enabled": true,
+    "receivers": {
+     "undo_requested()": 1
+    },
+    "children": [
+     {
+      "class": "QLabel",
+      "text": "",
+      "visible": false,
+      "enabled": true
+     },
+     {
+      "class": "QPushButton",
+      "text": "元に戻す",
+      "visible": false,
+      "enabled": true,
+      "receivers": {
+       "clicked(bool)": 1,
+       "clicked()": 1
+      }
+     },
+     {
+      "class": "QPushButton",
+      "text": "閉じる",
+      "visible": false,
+      "enabled": true,
+      "receivers": {
+       "clicked(bool)": 1,
+       "clicked()": 1
+      }
      }
     ]
    }

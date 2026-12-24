@@ -74,6 +74,7 @@ from graphica.gui.dialogs.appearance import (
 # アプリ全体(設定・ヘルプ・操作)
 from graphica.gui.dialogs.app import (
     PreferencesDialog,
+    AiPermissionDialog,
     HelpDialog,
     AboutDialog,
     WelcomeDialog,
@@ -125,6 +126,7 @@ __all__ = [
     "PluginParamDialog",
     "PluginUpdatesDialog",
     "PreferencesDialog",
+    "AiPermissionDialog",
     "QuickAccessManagerDialog",
     "ReplicateErrorDialog",
     "ResampleDatasetDialog",

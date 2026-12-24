@@ -981,6 +981,20 @@ QLabel#toast {{
     border-radius: {radius_md};
     padding: 8px 14px;
 }}
+/* AI が見た目を変えたことを知らせる帯(ai_link/notice.py) */
+QFrame#ai_notice {{
+    background: {surface};
+    border: 1px solid {accent};
+    border-radius: {radius_md};
+}}
+QPushButton#header_ai_button {{
+    color: {accent_fg};
+    background: transparent;
+    border: 1px solid {accent};
+    border-radius: {radius_md};
+    padding: 2px 8px;
+    font-weight: 600;
+}}
 /* QTabBar::close-button には何も指定しない。何か1つでも指定するとアイコンが描かれなくなる
    (QProxyStyle で差し替えても効かない)。見た目は _FlatThemeProxyStyle で決める。 */
 

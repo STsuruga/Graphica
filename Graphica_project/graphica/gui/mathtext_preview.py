@@ -28,7 +28,7 @@ _CJK_PATTERN = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffe
 _JAPANESE_FONT_FAMILIES = [f for f in JP_CAPABLE_FONT_FAMILIES if f != "DejaVu Sans"]
 
 
-def _has_mathtext(text):
+def has_mathtext(text):
     """エスケープしていない $ が 2 つ以上あれば、matplotlib はその文字列を数式として描く。"""
     return len(re.findall(r"(?<!\\)\$", text)) >= 2
 
@@ -36,7 +36,7 @@ def _has_mathtext(text):
 def families_for_text(text, families):
     """数式を含む文字列では、matplotlib は数式の外の文字を字体の候補の先頭 1 つだけで描く(ほかの候補に頼らない)。
     日本語と数式を混ぜたときだけ、日本語の字体を先頭に置いて □ にならないようにする。それ以外は families のまま。"""
-    if not text or not _CJK_PATTERN.search(text) or not _has_mathtext(text):
+    if not text or not _CJK_PATTERN.search(text) or not has_mathtext(text):
         return families
     if isinstance(families, str):
         families = [families]

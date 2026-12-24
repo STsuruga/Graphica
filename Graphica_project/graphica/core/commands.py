@@ -1,3 +1,4 @@
+import copy
 import logging
 from PySide6.QtGui import QUndoCommand
 from typing import TYPE_CHECKING, Any, Callable
@@ -128,6 +129,36 @@ class SetDatasetPropertiesCommand(QUndoCommand):
         for attr, value in self.old_values.items():
             setattr(self.dataset, attr, value)
         self.on_applied()
+
+
+class ChangeLookCommand(QUndoCommand):
+    """複数の軸の設定とデータセットの属性を1回分で変える。渡されたキーだけを書き換え、ほかの設定には触れない
+    (軸の設定は画面からの変更が Undo に入らないので、丸ごと戻すと利用者の変更まで消える)。"""
+    def __init__(self, project: "ProjectModel", axis_changes: list[tuple[int, dict[str, Any], dict[str, Any]]],
+                 dataset_changes: "list[tuple[Dataset, dict[str, Any], dict[str, Any]]]",
+                 on_applied: Callable[[], Any], description: str) -> None:
+        """axis_changes は (軸の番号, 元の値, 新しい値)、dataset_changes は (データセット, 元の値, 新しい値) のリスト。"""
+        super().__init__(description)
+        self.project = project
+        self.axis_changes = axis_changes
+        self.dataset_changes = dataset_changes
+        self.on_applied = on_applied
+
+    def _apply(self, which: int) -> None:
+        for index, *axis_values in self.axis_changes:
+            # サブプロットを減らす操作は Undo に入らないので、もう無い軸がありうる
+            if index < len(self.project.all_plot_settings):
+                self.project.all_plot_settings[index].update(copy.deepcopy(axis_values[which]))
+        for dataset, *dataset_values in self.dataset_changes:
+            for attr, value in dataset_values[which].items():
+                setattr(dataset, attr, value)
+        self.on_applied()
+
+    def redo(self) -> None:
+        self._apply(1)
+
+    def undo(self) -> None:
+        self._apply(0)
 
 
 class SetMaskedRowsCommand(QUndoCommand):

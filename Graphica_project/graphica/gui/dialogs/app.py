@@ -40,7 +40,7 @@ class PreferencesDialog(QDialog):
                  snap_to_grid_enabled=False, snap_grid_interval_px=10,
                  plugin_records=None, plugin_registration_errors=None, disabled_plugin_names=None,
                  default_style_template="", wheel_zoom_speed="normal", theme_color=DEFAULT_THEME_COLOR,
-                 on_check_plugin_updates=None, animations=True):
+                 on_check_plugin_updates=None, animations=True, ai_link_enabled=False, ai_scope="overview"):
         """plugin_records=None は一度も読み込んでいない(セーフモードなど)。空のリスト(1つも無い)とは区別して表示する。"""
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
@@ -49,7 +49,7 @@ class PreferencesDialog(QDialog):
         self.resize(480, 520)
 
         outer_layout = QVBoxLayout(self)
-        tabs = QTabWidget()
+        tabs = self.tabs = QTabWidget()
         outer_layout.addWidget(tabs)
 
         general_tab = QWidget()
@@ -252,6 +252,10 @@ class PreferencesDialog(QDialog):
         hook_errors_layout.addWidget(self.plugin_hook_errors_list)
         plugin_tab_layout.addWidget(hook_errors_group)
 
+        from graphica.gui.ai_link.preferences_page import AiPreferencesPage
+        self.ai_page = AiPreferencesPage(ai_link_enabled, ai_scope)
+        tabs.addTab(self.ai_page, tr("AI 連携"))
+
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                     QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self.accept)
@@ -439,6 +443,14 @@ class PreferencesDialog(QDialog):
             ),
         )
 
+    def show_page(self, page):
+        if page == "ai":
+            self.tabs.setCurrentWidget(self.ai_page)
+
+    def get_ai_link_settings(self):
+        """(受け付けるか, 見せる範囲)"""
+        return self.ai_page.is_enabled(), self.ai_page.scope()
+
     def get_settings(self):
         """(ダークモード, オートセーブの間隔(分、0 で無効), 言語, オートセーブ先(空なら既定),
         点のラベルの上限, グリッドへの吸着, グリッドの間隔(px))"""
@@ -446,6 +458,49 @@ class PreferencesDialog(QDialog):
         return (self.dark_mode_checkbox.isChecked(), self.autosave_spinbox.value(),
                 language_code, self._autosave_dir, self.point_label_max_spinbox.value(),
                 self.snap_to_grid_checkbox.isChecked(), self.snap_grid_interval_spinbox.value())
+
+
+class AiPermissionDialog(QDialog):
+    """AI がグラフの画像を求めたときに聞く。閉じる・Esc・Enter は「許可しない」(打鍵の途中に出ても許可にならない)。"""
+
+    ONCE = "once"
+    DOCUMENT = "document"
+    DENY = "deny"
+
+    def __init__(self, client_name, project_title, parent=None):
+        super().__init__(parent)
+        from graphica.core.i18n import tr
+        self.choice = self.DENY
+        self.setWindowTitle(tr("AI 連携"))
+        layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+        who = tr("AI({name})").format(name=client_name) if client_name else "AI"
+        self.message_label = QLabel(tr("{who} が「{title}」のグラフの画像を求めています。").format(
+            who=who, title=project_title))
+        # 名前は外から来るので、書式として読ませない
+        self.message_label.setTextFormat(Qt.TextFormat.PlainText)
+        note = QLabel(tr("許可すると、画面のグラフの画像が、その AI の会社のサーバーに送られます。"))
+        note.setProperty("hint", True)
+        for label in (self.message_label, note):
+            label.setWordWrap(True)
+            layout.addWidget(label)
+        row = QHBoxLayout()
+        row.addStretch()
+        self.once_button = QPushButton(tr("今回だけ許可"))
+        self.document_button = QPushButton(tr("このタブを閉じるまで許可"))
+        self.deny_button = QPushButton(tr("許可しない"))
+        for button, choice in ((self.once_button, self.ONCE), (self.document_button, self.DOCUMENT),
+                               (self.deny_button, self.DENY)):
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda _checked=False, c=choice: self._choose(c))
+            row.addWidget(button)
+        self.deny_button.setDefault(True)
+        self.deny_button.setFocus()
+        layout.addLayout(row)
+
+    def _choose(self, choice):
+        self.choice = choice
+        self.accept()
 
 
 class HelpDialog(QDialog):

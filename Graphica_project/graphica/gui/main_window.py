@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import types
 import sys
 import logging
+import secrets
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -326,6 +327,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # タブ名もこの値から作る(ProjectModel.current_filepath はオートセーブでも変わる)。
         self._current_project_path = None
         self._restored_unsaved = False  # オートセーブから復元し、まだ保存していない
+        # 開いている文書の印。同じタブに別のプロジェクトを開くと変わる(AI 連携の依頼と許可がどの文書のものか)
+        self.document_id = secrets.token_hex(16)
         # 直前に保存/読み込みした時点の内容のハッシュ(未保存の変更の判定)。None はファイルと対応していない
         self._saved_content_fingerprint = None
 
@@ -765,6 +768,15 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
     def redraw_appearance(self):
         return self._update_plot_appearance()
+
+    def refresh_after_look_change(self, datasets, axis_indices):
+        """軸の設定やデータセットの見た目をまとめて書き換えたあとに、画面の欄・ツリー・グラフを合わせる。"""
+        active = self.project.active_axis_index
+        if active in axis_indices and active < len(self.project.all_plot_settings):
+            self._apply_settings_to_ui_controls(self.project.all_plot_settings[active])
+        for dataset in datasets:
+            self.panels['dataset_tree'].refresh_dataset_in_panels(dataset)
+        self._update_plot(light=True)
 
     def pending_peak_guesses(self):
         return self._pending_peak_guesses

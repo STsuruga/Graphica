@@ -133,6 +133,15 @@ class AppHeader(QWidget):
         layout.addWidget(self.search_button)
         layout.addSpacing(10)
 
+        # AI 連携がオンの間だけ出る印。押すと環境設定の「AI 連携」が開く
+        self.ai_button = QPushButton("AI")
+        self.ai_button.setObjectName("header_ai_button")
+        self.ai_button.setToolTip(tr("AI のアプリからの操作を受け付けています(押すと設定を開きます)"))
+        self.ai_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.ai_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.ai_button.hide()
+        layout.addWidget(self.ai_button)
+
         self.mode_switch = ModeToggle()
         layout.addWidget(self.mode_switch)
         layout.addWidget(_separator())
