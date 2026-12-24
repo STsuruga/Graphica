@@ -6,6 +6,7 @@ from graphica.gui import notify
 from graphica.gui import motion
 from graphica.gui import dialog_dirs
 from graphica.gui import app_settings
+from graphica.core.bar_layout import as_new_bar
 from graphica.core.atomic_write import write_text_atomically
 from graphica.gui import theme
 from graphica.gui.builders import canvas_area
@@ -263,7 +264,7 @@ class ProjectIOMixin:
         self._on_load_plot_template(with_content=True)
 
     def _on_load_plot_template(self, *, with_content=False):
-        """書式テンプレートを今のプロジェクトに当てる。Undo はできない。
+        """書式テンプレートを今のプロジェクトに当てる(Undo 1回で戻せる)。
         with_content なら、題・軸ラベル・範囲など、測定ごとに違う設定も当てる。
 
         新しい形式(format_version あり)は、保存した順にサブプロットとデータセットへ繰り返し当てる(数が違ってもよい)。
@@ -294,6 +295,9 @@ class ProjectIOMixin:
             # 今の軸の欄の値を失わないように
             self.project.all_plot_settings[active] = self._gather_settings_from_ui()
 
+        axes_before = {index: dict(settings) for index, settings in enumerate(self.project.all_plot_settings)}
+        record = self.panels['axis_settings'].record_axis_changes
+
         if 'format_version' not in template_data:
             # 古い形式: 今の軸だけ
             settings = template_data.get('plot_settings', {})
@@ -303,6 +307,7 @@ class ProjectIOMixin:
                 **self._gather_settings_from_ui(),
                 **template_parts(settings, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)})
             self.project.all_plot_settings[active] = self._gather_settings_from_ui()
+            record(axes_before, "書式テンプレートの適用")
             self._update_plot_appearance()
             return True
 
@@ -318,10 +323,19 @@ class ProjectIOMixin:
                 self._apply_settings_to_ui_controls(merged)
 
         dataset_styles = template_data.get('dataset_styles') or []
+        dataset_changes = []
         if dataset_styles:
             for i, dataset in enumerate(self.project.datasets):
+                old = {attr: getattr(dataset, attr) for attr in STYLE_ATTRS}
                 _apply_dataset_style(dataset, dataset_styles[i % len(dataset_styles)], with_content)
+                changed = {attr: getattr(dataset, attr) for attr in STYLE_ATTRS if getattr(dataset, attr) != old[attr]}
+                if changed:
+                    old, changed = as_new_bar(dataset, {attr: old[attr] for attr in changed}, changed)
+                    for attr, value in changed.items():
+                        setattr(dataset, attr, value)
+                    dataset_changes.append((dataset, old, changed))
 
+        record(axes_before, "書式テンプレートの適用", dataset_changes=dataset_changes)
         self._update_plot()
         return True
 
