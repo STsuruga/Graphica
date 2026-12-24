@@ -793,6 +793,22 @@ TRANSLATIONS = {
         "The Y error is zero, negative or empty at {count} point(s) (X = {places}), so it cannot be used as a weight. "
         "Correct the errors, exclude those points, or fit without the Y errors.",
     "Y誤差の使い方": "Use of the Y errors",
+    "係数ごとに、初期値・固定・範囲を指定する": "Set initial values, fixed values and ranges",
+    "名前の数字はピークの番号(表の上から)。a: 高さ(フォークトは面積)、b: 中心、"
+    "c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。":
+        "The number in a name is the peak (from the top of the table). a: height (area for Voigt), b: center, "
+        "c and w: width (Gaussian c is the standard deviation, Lorentzian c the half width at half maximum, "
+        "w the full width at half maximum).",
+    "成分ごとの曲線も追加する": "Also add a curve for each component",
+    "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。":
+        "Besides the sum, adds a curve for each peak (with the baseline added) and the baseline.",
+    "ピーク {n}: 中心 {center}, 高さ {height}, 半値全幅 {fwhm}, 面積 {area}, 面積比 {percent}":
+        "Peak {n}: center {center}, height {height}, FWHM {fwhm}, area {area}, share of area {percent}",
+    "ピーク {n}": "Peak {n}",
+    "半値全幅": "FWHM",
+    "ベースライン": "Baseline",
+    "面積": "Area",
+    "面積比 (%)": "Share of area (%)",
     "計算で決める係数: {names}": "Coefficients to fit: {names}",
     "数として使う名前: {names}": "Names used as numbers: {names}",
     "べき乗は ^ ではなく ** と書きます(例: x**2)。": "Write powers with **, not ^ (example: x**2).",

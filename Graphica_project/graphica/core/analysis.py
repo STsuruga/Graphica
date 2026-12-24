@@ -532,6 +532,35 @@ _MULTI_PEAK_COMPONENT_TYPES: dict[str, dict[str, Any]] = {
 }
 
 
+def multi_peak_start(component_type: str, initial_guesses: list[dict[str, float]], baseline_type: str,
+                     y_data: Any = None) -> tuple[list[str], list[float]]:
+    """ピークの位置・高さ・半値全幅から決めた (係数の名前, 初期値)。"""
+    names: list[str] = []
+    values: list[float] = []
+    for i, guess in enumerate(initial_guesses, start=1):
+        height, center = float(guess['height']), float(guess['center'])
+        width = abs(float(guess.get('width') or 1.0)) or 1.0
+        names.extend(f"{name}{i}" for name in _MULTI_PEAK_COMPONENT_TYPES[component_type]['param_names'])
+        sigma = width / (2 * np.sqrt(2 * np.log(2)))
+        if component_type == 'gaussian':
+            values.extend([height, center, sigma])
+        elif component_type == 'lorentzian':
+            values.extend([height, center, width / 2])
+        elif component_type in ('pseudo_voigt_fwhm', 'pseudo_voigt'):
+            values.extend([height, center, width, 0.5])
+        else:
+            # 単峰のフォークトと同じ初期値の割り振り
+            values.extend([height * sigma * np.sqrt(2 * np.pi), center, sigma, width / 4])
+    lowest = float(np.nanmin(y_data)) if y_data is not None and len(y_data) else 0.0
+    if baseline_type == 'constant':
+        names.append('baseline_c')
+        values.append(lowest)
+    elif baseline_type == 'linear':
+        names.extend(['baseline_m', 'baseline_b'])
+        values.extend([0.0, lowest])
+    return names, values
+
+
 def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, initial_guesses: list[dict[str, float]],
                              baseline_type: str = 'constant', x_range: tuple[float, float] | None = None,
                              sigma: Any = None, p0_overrides: dict[str, float] | None = None,
@@ -560,38 +589,8 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
     n_component_params = len(component_param_names)
     n_components = len(initial_guesses)
 
-    params_info: list[str] = []
-    p0: list[float] = []
-    for i, guess in enumerate(initial_guesses, start=1):
-        height = float(guess['height'])
-        center = float(guess['center'])
-        width = float(guess.get('width') or 1.0) or 1.0
-        params_info.extend(f"{p}{i}" for p in component_param_names)
-        if component_type == 'gaussian':
-            p0.extend([height, center, width])
-        elif component_type == 'lorentzian':
-            # width は FWHM、c は HWHM
-            p0.extend([height, center, (width / 2) or 1.0])
-        elif component_type in ('pseudo_voigt_fwhm', 'pseudo_voigt'):
-            p0.extend([height, center, width, 0.5])
-        else:  # voigt
-            # 単峰のフォークトと同じ初期値の割り振り
-            sigma0 = (width / 2.355) or 1.0
-            gamma0 = (width / 4) or 1.0
-            amplitude0 = height * sigma0 * np.sqrt(2 * np.pi)
-            p0.extend([amplitude0, center, sigma0, gamma0])
-
-    baseline_func: Callable[..., Any] | None
-    if baseline_type == 'constant':
-        params_info.append('baseline_c')
-        p0.append(float(np.nanmin(y_data)))
-        baseline_func = _constant_baseline
-    elif baseline_type == 'linear':
-        params_info.extend(['baseline_m', 'baseline_b'])
-        p0.extend([0.0, float(np.nanmin(y_data))])
-        baseline_func = _linear_baseline
-    else:
-        baseline_func = None
+    params_info, p0 = multi_peak_start(component_type, initial_guesses, baseline_type, y_data)
+    baseline_func = {'constant': _constant_baseline, 'linear': _linear_baseline, 'none': None}[baseline_type]
 
     def fit_func(x: Any, *params: float) -> Any:
         total = np.zeros_like(np.asarray(x, dtype=float))
@@ -703,13 +702,14 @@ def multi_peak_fit_task(x_data: Any, y_data: Any, component_type: str, initial_g
                         baseline_type: str = 'constant', x_range: tuple[float, float] | None = None,
                         sigma: Any = None, p0_overrides: dict[str, float] | None = None,
                         fixed_params: dict[str, float] | None = None,
-                        bounds: dict[str, tuple[float, float]] | None = None,
+                        bounds: dict[str, tuple[float, float]] | None = None, absolute_sigma: bool = True,
                         report_progress: Callable[..., Any] | None = None,
                         is_cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
     """TaskRunner 用。fit_curve_task() と同じく進捗と中断は受け取るだけ。"""
     return calculate_multi_peak_fit(
         x_data, y_data, component_type, initial_guesses, baseline_type=baseline_type,
         x_range=x_range, sigma=sigma, p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds,
+        absolute_sigma=absolute_sigma,
     )
 
 

@@ -64,6 +64,11 @@ def describe_operation(provenance: dict[str, Any] | None) -> str:
         return f"カーブフィット({fit_type}{r2_text})"
     if operation == 'multi_peak_fit':
         return f"多峰分離フィット({params.get('component_type', '不明')} x{params.get('n_components', '?')})"
+    if operation == 'multi_peak_component':
+        component = params.get('component')
+        part = "ベースライン" if component == 'baseline' else f"ピーク{component}"
+        return (f"多峰分離フィット({params.get('component_type', '不明')} x{params.get('n_components', '?')})"
+                f"の{part}の計算")
     if operation == '2d_slice':
         start, end = params.get('start'), params.get('end')
         axis_labels: dict[Any, str] = {'x': 'X軸方向', 'y': 'Y軸方向', 'distance': '斜め方向'}
