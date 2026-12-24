@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from PySide6.QtCore import Qt, Signal
+from graphica.core import date_reading
 from graphica.core.dataset import column_key
 from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
@@ -103,6 +104,8 @@ class ColumnPreviewDialog(QDialog):
         self.file_path = file_path
         self.pasted_text = pasted_text
         self.current_df = df
+        # 読んだままの表。型の上書きはいつもここから変換する(変換した値をもう一度変換すると、値が失われる)
+        self._read_df = df
         self._read_columns = [column_key(c) for c in df.columns]
         # {元の列名: 付けた列名}。読み直しても、同じ名前の列があれば当て直す
         self.column_names = {}
@@ -120,6 +123,10 @@ class ColumnPreviewDialog(QDialog):
         self._numeric_table_note = ""
         # 見出しと列の数が合わないときの注意
         self._alignment_notes = []
+        # 自動で読んだ日付の列のうち、月と日の順番がはっきりしないもの {元の列名: DateReading}
+        self._unclear_dates = {}
+        self._type_notes = []
+        self._date_order_chosen = False
         # 左端にある、見出しの無い列の数。X/Y の初めの選択では飛ばす
         self._leading_unnamed_columns = 0
 
@@ -272,6 +279,10 @@ class ColumnPreviewDialog(QDialog):
         else:
             self.pasted_header_row_spinbox = None
 
+        date_form = QFormLayout()
+        self._add_date_order_row(date_form)
+        layout.addLayout(date_form)
+
         self.info_label = QLabel()
         self.info_label.setWordWrap(True)
         layout.addWidget(self.info_label)
@@ -326,6 +337,26 @@ class ColumnPreviewDialog(QDialog):
         form.addRow(self.unnamed_columns_label, self.unnamed_columns_combo)
         self.unnamed_columns_label.hide()
         self.unnamed_columns_combo.hide()
+
+    def _add_date_order_row(self, form):
+        """「03/04/2025」のように、月と日のどちらが先かを値から決められない列があるときだけ見せる欄。"""
+        self.date_order_label = QLabel("日付の順番")
+        self.date_order_combo = QComboBox()
+        self.date_order_combo.addItem(tr("月/日/年"), date_reading.MONTH_FIRST)
+        self.date_order_combo.addItem(tr("日/月/年"), date_reading.DAY_FIRST)
+        self.date_order_combo.setToolTip("「03/04/2025」のような日付の、月と日のどちらが先かを選びます")
+        self.date_order_combo.activated.connect(self._on_date_order_chosen)
+        form.addRow(self.date_order_label, self.date_order_combo)
+        self.date_order_label.hide()
+        self.date_order_combo.hide()
+
+    def _on_date_order_chosen(self, _index):
+        self._date_order_chosen = True
+        if self.is_csv:
+            self._reload_csv_preview()
+        else:
+            self._apply_type_overrides()
+            self._rebuild_preview_table()
 
     def _check_alignment(self, rows, header_row):
         self._alignment_notes = column_alignment.alignment_notes(rows, header_row, self.unnamed_columns_combo.currentData())
@@ -419,7 +450,7 @@ class ColumnPreviewDialog(QDialog):
 
     def _reload_csv_preview(self, *_args):
         """CSV の設定が変わったら読み直す。区切りが正規表現のことがあるので python エンジンで読む。"""
-        from graphica.gui.workers import (detect_header_row, parse_date_columns, read_delimited_text,
+        from graphica.gui.workers import (detect_header_row, read_date_columns, read_delimited_text,
                                           read_with_header_row, text_table_reader)
 
         encoding = self._resolve_csv_encoding()
@@ -458,7 +489,8 @@ class ColumnPreviewDialog(QDialog):
         else:
             self._check_alignment(rows, header_row)
         texts = new_df.copy(deep=False)
-        new_df = parse_date_columns(new_df)
+        new_df, unclear = read_date_columns(new_df, self.date_order_combo.currentData())
+        self._unclear_dates = {column_key(c): reading for c, reading in unclear.items()}
         self._date_columns = {column_key(c): (texts[c], new_df[c]) for c in new_df.columns
                               if new_df[c].dtype != texts[c].dtype}
         self._show_reloaded(new_df)
@@ -478,6 +510,7 @@ class ColumnPreviewDialog(QDialog):
 
     def _show_reloaded(self, df):
         """読み直した表に、付けた列名と列の型を当て直して見せる。"""
+        self._read_df = df
         self._read_columns = [column_key(c) for c in df.columns]
         names = list(self._read_columns)
         for index, original in enumerate(self._read_columns):
@@ -524,21 +557,60 @@ class ColumnPreviewDialog(QDialog):
 
     def _apply_type_overrides(self):
         """列の型の上書きを current_df に当てる。読み直した後も、同じ名前の列があれば当て直す。"""
-        originals = dict(zip((column_key(c) for c in self.current_df.columns), self._read_columns))
-        for col_name, override in self.type_overrides.items():
-            if col_name not in self.current_df.columns:
+        names = [column_key(c) for c in self.current_df.columns]
+        df = self._read_df.copy(deep=False)
+        df.columns = names
+        self._type_notes = []
+        unclear = {}
+        for index, (name, original) in enumerate(zip(names, self._read_columns)):
+            override = self.type_overrides.get(name)
+            if override is None:
+                if original in self._unclear_dates:
+                    unclear[name] = self._unclear_dates[original]
                 continue
-            values = self.current_df[col_name]
-            texts, dates = self._date_columns.get(originals[col_name], (values, values))
+            values = self._read_df.iloc[:, index]
+            texts, dates = self._date_columns.get(original, (values, values))
             try:
                 if override == "数値":
-                    self.current_df[col_name] = pd.to_numeric(texts, errors='coerce')
+                    converted = pd.to_numeric(texts, errors='coerce')
                 elif override == "文字列":
-                    self.current_df[col_name] = texts.astype(str)
-                elif override == "日付":
-                    self.current_df[col_name] = pd.to_datetime(dates, errors='coerce')
+                    converted = texts.astype(str)
+                elif pd.api.types.is_datetime64_any_dtype(dates):
+                    converted = dates
+                    if original in self._unclear_dates:
+                        unclear[name] = self._unclear_dates[original]
+                else:
+                    converted, reading = date_reading.as_dates(texts, self.date_order_combo.currentData())
+                    if reading.undecided:
+                        unclear[name] = reading
             except Exception as e:
-                logger.warning("列「%s」の型変換(%s)に失敗しました: %s", col_name, override, e)
+                logger.warning("列「%s」の型変換(%s)に失敗しました: %s", name, override, e)
+                continue
+            df.isetitem(index, converted)
+            if override != "文字列":
+                self._note_unreadable_values(name, override, texts, converted)
+        self.current_df = df
+        self._note_unclear_dates(unclear)
+
+    def _note_unreadable_values(self, name, kind, texts, converted):
+        lost = texts[texts.notna() & (texts.astype(str).str.strip() != "") & converted.isna()]
+        if not len(lost):
+            return
+        if kind == "日付":
+            note = tr("「{column}」には、日付として読めない値が {count} 個あります(「{example}」など)。空欄になります。")
+        else:
+            note = tr("「{column}」には、数値として読めない値が {count} 個あります(「{example}」など)。空欄になります。")
+        self._type_notes.append(note.format(column=name, count=len(lost), example=lost.iloc[0]))
+
+    def _note_unclear_dates(self, unclear):
+        undecided = {name: reading.undecided for name, reading in unclear.items() if reading.undecided}
+        if not self._date_order_chosen:
+            self._type_notes += [date_reading.undecided_note(name, example, self.date_order_combo.currentData())
+                                 for name, example in undecided.items()]
+        self._type_notes += [date_reading.mixed_note(name, reading.mixed)
+                             for name, reading in unclear.items() if reading.mixed]
+        self.date_order_label.setVisible(bool(undecided))
+        self.date_order_combo.setVisible(bool(undecided))
 
     def _rebuild_preview_table(self):
         df = self.current_df
@@ -555,8 +627,9 @@ class ColumnPreviewDialog(QDialog):
             lines.append(tr("1行目がすべて数値なので、見出しの行が無いデータとして読み込みました。\n"
                             "1行目を列名にするときは、「ヘッダー行」を 1 にしてください。"))
         self.info_label.setText("\n".join(lines))
-        self.alignment_label.setText("\n".join(self._alignment_notes))
-        self.alignment_label.setVisible(bool(self._alignment_notes))
+        notes = self._alignment_notes + self._type_notes
+        self.alignment_label.setText("\n".join(notes))
+        self.alignment_label.setVisible(bool(notes))
 
         preview_row_count = min(len(df), 20)
         self.table.clear()
@@ -628,6 +701,7 @@ class ColumnPreviewDialog(QDialog):
             self.type_overrides[name] = self.type_overrides.pop(current)
         names[index] = name
         self._set_columns(self.current_df, names)
+        self._apply_type_overrides()  # 注意の文の列名も変える
         selected = self.x_col_combo.currentIndex(), self.y_col_combo.currentIndex()
         self._rebuild_preview_table()
         self.x_col_combo.setCurrentIndex(selected[0])
@@ -673,6 +747,8 @@ class ColumnPreviewDialog(QDialog):
             if not self.unnamed_columns_combo.isHidden() and (
                     self.unnamed_columns_combo.currentData() != column_alignment.UNNAMED_FIRST):
                 settings["unnamed_columns"] = self.unnamed_columns_combo.currentData()
+        if not self.date_order_combo.isHidden() and self.date_order_combo.currentData() != date_reading.MONTH_FIRST:
+            settings["date_order"] = self.date_order_combo.currentData()
         names = {original: column_key(name)
                  for original, name in zip(self._read_columns, self.current_df.columns)
                  if column_key(name) != original}
