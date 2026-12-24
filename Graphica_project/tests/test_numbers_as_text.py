@@ -165,3 +165,14 @@ def test_grouped_numbers_stored_as_text_in_excel(tmp_path, qapp):
     dataset = Dataset(name="d", df=dialog.get_dataframe(), x_col_name="x", y_col_name="z", source_file=path,
                       source_sheet=book.active.title, source_read_settings=settings)
     assert read_source_table(dataset, settings)["z"].tolist() == [1234, 2345]
+
+
+def test_many_text_columns_do_not_fill_the_window(tmp_path, qapp):
+    """使う列の注意を先に、数を絞って出す。"""
+    names = [f"c{i}" for i in range(40)]
+    row = ";".join(["0,5"] * 40)
+    dialog = _preview(_file(tmp_path, ";".join(names) + f"\n{row}\n{row}\n"))
+    dialog.y_col_combo.setCurrentText("c30")
+    text = dialog.alignment_label.text()
+    assert "「c0」" in text and "「c30」" in text and "ほかの 37 列にも" in text
+    assert len(text.splitlines()) == 4
