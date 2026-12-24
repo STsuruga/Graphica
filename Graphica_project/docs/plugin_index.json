@@ -25,6 +25,11 @@
       "folder": "nmr",
       "name": "NMR Pack",
       "repo": "STsuruga/graphica-plugin-nmr"
+    },
+    {
+      "folder": "digitizer",
+      "name": "Graph Digitizer",
+      "repo": "STsuruga/graphica-plugin-digitizer"
     }
   ]
 }
