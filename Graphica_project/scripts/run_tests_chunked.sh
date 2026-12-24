@@ -132,6 +132,7 @@ run_chunk() {
   else
     set -- "$PYTEST_ENTRY" "$@"
   fi
+  GRAPHICA_FAILURE_LOG="$results/$index.failures" \
   python "$@" -q -p no:cacheprovider --continue-on-collection-errors --basetemp="$BASETEMP_ROOT/$index" \
     > "$results/$index.log" 2>&1
   rc=$?
@@ -172,6 +173,11 @@ while IFS="$(printf '\t')" read -r index cost name target; do
     if [ -n "$summary_line" ] && ! echo "$summary_line" | grep -qE "failed|error"; then
       echo "!!! WARN: $name exited rc=$rc after all tests already passed (likely a Qt/matplotlib interpreter-teardown crash, not a real test failure): $summary_line"
     else
+      # サマリーの前に落ちると、それまでの失敗の内容が出力に無い
+      if [ -z "$summary_line" ] && [ -f "$TMPDIR/results/$index.failures" ]; then
+        echo "!!! 落ちる前に失敗していたテスト:"
+        cat "$TMPDIR/results/$index.failures"
+      fi
       echo "!!! FAILED: $name (rc=$rc)"
       fail=1
     fi

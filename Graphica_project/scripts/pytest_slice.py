@@ -24,8 +24,22 @@ class _Slice:
         items[:] = items[start:end]
 
 
+class _FailureLog:
+    """失敗の内容をその場でファイルに残す。pytest がまとめて出すのは最後なので、途中でプロセスごと落ちると分からなくなる。"""
+
+    def __init__(self, path):
+        self.path = path
+
+    def pytest_runtest_logreport(self, report):
+        if report.failed:
+            with open(self.path, "a", encoding="utf-8") as f:
+                f.write(f"--- {report.nodeid} ({report.when})\n{report.longreprtext}\n")
+
+
 def main(argv):
     plugins = []
+    if os.environ.get("GRAPHICA_FAILURE_LOG"):
+        plugins.append(_FailureLog(os.environ["GRAPHICA_FAILURE_LOG"]))
     args = []
     for arg in argv:
         if arg.startswith("--graphica-slice="):
