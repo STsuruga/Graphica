@@ -6,6 +6,7 @@ import pandas as pd
 from dataclasses import dataclass, field, fields, MISSING
 from typing import Any
 
+from graphica.core.cell_values import decode_cells, encode_cells
 from graphica.core.marker_style import DEFAULT_MARKER_EDGE_WIDTH, MARKER_EDGE_SAME, MARKER_FILL_SOLID
 
 # 線種は短い記号('-')とコンボの表示名('solid')の両方で保存されている。保存値は書き換えず
@@ -425,11 +426,13 @@ class Dataset:
     def _df_to_dict(df: pd.DataFrame) -> dict:
         """dtype を保ったまま JSON にできる dict にする。
 
-        datetime64 は ISO 8601 の文字列(NaT は None)。float の NaN は json が NaN のまま往復する。
+        datetime64 と timedelta64 は ISO 8601 の文字列(NaT は None)。float の NaN は json が NaN のまま往復する。
+        日付などが混ざった文字の列は、値の種類を 'value_types' に残す(core/cell_values.py)。
         """
         # 辞書のキーは文字列にする(JSON はどのみち文字列にし、数値と混ざると並べ替えられない)
         dtypes = {column_key(col): str(dtype) for col, dtype in df.dtypes.items()}
         data = {}
+        value_types = {}
         for col in df.columns:
             series = df[col]
             if pd.api.types.is_datetime64_any_dtype(series):
@@ -437,23 +440,51 @@ class Dataset:
                     None if pd.isna(v) else pd.Timestamp(v).isoformat()
                     for v in series
                 ]
+            elif pd.api.types.is_timedelta64_dtype(series):
+                data[column_key(col)] = [None if pd.isna(v) else pd.Timedelta(v).isoformat() for v in series]
             else:
-                data[column_key(col)] = series.tolist()
-        return {
+                try:
+                    values, marks = encode_cells(series.tolist())
+                except TypeError as e:
+                    raise TypeError(f"列「{col}」に、保存できない種類の値({e})があります。") from e
+                data[column_key(col)] = values
+                if marks:
+                    value_types[column_key(col)] = marks
+        index, index_marks = encode_cells(df.index)
+        result = {
             'columns': list(df.columns),
-            'index': list(df.index),
+            'index': index,
             'index_dtype': str(df.index.dtype),
             'data': data,
             'dtypes': dtypes,
         }
+        # 使わない表のファイルは今までと同じ中身にする
+        if value_types:
+            result['value_types'] = value_types
+        if index_marks:
+            result['index_value_types'] = index_marks
+        return result
+
+    @staticmethod
+    def _dates_from_text(values: list[Any], dtype_str: str, index: Any) -> pd.Series:
+        dtype = pd.api.types.pandas_dtype(dtype_str)
+        if isinstance(dtype, pd.DatetimeTZDtype):
+            # 夏時間のある地域では、行ごとに UTC との差が違う
+            return pd.to_datetime(pd.Series(values, index=index, dtype=object), utc=True, format='ISO8601').astype(dtype)
+        if dtype == np.dtype('datetime64[ns]'):
+            # 書式を決めずに読むと、1 秒未満のある行とない行が混ざった列で失敗する
+            return pd.to_datetime(pd.Series(values, index=index), format='ISO8601')
+        # ns で表せない年(2262 年より後など)を含むことがある
+        return pd.Series(np.array(['NaT' if v is None else v for v in values], dtype=dtype), index=index)
 
     @staticmethod
     def _df_from_dict(d: dict) -> pd.DataFrame:
         """_df_to_dict() の逆。"""
         columns = d.get('columns', [])
-        index = d.get('index', [])
+        index = decode_cells(d.get('index', []), d.get('index_value_types', {}))
         data = d.get('data', {})
         dtypes = d.get('dtypes', {})
+        value_types = d.get('value_types', {})
         index_dtype = d.get('index_dtype')
 
         df = pd.DataFrame(index=index)
@@ -467,15 +498,19 @@ class Dataset:
             # 数値の列名で保存したファイルは、columns には数値、data のキーには文字列で入っている
             col_data = data.get(col, data.get(column_key(col), []))
             dtype_str = dtypes.get(col, dtypes.get(column_key(col)))
-            if dtype_str and dtype_str.startswith('datetime64'):
-                series = pd.to_datetime(pd.Series(col_data, index=index))
+            marks = value_types.get(column_key(col))
+            if marks:
+                # 型を任せると、日付だけの列が日付型に、欠測だけの列が数値に変わる
+                series = pd.Series(decode_cells(col_data, marks), index=df.index, dtype=object)
+            elif dtype_str and dtype_str.startswith('datetime64'):
+                series = Dataset._dates_from_text(col_data, dtype_str, df.index)
             else:
-                series = pd.Series(col_data, index=index)
-                if dtype_str:
-                    try:
-                        series = series.astype(dtype_str)
-                    except (TypeError, ValueError):
-                        pass
+                series = pd.Series(col_data, index=df.index)
+            if dtype_str and not dtype_str.startswith('datetime64'):
+                try:
+                    series = series.astype(dtype_str)
+                except (TypeError, ValueError):
+                    pass
             # 数値の列名のまま足していくと、pandas が 1.5 の後の 2 を 2.0 にするので、文字列にしてから入れる
             df[column_key(col)] = series
         if columns:
