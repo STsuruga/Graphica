@@ -68,12 +68,12 @@ def _problems_entry(fit, excluded_points):
             **({'excluded_points': int(excluded_points)} if excluded_points else {})}
 
 
-def _fingerprints(source, weighted):
+def fingerprints_of(source, weighted):
     """計算に使うデータの指紋。フィットを始めるときに取る(計算の間に変わることがある)。"""
     return [source_fingerprint(source, ('x', 'y', 'y_err') if weighted else ('x', 'y'))]
 
 
-def _excluded_points(dataset):
+def count_excluded_points(dataset):
     """除外してある行の数。フィットを始めるときに数える(計算の間に変わることがある)。"""
     return len(dataset.df) - len(dataset.visible_df)
 
@@ -227,7 +227,7 @@ def format_fit_result_text(fit_result):
     return problem_text(fit_result) + _fit_summary_text(fit_result, fit_type_label(fit_result))
 
 
-def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
+def dataset_from_fit(source, fit, fit_type, custom_formula, sigma, x_range,
                  p0_overrides, fixed_params, bounds, band_type, loss, operation, excluded_points=0, fingerprints=None):
     """フィット結果から「Fit (元の名前)」のデータセットを作る。GUI に触れないのでワーカーからも呼べる。"""
     fit_result = build_fit_result_dict(
@@ -264,7 +264,7 @@ def batch_fit_worker(datasets, fit_type, custom_formula, weighting, x_range,
         if report_progress is not None:
             report_progress(i, total, dataset.name)
         sigma = dataset.y_err_data if weighting else None
-        excluded_points = _excluded_points(dataset)
+        excluded_points = count_excluded_points(dataset)
         try:
             fit = calculate_curve_fit(
                 dataset.x_data, dataset.y_data, fit_type, custom_formula=custom_formula,
@@ -274,9 +274,9 @@ def batch_fit_worker(datasets, fit_type, custom_formula, weighting, x_range,
         except Exception as e:
             results.append({'source_name': dataset.name, 'fit_dataset': None, 'error': str(e)})
             continue
-        fit_dataset, _ = _fit_dataset(dataset, fit, fit_type, custom_formula, sigma, x_range,
+        fit_dataset, _ = dataset_from_fit(dataset, fit, fit_type, custom_formula, sigma, x_range,
                                       p0_overrides, fixed_params, bounds, band_type, loss, 'batch_curve_fit', excluded_points,
-                                      _fingerprints(dataset, sigma is not None))
+                                      fingerprints_of(dataset, sigma is not None))
         results.append({'source_name': dataset.name, 'fit_dataset': fit_dataset, 'error': None})
     return results
 
@@ -297,7 +297,8 @@ FIT_RESULT_WINDOW = "fit"
 FIT_RUNNER = "fit_runner"
 BATCH_FIT_RUNNER = "batch_fit_runner"
 MULTI_PEAK_FIT_RUNNER = "multi_peak_fit_runner"
-RUNNER_NAMES = (FIT_RUNNER, BATCH_FIT_RUNNER, MULTI_PEAK_FIT_RUNNER)
+RECALCULATION_RUNNER = "recalculation_runner"  # operations/recalculation.py
+RUNNER_NAMES = (FIT_RUNNER, BATCH_FIT_RUNNER, MULTI_PEAK_FIT_RUNNER, RECALCULATION_RUNNER)
 
 _BUSY_TITLE = "実行中"
 _FIT_BUSY_TEXT = "別のフィット処理が実行中です。完了までお待ちください。"
@@ -315,12 +316,12 @@ def _show_result(op, title, text, csv_data, residual_x, residual_y):
         title, text, op.parent, csv_data=csv_data, residual_x=residual_x, residual_y=residual_y))
 
 
-def _ensure_idle(op, runner_name, text):
+def ensure_idle(op, runner_name, text):
     if op.state.runners.get(runner_name) is not None:
         op.stop_with_information(text, title=_BUSY_TITLE)
 
 
-def _finish_runner(op, runner_name):
+def finish_runner(op, runner_name):
     runner = op.state.runners.get(runner_name)
     if runner is not None:
         runner.wait()
@@ -333,7 +334,7 @@ def _finish_runner(op, runner_name):
 def fit_current_dataset(op):
     """設定はダイアログで集め、計算はバックグラウンドで行う。"""
     source = op.current_dataset()
-    _ensure_idle(op, FIT_RUNNER, _FIT_BUSY_TEXT)
+    ensure_idle(op, FIT_RUNNER, _FIT_BUSY_TEXT)
     x_data, y_data = source.x_data, source.y_data
     numeric_x = op.as_numbers(source, "x")
     x_min = float(np.min(numeric_x)) if len(numeric_x) else None
@@ -343,8 +344,8 @@ def fit_current_dataset(op):
     if fit_type is None:
         op.stop()
     sigma = source.y_err_data if weighting else None
-    excluded_points = _excluded_points(source)
-    fingerprints = _fingerprints(source, sigma is not None)
+    excluded_points = count_excluded_points(source)
+    fingerprints = fingerprints_of(source, sigma is not None)
 
     runner = TaskRunner(
         fit_curve_task, x_data, y_data, fit_type, custom_formula=custom_formula,
@@ -362,7 +363,7 @@ def fit_current_dataset(op):
 
 
 def _finish_fit_runner(op):
-    _finish_runner(op, FIT_RUNNER)
+    finish_runner(op, FIT_RUNNER)
     op.host.set_fit_button_enabled(True)
 
 
@@ -374,7 +375,7 @@ def _on_fit_failed(op, error_message):
 def _on_fit_succeeded(op, source, fit_type, custom_formula, sigma, x_range,
                       p0_overrides, fixed_params, bounds, band_type, loss, fit, excluded_points=0, fingerprints=None):
     _finish_fit_runner(op)
-    dataset, text = _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
+    dataset, text = dataset_from_fit(source, fit, fit_type, custom_formula, sigma, x_range,
                                  p0_overrides, fixed_params, bounds, band_type, loss, 'curve_fit', excluded_points,
                                  fingerprints)
     op.host.add_derived_dataset(dataset, source, op.title)
@@ -389,7 +390,7 @@ def batch_fit_selected(op):
     """選択中の各データセットに同じ設定でフィットする。結果はまとめて足し、描き直しは1回だけ。"""
     parent = op.parent
     selected = op.selected_datasets(at_least=2, message="2つ以上のデータセットを選択してください。")
-    _ensure_idle(op, BATCH_FIT_RUNNER, "別のバッチフィット処理が実行中です。完了までお待ちください。")
+    ensure_idle(op, BATCH_FIT_RUNNER, "別のバッチフィット処理が実行中です。完了までお待ちください。")
     (fit_type, custom_formula, weighting, x_range,
      p0_overrides, fixed_params, bounds, band_type, loss) = FitDialog.get_fit_type(parent)
     if fit_type is None:
@@ -414,7 +415,7 @@ def batch_fit_selected(op):
 
 
 def _finish_batch_runner(op, progress):
-    _finish_runner(op, BATCH_FIT_RUNNER)
+    finish_runner(op, BATCH_FIT_RUNNER)
     progress.close()
 
 
@@ -452,7 +453,7 @@ def multi_peak_fit_current_dataset(op):
     (OK でもキャンセルでも)置いた初期値は消し、配置モードも抜ける。
     """
     source = op.current_dataset()
-    _ensure_idle(op, MULTI_PEAK_FIT_RUNNER, _FIT_BUSY_TEXT)
+    ensure_idle(op, MULTI_PEAK_FIT_RUNNER, _FIT_BUSY_TEXT)
     x_data, y_data = source.x_data, source.y_data
     component_type, baseline_type, initial_guesses, options = MultiPeakFitDialog.get_multi_peak_fit_settings(
         op.parent, x_data=x_data, y_data=y_data, initial_guesses=op.host.pending_peak_guesses(),
@@ -464,8 +465,8 @@ def multi_peak_fit_current_dataset(op):
     weighting = options.get('weighting', False)
     sigma = source.y_err_data if weighting else None
     settings = {key: options.get(key) for key in ('x_range', 'p0_overrides', 'fixed_params', 'bounds')}
-    conditions = dict(settings, weighted=sigma is not None, excluded_points=_excluded_points(source))
-    fingerprints = _fingerprints(source, sigma is not None)
+    conditions = dict(settings, weighted=sigma is not None, excluded_points=count_excluded_points(source))
+    fingerprints = fingerprints_of(source, sigma is not None)
 
     runner = TaskRunner(multi_peak_fit_task, x_data, y_data, component_type, initial_guesses,
                         baseline_type=baseline_type, sigma=sigma, absolute_sigma=weighting != 'relative', **settings)
@@ -478,7 +479,7 @@ def multi_peak_fit_current_dataset(op):
 
 
 def _finish_multi_peak_runner(op):
-    _finish_runner(op, MULTI_PEAK_FIT_RUNNER)
+    finish_runner(op, MULTI_PEAK_FIT_RUNNER)
     op.host.set_multi_peak_fit_button_enabled(True)
 
 
@@ -509,24 +510,29 @@ def _component_datasets(source, fit_result, x, fingerprints=None):
     return datasets
 
 
-def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components, fingerprints=None):
-    _finish_multi_peak_runner(op)
+def multi_peak_datasets(source, fit, conditions, add_components, fingerprints=None):
+    """合計の曲線と、add_components なら成分ごとの曲線・ベースライン。"""
     fit_result = build_multi_peak_fit_result_dict(fit, source_dataset=source, **conditions)
-    text = format_fit_result_text(fit_result)
-
     datasets = [Dataset(
         name=f"MultiPeakFit ({source.name})",
         df=pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']}),
         x_col_name='x_fit', y_col_name='y_fit',
         color=source.color, linestyle='--', marker='None', linewidth=source.linewidth,
         use_secondary_y=source.use_secondary_y, subplot_target=source.subplot_target,
-        fit_info=text, fit_result=fit_result,
+        fit_info=format_fit_result_text(fit_result), fit_result=fit_result,
         provenance=build_provenance('multi_peak_fit', fit_result, [source], fingerprints=fingerprints),
     )]
     if add_components:
         datasets += _component_datasets(source, fit_result, fit['x_fit'], fingerprints)
+    return datasets
+
+
+def _on_multi_peak_fit_succeeded(op, source, fit, conditions, add_components, fingerprints=None):
+    _finish_multi_peak_runner(op)
+    datasets = multi_peak_datasets(source, fit, conditions, add_components, fingerprints)
+    fit_result = datasets[0].fit_result
     op.host.add_derived_datasets(datasets, source, op.title)
-    _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), text, _csv_table(fit_result),
+    _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), datasets[0].fit_info, _csv_table(fit_result),
                  fit['x_data_used'], fit['residuals'])
 
 

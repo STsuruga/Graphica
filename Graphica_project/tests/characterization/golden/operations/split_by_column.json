@@ -605,6 +605,7 @@
       {
        "x": "1:9c8d5b8930a9e6c2",
        "y": "1:013c0ed7d65a5bd0",
+       "y_err": "1:7918367bbed57bd3",
        "column:grp": "1:e19f0f6bb0a58ca1"
       }
      ],
@@ -806,6 +807,7 @@
       {
        "x": "1:9c8d5b8930a9e6c2",
        "y": "1:013c0ed7d65a5bd0",
+       "y_err": "1:7918367bbed57bd3",
        "column:grp": "1:e19f0f6bb0a58ca1"
       }
      ],

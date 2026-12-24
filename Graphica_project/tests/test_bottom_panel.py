@@ -13,7 +13,7 @@ from graphica.core.analysis import calculate_curve_fit, evaluate_saved_fit
 from graphica.core.dataset import Dataset
 from graphica.gui import theme, ui_mode
 from graphica.gui.data_table_model import DatasetTableModel, fit_result_for
-from graphica.gui.datasets.operations.fitting import _fit_dataset
+from graphica.gui.datasets.operations.fitting import dataset_from_fit
 from graphica.gui.shell import bottom_panel
 from test_main_app_window import _make_isolated_main_app_window
 
@@ -35,7 +35,7 @@ def _dataset(name="d", n=10, **attrs):
 
 def _linear_fit_of(source):
     fit = calculate_curve_fit(source.x_data, source.y_data, "線形")
-    fit_dataset, _text = _fit_dataset(source, fit, "線形", None, None, None, None, None, None, None,
+    fit_dataset, _text = dataset_from_fit(source, fit, "線形", None, None, None, None, None, None, None,
                                       "linear", "curve_fit")
     return fit_dataset
 

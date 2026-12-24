@@ -41,6 +41,8 @@ def arrange_property_docks(app):
 
     app.inspector = Inspector()
     app.inspector_target = TargetHeader()
+    app.inspector_target.recalculate_button.clicked.connect(
+        lambda: app.fitting.recalculate(app.property_panel.shown_dataset()))
     properties_page = QWidget()
     properties_page.setObjectName("inspector_page")
     properties_layout = QVBoxLayout(properties_page)

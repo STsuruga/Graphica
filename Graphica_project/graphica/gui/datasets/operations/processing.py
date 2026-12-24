@@ -1,6 +1,7 @@
 """データセットのデータ処理(規格化・平滑化・ベースライン補正・積分・リサンプリング・データセット間の演算など)の本体。
 
 列を数に直すのは op.as_numbers() / op.valid_points() で、文字の列ならその処理の題で知らせて止める。
+新しいデータセットの中身は op.derive() で作る(計算そのものは calculations.py の表。計算し直すときも同じ表を使う)。
 データセットを足す操作は op.add() で Undo できる追加にする(Undo の名前はその処理の題)。
 """
 import logging
@@ -10,20 +11,13 @@ import pandas as pd
 from PySide6.QtWidgets import QMessageBox
 
 from graphica.gui import notify
-from graphica.core.data_fingerprint import named_column
-from graphica.core.provenance import build_provenance
-from graphica.core.analysis import (calculate_savgol,
-                           calculate_baseline_als, calculate_baseline_polynomial,
-                           calculate_baseline_rubberband, calculate_baseline_manual,
-                           calculate_interval_integral_of_each_sweep, calculate_cumulative_integral,
-                           calculate_average_duplicate_x,
-                           calculate_zscore_outliers, calculate_iqr_outliers,
-                           calculate_resample_to_grid, calculate_histogram, calculate_kde, calculate_error_propagation,
-                           calculate_cross_correlation_alignment, split_dataframe_by_column)
+from graphica.core.analysis import (calculate_interval_integral_of_each_sweep, calculate_iqr_outliers,
+                                    calculate_zscore_outliers)
 from graphica.core.i18n import tr
 from graphica.core.dataset import Dataset
 from graphica.core.safe_eval import safe_eval_column_formula
-from graphica.core.sweeps import for_each_sweep, rising_sweeps
+from graphica.core.sweeps import rising_sweeps
+from graphica.gui.datasets.operations.calculations import errors_can_propagate, provenance_of, split_groups
 from graphica.gui.datasets.operations.runner import Operation
 from graphica.gui.dialogs import (ResultDialog, ColumnCalculatorDialog, DatasetArithmeticDialog, NormalizeDatasetDialog, SavGolDialog, BaselineCorrectionDialog, IntervalIntegralDialog, CumulativeIntegralDialog,
                          ResampleDatasetDialog, DuplicateXDialog, RowFilterDialog, OutlierDetectionDialog,
@@ -47,73 +41,8 @@ def arithmetic(op):
     operation, output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
-    xa = op.as_numbers(ds_a, "x")
-    ya = op.as_numbers(ds_a, "y")
-    xb = op.as_numbers(ds_b, "x")
-    yb = op.as_numbers(ds_b, "y")
-
-    # 誤差は A・B の両方に誤差列があるときだけ伝播させる(片方だけだと不完全で誤解を招く)。
-    # 誤差列は x_data/y_data と行が対応しているので、同じ絞り込みをそのまま掛けられる。
-    err_a_full = ds_a.y_err_data
-    err_b_full = ds_b.y_err_data
-    propagate_errors = err_a_full is not None and err_b_full is not None
-    if propagate_errors:
-        err_a_full = np.asarray(err_a_full, dtype=float)
-        err_b_full = np.asarray(err_b_full, dtype=float)
-
-    valid_a = ~(np.isnan(xa) | np.isnan(ya))
-    valid_b = ~(np.isnan(xb) | np.isnan(yb))
-    xa, ya = xa[valid_a], ya[valid_a]
-    xb, yb = xb[valid_b], yb[valid_b]
-    if propagate_errors:
-        err_a_full = err_a_full[valid_a]
-        err_b_full = err_b_full[valid_b]
-
-    if len(xa) == 0 or len(xb) == 0:
-        op.stop_with_warning("有効なデータ点がありません。")
-
-    lo, hi = max(np.min(xa), np.min(xb)), min(np.max(xa), np.max(xb))
-    if lo > hi:
-        op.stop_with_warning("2つのデータセットのX軸の範囲が重なっていないため演算できません。")
-
-    mask = (xa >= lo) & (xa <= hi)
-    xa_sub, ya_sub = xa[mask], ya[mask]
-    if propagate_errors:
-        err_a_sub = err_a_full[mask]
-    if len(xa_sub) == 0:
-        op.stop_with_warning("重なる範囲にA側のデータ点がありません。")
-
-    order_b = np.argsort(xb)
-    yb_interp = np.interp(xa_sub, xb[order_b], yb[order_b])
-    if propagate_errors:
-        err_b_interp = np.interp(xa_sub, xb[order_b], err_b_full[order_b])
-
-    if operation == "A - B":
-        result = ya_sub - yb_interp
-    elif operation == "B - A":
-        result = yb_interp - ya_sub
-    elif operation == "A + B":
-        result = ya_sub + yb_interp
-    elif operation == "A × B":
-        result = ya_sub * yb_interp
-    elif operation == "A ÷ B":
-        with np.errstate(divide='ignore', invalid='ignore'):
-            result = ya_sub / yb_interp
-    else:  # "B ÷ A"
-        with np.errstate(divide='ignore', invalid='ignore'):
-            result = yb_interp / ya_sub
-
-    result_data = {'x': xa_sub, 'y': result}
-    if propagate_errors:
-        result_data['y_err'] = calculate_error_propagation(operation, ya_sub, err_a_sub, yb_interp, err_b_interp)
-    op.add_and_report(Dataset(
-        name=output_name, df=pd.DataFrame(result_data), x_col_name='x', y_col_name='y',
-        y_err_col_name='y_err' if propagate_errors else None,
-        provenance=build_provenance(
-            'arithmetic', {'operation_symbol': operation, 'error_propagated': propagate_errors}, [ds_a, ds_b],
-            columns=('x', 'y', 'y_err') if propagate_errors else ('x', 'y'),
-        ),
-    ))
+    params = {'operation_symbol': operation, 'error_propagated': errors_can_propagate(ds_a, ds_b)}
+    op.add_and_report(Dataset(output_name, **op.derive('arithmetic', params, [ds_a, ds_b])))
 
 
 def align(op):
@@ -125,67 +54,23 @@ def align(op):
     output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
-    xa = op.as_numbers(ds_a, "x")
-    ya = op.as_numbers(ds_a, "y")
-    xb = op.as_numbers(ds_b, "x")
-    yb = op.as_numbers(ds_b, "y")
-
-    result = op.calculate(lambda: calculate_cross_correlation_alignment(xa, ya, xb, yb))
-
-    shift = result['shift']
-    valid_b = ~(np.isnan(xb) | np.isnan(yb))
-    op.add(Dataset(
-        name=output_name, df=pd.DataFrame({'x': xb[valid_b] + shift, 'y': yb[valid_b]}), x_col_name='x', y_col_name='y',
-        provenance=build_provenance(
-            'xaxis_alignment', {'shift': shift, 'grid_step': result['grid_step']}, [ds_a, ds_b],
-        ),
-    ))
-    op.status(f"「{output_name}」を追加しました(シフト量: {shift:+.4g})", 4000)
+    made = op.derive('xaxis_alignment', {}, [ds_a, ds_b])
+    op.add(Dataset(output_name, **made))
+    op.status(f"「{output_name}」を追加しました(シフト量: {made['provenance']['params']['shift']:+.4g})", 4000)
 
 
 def mean_and_sd(op):
-    """
-    選んだ2件以上を、X が重なる範囲の共通の格子へ線形補間し、点ごとの平均と標本標準偏差(ddof=1)を
-    誤差列付きの新しいデータセットにする。格子の点数は最も点の多いデータセットに合わせる。
-    """
+    """選んだ2件以上の、点ごとの平均と標準偏差を、誤差列付きの新しいデータセットにする。"""
     selected = op.selected_datasets(
         at_least=2, message="平均±SDの生成には、データセットを2つ以上選択してください。")
-
-    x_arrays, y_arrays = [], []
-    for ds in selected:
-        x, y = op.valid_points(ds)
-        if len(x) < 2:
-            op.stop_with_warning(f"「{ds.name}」に有効なデータ点が不足しています(最低2点必要)。")
-        x_arrays.append(x)
-        y_arrays.append(y)
-
-    x_min = max(float(np.min(x)) for x in x_arrays)
-    x_max = min(float(np.max(x)) for x in x_arrays)
-    if x_min >= x_max:
-        op.stop_with_warning("選択したデータセット間でX軸の範囲が重なっていません。")
-
-    num_points = max(len(x) for x in x_arrays)
-    common_x = np.linspace(x_min, x_max, num_points)
-
-    resampled = []
-    for x, y in zip(x_arrays, y_arrays):
-        resampled.append(op.calculate(
-            lambda x=x, y=y: calculate_resample_to_grid(x, y, common_x, method='linear', extrapolate=False)))
-    stacked = np.vstack(resampled)  # (データセット数, num_points)
-
-    mean_y = np.nanmean(stacked, axis=0)
-    std_y = np.nanstd(stacked, axis=0, ddof=1)
+    made = op.derive('mean_sd', {}, selected)
 
     default_name = f"{selected[0].name} 他{len(selected) - 1}件の平均±SD"
     output_name, ok = notify.get_text(op.parent, op.title, "出力データセット名:", text=default_name)
     if not ok or not output_name.strip():
         op.stop()
 
-    op.add_and_report(Dataset(
-        name=output_name.strip(), df=pd.DataFrame({'x': common_x, 'y_mean': mean_y, 'y_sd': std_y}),
-        x_col_name='x', y_col_name='y_mean', y_err_col_name='y_sd',
-        provenance=build_provenance('mean_sd', {'method': 'linear', 'n_source': len(selected)}, selected),
-    ))
+    op.add_and_report(Dataset(output_name.strip(), **made))
 
 
 def normalize(op):
@@ -200,28 +85,8 @@ def normalize(op):
     mode, reference_x, output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
-    if mode == NormalizeDatasetDialog.MODE_MAX:
-        reference_value = float(np.max(y_data))
-    else:
-        if reference_x < x_min or reference_x > x_max:
-            op.stop_with_warning(
-                f"指定されたX値 ({reference_x}) がデータセットのX軸範囲 "
-                f"({x_min} 〜 {x_max}) の外にあるため、規格化できません。"
-            )
-        order = np.argsort(x_data)
-        reference_value = float(np.interp(reference_x, x_data[order], y_data[order]))
-
-    if abs(reference_value) < 1e-12:
-        op.stop_with_warning("基準値が0に近すぎるため、規格化できません。")
-
-    op.add_and_report(Dataset(
-        name=output_name, df=pd.DataFrame({'x': x_data, 'y': y_data / reference_value}), x_col_name='x', y_col_name='y',
-        provenance=build_provenance(
-            'normalize',
-            {'mode': mode, 'reference_x': reference_x, 'reference_value': reference_value},
-            [original_dataset],
-        ),
-    ))
+    params = {'mode': mode, 'reference_x': reference_x}
+    op.add_and_report(Dataset(output_name, **op.derive('normalize', params, [original_dataset])))
 
 
 def savgol_smooth(op):
@@ -235,51 +100,8 @@ def savgol_smooth(op):
     window_length, polyorder, deriv, output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
-    x_sorted, y_result = op.calculate(
-        lambda: for_each_sweep(x_data, y_data, lambda x, y: calculate_savgol(x, y, window_length, polyorder, deriv=deriv)))
-
-    op.add_and_report(Dataset(
-        name=output_name, df=pd.DataFrame({'x': x_sorted, 'y': y_result}), x_col_name='x', y_col_name='y',
-        provenance=build_provenance(
-            'savgol', {'window_length': window_length, 'polyorder': polyorder, 'deriv': deriv}, [original_dataset],
-        ),
-    ))
-
-
-def _baseline(method, params, x_data, y_data):
-    if method == "als":
-        return calculate_baseline_als(x_data, y_data, **params)
-    if method == "polynomial":
-        return calculate_baseline_polynomial(x_data, y_data, **params)
-    if method == "rubberband":
-        return calculate_baseline_rubberband(x_data, y_data)
-    # "manual": アンカー点は自由記入のテキストで来るので、ここで数に直す(書式の誤りも同じ警告で出す)
-    anchor_text = params["anchor_x_text"]
-    try:
-        anchor_x = [float(token) for token in anchor_text.replace("\n", ",").split(",") if token.strip()]
-    except ValueError:
-        raise ValueError("アンカー点のX座標は数値をカンマ区切りで入力してください。") from None
-    return calculate_baseline_manual(x_data, y_data, anchor_x=anchor_x, method=params["method"])
-
-
-def _baseline_of_each_sweep(method, params, x_data, y_data):
-    """X が往復するデータは区間ごとに引く。CV の帰りのようにピークが下向きの区間は、上側から引く。"""
-    def one_sweep(x, y):
-        if len(x) == len(x_data) or method == "manual" or not _peaks_point_down(x, y):
-            return _baseline(method, params, x, y)
-        x, baseline, corrected = _baseline(method, params, x, -y)
-        return x, -baseline, -corrected
-
-    return for_each_sweep(x_data, y_data, one_sweep)
-
-
-def _peaks_point_down(x, y):
-    """両端を結ぶ直線から見て、真ん中の値が上寄りなら、突き出ているのは下側。x は昇順。"""
-    ends = max(1, len(y) // 20)
-    line = np.interp(x, [x[0], x[-1]], [np.median(y[:ends]), np.median(y[-ends:])])
-    rest = y - line
-    middle = np.median(rest)
-    return middle - rest.min() > rest.max() - middle
+    params = {'window_length': window_length, 'polyorder': polyorder, 'deriv': deriv}
+    op.add_and_report(Dataset(output_name, **op.derive('savgol', params, [original_dataset])))
 
 
 def baseline_correction(op):
@@ -296,21 +118,14 @@ def baseline_correction(op):
     method, params, output_name, add_baseline_dataset = dialog.get_settings()
     op.require_output_name(output_name)
 
-    x_sorted, baseline, corrected = op.calculate(
-        lambda: _baseline_of_each_sweep(method, params, x_data, y_data))
-
+    operation = f'baseline_{method}'
+    corrected = Dataset(output_name, **op.derive(operation, dict(params), [original_dataset]))
     # ベースライン曲線も足すときは、補正したものと合わせて Undo 1回分にする
     with op.host.undo_macro(op.title, enabled=add_baseline_dataset):
-        op.add(Dataset(
-            name=output_name, df=pd.DataFrame({'x': x_sorted, 'y': corrected}), x_col_name='x', y_col_name='y',
-            provenance=build_provenance(f'baseline_{method}', dict(params), [original_dataset]),
-        ))
+        op.add(corrected)
         if add_baseline_dataset:
-            op.add(Dataset(
-                name=f"{output_name}_baseline", df=pd.DataFrame({'x': x_sorted, 'y': baseline}),
-                x_col_name='x', y_col_name='y',
-                provenance=build_provenance(f'baseline_{method}', dict(params, output='baseline'), [original_dataset]),
-            ))
+            op.add(Dataset(f"{output_name}_baseline", **op.derive(
+                operation, dict(params, output='baseline'), [original_dataset])))
     op.status(f"「{output_name}」を追加しました", 3000)
 
 
@@ -378,13 +193,7 @@ def cumulative_integral(op):
     method, output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
-    result = op.calculate(lambda: calculate_cumulative_integral(x_data, y_data, method=method))
-
-    op.add_and_report(Dataset(
-        name=output_name, df=pd.DataFrame({'x': result['x_used'], 'y': result['y_cumulative']}),
-        x_col_name='x', y_col_name='y',
-        provenance=build_provenance('cumulative_integral', {'method': method}, [original_dataset]),
-    ))
+    op.add_and_report(Dataset(output_name, **op.derive('cumulative_integral', {'method': method}, [original_dataset])))
 
 
 def split_by_column(op):
@@ -405,15 +214,7 @@ def split_by_column(op):
     if not ok or not split_col:
         op.stop()
 
-    # 分けた表は行番号が振り直されるので、除外した行の印を列にして一緒に分ける
-    excluded_col = "excluded"
-    while excluded_col in columns:
-        excluded_col += "_"
-    marked = original_dataset.df.assign(
-        **{excluded_col: original_dataset.df.index.isin(original_dataset.masked_row_indices)})
-    result = op.calculate(lambda: split_dataframe_by_column(marked, split_col))
-
-    groups = result['groups']
+    groups, n_dropped = op.calculate(lambda: split_groups(original_dataset, split_col))
     if len(groups) < 2:
         op.stop_with_information(
             f"列「{split_col}」の値は{len(groups)}種類しかないため、"
@@ -437,27 +238,16 @@ def split_by_column(op):
     target_folder = host.target_folder_for_new_dataset()
 
     with host.batched_undo_group(f"列「{split_col}」で系列に分割 ({len(groups)}件)"):
-        for i, (label, sub_df) in enumerate(groups):
-            excluded = sub_df.pop(excluded_col)
+        for i, (label, attributes) in enumerate(groups):
+            params = {'split_column': split_col, 'group_value': label}
             new_dataset = Dataset(
-                name=f"{original_dataset.name} ({label})",
-                df=sub_df,
-                x_col_name=original_dataset.x_col_name,
-                y_col_name=original_dataset.y_col_name,
-                x_err_col_name=original_dataset.x_err_col_name,
-                y_err_col_name=original_dataset.y_err_col_name,
-                masked_row_indices=sub_df.index[excluded].tolist(),
-                color=color_cycle[i % len(color_cycle)],
-                provenance=build_provenance(
-                    'split_by_column', {'split_column': split_col, 'group_value': label}, [original_dataset],
-                    columns=('x', 'y', named_column(split_col)),
-                ),
-            )
+                f"{original_dataset.name} ({label})", color=color_cycle[i % len(color_cycle)],
+                provenance=provenance_of('split_by_column', params, [original_dataset]), **attributes)
             host.add_dataset_with_undo(new_dataset, target_folder, description=f"「{new_dataset.name}」の追加")
 
     message = f"列「{split_col}」の値で{len(groups)}件の系列に分割しました"
-    if result['n_dropped']:
-        message += f"(「{split_col}」が空の{result['n_dropped']}行は除外)"
+    if n_dropped:
+        message += f"(「{split_col}」が空の{n_dropped}行は除外)"
     op.status(message, 5000)
 
 
@@ -477,6 +267,7 @@ def resample(op):
     source, params, method, extrapolate, output_name = dialog.get_settings()
     op.require_output_name(output_name)
 
+    sources, grid = [original_dataset], None
     if source == "dataset":
         target_dataset_name = params["dataset_name"]
         target_dataset = next(
@@ -485,39 +276,15 @@ def resample(op):
         )
         if target_dataset is None:
             op.stop_with_warning("リサンプリング先のデータセットを選択してください。")
-        target_x = op.as_numbers(target_dataset, "x")
-        target_x = target_x[~np.isnan(target_x)]
-        if len(target_x) == 0:
-            op.stop_with_warning(f"「{target_dataset_name}」に有効なX値がありません。")
+        sources.append(target_dataset)
     else:  # "linspace"
         start, stop, num_points = params["start"], params["stop"], params["num_points"]
         if start == stop:
             op.stop_with_warning("開始Xと終了Xが同じ値です。")
-        target_x = np.linspace(start, stop, num_points)
+        grid = np.linspace(start, stop, num_points)
 
-    result_y = op.calculate(lambda: calculate_resample_to_grid(
-        x_data, y_data, target_x, method=method, extrapolate=extrapolate))
-
-    # 選んだ格子の並び順をそのまま使う(並べ替えない)
-    provenance_sources = [original_dataset] + ([target_dataset] if source == "dataset" else [])
-    op.add_and_report(Dataset(
-        name=output_name, df=pd.DataFrame({'x': target_x, 'y': result_y}), x_col_name='x', y_col_name='y',
-        provenance=build_provenance(
-            'resample', {'source': source, 'method': method, 'extrapolate': extrapolate}, provenance_sources,
-        ),
-    ))
-
-
-def _histogram_or_kde_result(settings, column_data):
-    if settings['mode'] == 'histogram':
-        result = calculate_histogram(column_data, bins=settings['bins'], density=settings['density'])
-        result_df = pd.DataFrame({'x': result['bin_centers'], 'y': result['counts']})
-        params = {'column': settings['column'], 'bins': settings['bins'], 'density': settings['density']}
-        return result_df, params, 'Bar'
-    result = calculate_kde(column_data, n_points=settings['n_points'])
-    result_df = pd.DataFrame({'x': result['x_grid'], 'y': result['density']})
-    params = {'column': settings['column'], 'n_points': settings['n_points']}
-    return result_df, params, 'Line'
+    params = {'source': source, 'method': method, 'extrapolate': extrapolate}
+    op.add_and_report(Dataset(output_name, **op.derive('resample', params, sources, grid)))
 
 
 def histogram_or_kde(op):
@@ -533,15 +300,10 @@ def histogram_or_kde(op):
     settings = dialog.get_settings()
     op.require_output_name(settings['output_name'])
 
-    column_data = original_dataset.visible_df[settings['column']]
-    result_df, params, plot_type = op.calculate(lambda: _histogram_or_kde_result(settings, column_data))
-
-    op.add_and_report(Dataset(
-        name=settings['output_name'], df=result_df, x_col_name='x', y_col_name='y',
-        plot_type=plot_type,
-        provenance=build_provenance(settings['mode'], params, [original_dataset],
-                                    columns=(named_column(settings['column']),)),
-    ))
+    histogram = settings['mode'] == 'histogram'
+    params = {key: settings[key] for key in (('column', 'bins', 'density') if histogram else ('column', 'n_points'))}
+    op.add_and_report(Dataset(settings['output_name'], plot_type='Bar' if histogram else 'Line',
+                              **op.derive(settings['mode'], params, [original_dataset])))
 
 
 def detect_duplicate_x(op):
@@ -560,19 +322,7 @@ def detect_duplicate_x(op):
 
     if mode == "average":
         op.require_output_name(output_name)
-        x_data = op.as_numbers(original_dataset, "x")
-        y_data = op.as_numbers(original_dataset, "y")
-        result = op.calculate(lambda: calculate_average_duplicate_x(x_data, y_data))
-        op.add_and_report(Dataset(
-            name=output_name, df=pd.DataFrame({'x': result['x_used'], 'y': result['y_averaged']}),
-            x_col_name='x', y_col_name='y',
-            provenance=build_provenance(
-                'average_duplicate_x',
-                {'n_duplicate_groups': result['n_duplicate_groups'],
-                 'n_points_in': result['n_points_in'], 'n_points_out': result['n_points_out']},
-                [original_dataset],
-            ),
-        ))
+        op.add_and_report(Dataset(output_name, **op.derive('average_duplicate_x', {}, [original_dataset])))
     else:  # "remove"
         to_mask_indices = original_dataset.df.index[original_dataset.df[x_col].duplicated(keep='first')].tolist()
         old_masked = list(original_dataset.masked_row_indices)
