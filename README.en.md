@@ -65,9 +65,6 @@ data to a finished figure stays in one place. Free and open source (MIT), for Wi
 - Project files (`.gra`, JSON; the older `.graphica` name still opens) that keep data, folders and plot settings
 - Undo/redo, autosave with multiple generations, crash recovery, and a prompt before closing with unsaved changes
 - Plugins that add importers, exporters, processing steps, fit functions, panels and plot types
-- AI integration (off by default): ask Claude, Gemini or Codex, in words, to change the look of the open graph. Turn it on
-  in **Preferences** > **AI Integration**, which also gives the text to register Graphica in your AI app. What the AI sees is
-  sent to the company that runs it; Graphica shows only names, counts and ranges unless you allow an image of the graph
 
 ## Download and install
 
