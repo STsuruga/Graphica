@@ -51,6 +51,8 @@ class TabPluginContext(PluginContext):
         return self._app.selected_datasets()
 
     def add_dataset(self, dataset, description=None):
+        if dataset.plot_type == 'Bar':
+            dataset.bar_width_from_spacing = True
         self._start_pending_undo_group()
         self._app.add_dataset_with_undo(
             dataset, description=description or f"[{self._plugin_name}] データセットの追加"

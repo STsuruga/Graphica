@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from graphica.core.axis_settings import Y_AUTOSCALE_MARGIN, axis_inverted, axis_setting, manual_axis_range
-from graphica.core.bar_layout import BAR_WIDTH, side_by_side_bars
+from graphica.core.bar_layout import BAR_WIDTH, side_by_side_bars, single_bar_width
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE, legend_text
 from graphica.core.i18n import tr
 from graphica.core.marker_style import (
@@ -135,9 +135,9 @@ def _single_color_scatter(ax_var: str, ds: "Dataset") -> str:
             f"color={color!r}, alpha={ds.alpha!r}, label={legend_text(ds)!r}{_kwargs_text(style)})")
 
 
-def _emit_bars(lines: list[str], ax_var: str, ds: "Dataset", kwargs: str, slot: tuple[float, float] | None) -> None:
-    """棒を描く。slot は、同じ X の棒と並べるときの (X のずらし, 幅)。"""
-    offset, width = slot or (0.0, BAR_WIDTH)
+def _emit_bars(lines: list[str], ax_var: str, ds: "Dataset", kwargs: str, slot: tuple[float, float]) -> None:
+    """棒を描く。slot は (X のずらし, 幅)。"""
+    offset, width = slot
     lines.append(f"bars = {ax_var}.bar(x, y, {float(width)!r}, {kwargs})")
     if offset:
         lines.append("for bar in bars:")
@@ -146,7 +146,7 @@ def _emit_bars(lines: list[str], ax_var: str, ds: "Dataset", kwargs: str, slot: 
 
 
 def _emit_dataset_plot_call(lines: list[str], ax_var: str, ds: "Dataset", mappable_var: str | None = None,
-                            bar_slot: tuple[float, float] | None = None) -> bool:
+                            bar_slot: tuple[float, float] = (0.0, BAR_WIDTH)) -> bool:
     """1次元の系列を描く呼び出しを書く。カラーバー用の mappable を mappable_var に入れたら True。"""
     kwargs = f"color={ds.color!r}, alpha={ds.alpha!r}, label={legend_text(ds)!r}"
     plot_type = ds.plot_type
@@ -414,7 +414,8 @@ def generate_python_script(project: "ProjectModel", view_limits: dict[int, dict[
             # 2D マップがある軸ではカラーバーを譲る(mesh{N} を上書きしないよう変数名も分ける)
             wants_colorbar = ds.subplot_target not in axes_with_2d
             scatter_mesh_var = f'scatter_mesh{ds.subplot_target}' if wants_colorbar else None
-            slot = bar_slots[ds.subplot_target].get(ds.dataset_id)
+            slot = (bar_slots[ds.subplot_target].get(ds.dataset_id)
+                    or (0.0, single_bar_width(ds, x_kinds[ds.subplot_target] == 'category')))
             if _emit_dataset_plot_call(lines, ax_var, ds, mappable_var=scatter_mesh_var, bar_slot=slot):
                 mesh_var_by_axis[ds.subplot_target] = scatter_mesh_var
         lines.append('')

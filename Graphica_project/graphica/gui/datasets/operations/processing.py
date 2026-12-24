@@ -538,7 +538,7 @@ def histogram_or_kde(op):
 
     op.add_and_report(Dataset(
         name=settings['output_name'], df=result_df, x_col_name='x', y_col_name='y',
-        plot_type=plot_type,
+        plot_type=plot_type, bar_width_from_spacing=plot_type == 'Bar',
         provenance=build_provenance(settings['mode'], params, [original_dataset],
                                     columns=(named_column(settings['column']),)),
     ))

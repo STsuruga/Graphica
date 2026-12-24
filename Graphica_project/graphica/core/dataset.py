@@ -270,6 +270,8 @@ class Dataset:
     grid_resolution: list | None = field(default=None)
     # 点が欠けた格子で、欠けた所だけを空ける。False は全体を補間し直す(前の版で作ったマップの見た目)
     grid_keep_gaps: bool = field(default=False)
+    # 棒の幅を X の間隔に合わせる。False は幅 0.8(前の版で作った棒の見た目)
+    bar_width_from_spacing: bool = field(default=False)
     # vmin / vmax が None ならデータの最小・最大
     colormap: str = field(default='viridis')
     vmin: float | None = field(default=None)

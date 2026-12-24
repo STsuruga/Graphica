@@ -2,6 +2,9 @@ import copy
 import logging
 from PySide6.QtGui import QUndoCommand
 from typing import TYPE_CHECKING, Any, Callable
+
+from graphica.core.bar_layout import as_new_bar
+
 if TYPE_CHECKING:
     from graphica.core.dataset import Dataset
     from graphica.models.project import ProjectModel
@@ -125,8 +128,7 @@ class SetDatasetPropertiesCommand(QUndoCommand):
         """old_values / new_values は {属性名: 値}。on_applied は適用後の再描画など(GUI 側の仕事)。"""
         super().__init__(description)
         self.dataset = dataset
-        self.old_values = old_values
-        self.new_values = new_values
+        self.old_values, self.new_values = as_new_bar(dataset, old_values, new_values)
         self.on_applied = on_applied
 
     def redo(self) -> None:
@@ -150,7 +152,7 @@ class ChangeLookCommand(QUndoCommand):
         super().__init__(description)
         self.project = project
         self.axis_changes = axis_changes
-        self.dataset_changes = dataset_changes
+        self.dataset_changes = [(dataset, *as_new_bar(dataset, old, new)) for dataset, old, new in dataset_changes]
         self.on_applied = on_applied
 
     def _apply(self, which: int) -> None:

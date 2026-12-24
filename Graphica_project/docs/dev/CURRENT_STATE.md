@@ -105,6 +105,8 @@
   テンプレートはこの設定を変えない。
 - **並べた棒**(V-45、決定 d6)は `core/bar_layout.py` で場所を決め、`canvas.bar_slots` に入る。`data_to_display()` / `display_to_data()` が
   そのずらしも扱う。C-504 の残り(積み上げ・横棒)は除外のまま。
+- **棒の幅は新しい棒だけ X の間隔の8割**(V-4C): `Dataset.bar_width_from_spacing` の既定は False(古いファイルの幅 0.8 のまま)。種類を棒に
+  変えたとき(`bar_layout.as_new_bar`、変更のコマンドが呼ぶ)、ヒストグラム、プラグインが足した棒で True にする。
 - **Python スクリプト**(V-47)は、同じに描けないものがあれば断る。データの描き方を足したら、`tests/test_script_matches_screen.py` に
   図を1つ足すか、`_unsupported_in_dataset` に断る条件を足す。
 - **プラグイン API 2.4**(V-49、#175): `ctx.set_x_axis_inverted()`。NMR パック(P-310)が使えるのは、これが入った版の公開後。
