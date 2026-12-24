@@ -276,7 +276,9 @@ def test_operation(app_env, modal_log, normalizer, name):
     modal_log.accept_defaults()
     for kind, answer in SCRIPTED_ANSWERS.get(name, ()):
         modal_log.respond_to(kind, answer)
-    recorder.check(f"operations/{name}", run_case(tab, modal_log, action), normalizer)
+    # 1つの山に4つの成分を当てるので谷が平らで、機械が違うと共分散が 2e-5 ほど動く
+    rel_tol = 1e-4 if name == "multi_peak_fit" else recorder.NUMERIC_REL_TOL
+    recorder.check(f"operations/{name}", run_case(tab, modal_log, action), normalizer, rel_tol=rel_tol)
 
 
 # --- 転送 ---

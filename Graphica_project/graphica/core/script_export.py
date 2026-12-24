@@ -1,14 +1,20 @@
 """プロジェクトを matplotlib だけで動くスクリプトにする。GUI には依存しない。
 
 再現するのはデータ、組み込みの種類、2D マップ、色・線・マーカー、タイトル・軸ラベル・範囲・対数軸・凡例・グリッド・
-第2Y軸まで。グラデーション・ウォーターフォール・誤差・注釈などは対象外(生成したスクリプトの先頭にも書く)。
-プラグインの種類はスクリプトに持ち出せないので Line で代わりに出す。
+第2Y軸まで。データの見え方が画面と変わるもの(誤差・注釈・プラグインの種類など)が図にあれば、黙って省かずに
+UnsupportedInScript で断る。文字のフォントや目盛の間隔のような細部だけは、違うまま出す(スクリプトの先頭に書く)。
 """
 
-from graphica.core.axis_settings import axis_inverted, axis_setting, manual_axis_range
+import numpy as np
+import pandas as pd
+
+from graphica.core.axis_settings import Y_AUTOSCALE_MARGIN, axis_inverted, axis_setting, manual_axis_range
+from graphica.core.bar_layout import BAR_WIDTH, side_by_side_bars
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE, legend_text
+from graphica.core.i18n import tr
 from graphica.core.marker_style import (
     MARKER_EDGE_COLOR, line_marker_kwargs, mapped_scatter_marker_kwargs, scatter_marker_kwargs)
+from graphica.core.unit_conversion import X_AXIS_UNIT_NONE
 from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from graphica.core.dataset import Dataset
@@ -26,20 +32,95 @@ def _to_native(value: Any) -> Any:
 
 
 def _format_array_literal(values: Any) -> str:
-    """数値のリストのリテラル。NaN は repr すると未定義の nan になるので float('nan') と書く。"""
+    """数値のリストのリテラル。NaN と無限大は repr すると未定義の nan / inf になるので float('nan') と書く。"""
     parts = []
     for v in values:
         v = _to_native(v)
-        if isinstance(v, float) and v != v:  # NaN
-            parts.append("float('nan')")
+        if isinstance(v, float) and not np.isfinite(v):
+            parts.append(f"float('{v}')")
         else:
             parts.append(repr(v))
     return "[" + ", ".join(parts) + "]"
 
 
-# 組み込みの種類(これ以外はプラグインのもの)
-_BUILTIN_PLOT_TYPES = ('Line', 'Scatter', 'Line+Scatter', 'Area', 'Bar', 'Step',
+# 出力できる種類。Density Scatter は scipy が要り、プラグインの種類はスクリプトに持ち出せない
+_SUPPORTED_PLOT_TYPES = ('Line', 'Scatter', 'Line+Scatter', 'Area', 'Bar', 'Step',
                        COLOR_BY_COLUMN_PLOT_TYPE)
+
+
+class UnsupportedInScript(ValueError):
+    """図に、スクリプトでは再現できないものがある。reasons は画面に出す説明の一覧。"""
+
+    def __init__(self, reasons: list[str]) -> None:
+        super().__init__("\n".join(reasons))
+        self.reasons = reasons
+
+
+def _unsupported_in_dataset(ds: "Dataset") -> list[str]:
+    if ds.data_kind == '2d_grid':
+        return []
+    has_errors = ds.x_err_data is not None or ds.y_err_data is not None
+    has_band = bool(ds.fit_band_display) and {'y_lower', 'y_upper'} <= set(ds.df.columns)
+    has_missing = bool(pd.isna(ds.x_data).any() or pd.isna(ds.y_data).any())
+    checks = [
+        (ds.plot_type not in _SUPPORTED_PLOT_TYPES, tr("グラフの種類") + f" ({ds.plot_type})"),
+        (has_errors, tr("誤差")),
+        (ds.gradient_enabled and ds.plot_type in ('Line', 'Line+Scatter', 'Area'), tr("グラデーション")),
+        (ds.waterfall_enabled, tr("ウォーターフォール")),
+        (ds.smoothing and ds.plot_type in ('Line', 'Line+Scatter'), tr("見た目だけなめらかに")),
+        (has_band, tr("フィットの帯")),
+        (ds.show_point_labels, tr("点のラベル")),
+        (ds.nan_policy != 'gap' and has_missing, tr("欠損値の補い方")),
+    ]
+    return [name for found, name in checks if found]
+
+
+def unsupported_in_script(project: "ProjectModel") -> list[str]:
+    """図にあって、スクリプトでは画面と同じに描けないもの。空ならそのまま出力できる。"""
+    settings_list = project.all_plot_settings or [{}]
+    count = _subplot_count(project, settings_list)
+    reasons = []
+    for ds in project.datasets:
+        if ds.visible and ds.subplot_target < count:
+            names = _unsupported_in_dataset(ds)
+            if names:
+                reasons.append(f"「{ds.name}」: " + "、".join(names))
+    if any(axis_setting(settings, 'annotations') for settings in settings_list[:count]):
+        reasons.append(tr("注釈"))
+    if any(_has_unit_axis(settings) for settings in settings_list[:count]):
+        reasons.append(tr("単位を変換した上側の X 軸"))
+    if project.panel_labels_enabled:
+        reasons.append(tr("パネルのラベル (a), (b), …"))
+    return reasons
+
+
+def _has_unit_axis(settings: dict[str, Any]) -> bool:
+    source = axis_setting(settings, 'x_secondary_axis_source_unit')
+    target = axis_setting(settings, 'x_secondary_axis_target_unit')
+    return X_AXIS_UNIT_NONE not in (source, target) and source != target
+
+
+def _subplot_count(project: "ProjectModel", settings_list: list[dict[str, Any]]) -> int:
+    if project.layout_mode == 'free':
+        return len(settings_list)
+    return (project.layout_rows or 1) * (project.layout_cols or 1)
+
+
+def _x_kind(datasets: list["Dataset"]) -> str:
+    """サブプロットの X の種類。画面(record_x_axis_kind)と同じ決め方。"""
+    columns = [ds.df[ds.x_col_name] for ds in datasets if ds.data_kind != '2d_grid']
+    if any(pd.api.types.is_datetime64_any_dtype(column) for column in columns):
+        return 'date'
+    return 'number' if all(pd.api.types.is_numeric_dtype(column) for column in columns) else 'category'
+
+
+def _x_literal(ds: "Dataset", kind: str) -> str:
+    if kind == 'category':
+        return f"np.array({[str(value) for value in ds.x_data]!r})"
+    if pd.api.types.is_datetime64_any_dtype(ds.x_data):
+        times = np.datetime_as_string(np.asarray(ds.x_data, dtype='datetime64[ns]')).tolist()
+        return f"np.array({times!r}, dtype='datetime64[ns]')"
+    return f"np.array({_format_array_literal(list(ds.x_data))})"
 
 
 def _kwargs_text(kwargs: dict[str, Any]) -> str:
@@ -54,19 +135,23 @@ def _single_color_scatter(ax_var: str, ds: "Dataset") -> str:
             f"color={color!r}, alpha={ds.alpha!r}, label={legend_text(ds)!r}{_kwargs_text(style)})")
 
 
-def _emit_dataset_plot_call(lines: list[str], ax_var: str, ds: "Dataset", mappable_var: str | None = None) -> bool:
+def _emit_bars(lines: list[str], ax_var: str, ds: "Dataset", kwargs: str, slot: tuple[float, float] | None) -> None:
+    """棒を描く。slot は、同じ X の棒と並べるときの (X のずらし, 幅)。"""
+    offset, width = slot or (0.0, BAR_WIDTH)
+    lines.append(f"bars = {ax_var}.bar(x, y, {float(width)!r}, {kwargs})")
+    if offset:
+        lines.append("for bar in bars:")
+        lines.append(f"    bar.set_x(bar.get_x() + {float(offset)!r})")
+        lines.append(f"    {ax_var}.update_datalim(bar.get_bbox().get_points())")
+
+
+def _emit_dataset_plot_call(lines: list[str], ax_var: str, ds: "Dataset", mappable_var: str | None = None,
+                            bar_slot: tuple[float, float] | None = None) -> bool:
     """1次元の系列を描く呼び出しを書く。カラーバー用の mappable を mappable_var に入れたら True。"""
     kwargs = f"color={ds.color!r}, alpha={ds.alpha!r}, label={legend_text(ds)!r}"
-    plot_type = ds.plot_type if ds.plot_type in _BUILTIN_PLOT_TYPES else None
-
-    if plot_type is None:
-        lines.append(
-            f"# plot_type {ds.plot_type!r} はプラグイン依存のため、Lineとして代替出力しています"
-        )
-        plot_type = 'Line'
+    plot_type = ds.plot_type
 
     if plot_type == COLOR_BY_COLUMN_PLOT_TYPE:
-        # scipy を使わない matplotlib だけの呼び出しなので、そのまま再現できる(Density Scatter は Line で代わりに出す)
         z_values = ds.z_data
         if z_values is None or len(z_values) != len(ds.x_data):
             lines.append(
@@ -100,10 +185,11 @@ def _emit_dataset_plot_call(lines: list[str], ax_var: str, ds: "Dataset", mappab
             f"marker={ds.marker!r}, markersize={ds.markersize!r}, {kwargs}{_kwargs_text(line_marker_kwargs(ds))})"
         )
     elif plot_type == 'Area':
-        lines.append(f"{ax_var}.fill_between(x, y, 0, color={ds.color!r}, alpha={ds.alpha!r} * 0.4, label={legend_text(ds)!r})")
+        lines.append(f"area = {ax_var}.fill_between(x, y, 0, color={ds.color!r}, alpha={ds.alpha!r} * 0.4, label={legend_text(ds)!r})")
+        lines.append("area.sticky_edges.y.append(0)")
         lines.append(f"{ax_var}.plot(x, y, linestyle={ds.linestyle!r}, linewidth={ds.linewidth!r}, color={ds.color!r}, alpha={ds.alpha!r})")
     elif plot_type == 'Bar':
-        lines.append(f"{ax_var}.bar(x, y, {kwargs})")
+        _emit_bars(lines, ax_var, ds, kwargs, bar_slot)
     elif plot_type == 'Step':
         lines.append(f"{ax_var}.plot(x, y, drawstyle='steps-post', linestyle={ds.linestyle!r}, linewidth={ds.linewidth!r}, {kwargs})")
     return False
@@ -130,8 +216,12 @@ def _emit_2d_dataset_plot_call(lines: list[str], ax_var: str, mesh_var: str, ds:
     lines.append(f"z = np.array([{z_rows}])")
 
     mode = ds.map_display_mode if ds.map_display_mode in _VALID_MAP_DISPLAY_MODES else 'heatmap'
-    vmin_kw = f", vmin={_to_native(ds.vmin)!r}" if ds.vmin is not None else ""
-    vmax_kw = f", vmax={_to_native(ds.vmax)!r}" if ds.vmax is not None else ""
+    # 省略すると、塗りの等高線の色の範囲がデータではなく区切りの値から決まり、画面と変わる
+    has_values = bool(np.any(~np.isnan(z_grid)))
+    vmin = ds.vmin if ds.vmin is not None or not has_values else np.nanmin(z_grid)
+    vmax = ds.vmax if ds.vmax is not None or not has_values else np.nanmax(z_grid)
+    vmin_kw = f", vmin={_to_native(vmin)!r}" if vmin is not None else ""
+    vmax_kw = f", vmax={_to_native(vmax)!r}" if vmax is not None else ""
     has_mappable = False
 
     if mode in ('heatmap', 'heatmap_contour'):
@@ -148,17 +238,23 @@ def _emit_2d_dataset_plot_call(lines: list[str], ax_var: str, mesh_var: str, ds:
         has_mappable = True
     if mode in ('contour', 'heatmap_contour'):
         lines.append(
-            f"{ax_var}.contour(x, y, z, levels={ds.contour_levels!r}, colors={ds.color!r}, "
+            f"contours = {ax_var}.contour(x, y, z, levels={ds.contour_levels!r}, colors={ds.color!r}, "
             f"alpha={ds.alpha!r}, linewidths={ds.linewidth!r})"
         )
+        lines.append("contours.sticky_edges.y.extend([y.min(), y.max()])")
     return has_mappable
 
 
-def _emit_range_and_direction(lines: list[str], ax_var: str, settings: dict[str, Any], axis_key: str) -> None:
+def _emit_range_and_direction(lines: list[str], ax_var: str, settings: dict[str, Any], axis_key: str,
+                              is_category_x: bool = False) -> None:
     """画面と同じ判定(manual_axis_range / axis_inverted)で範囲と向きを書く。"""
     which = 'x' if axis_key == 'x' else 'y'
     manual = manual_axis_range(settings, axis_key)
-    if manual is not None:
+    if (which == 'x' and is_category_x) or axis_setting(settings, f'{axis_key}_autoscale'):
+        lines.append(f"{ax_var}.autoscale(enable=True, axis={which!r}, tight=True)")
+        if which == 'y' and axis_setting(settings, 'y_autoscale_margin'):
+            lines.append(f"{ax_var}.set_ymargin({Y_AUTOSCALE_MARGIN!r})")
+    elif manual is not None:
         lines.append(f"{ax_var}.set_{which}lim({manual[0]!r}, {manual[1]!r})")
     if axis_inverted(settings, axis_key):
         lines.append(f"{ax_var}.invert_{which}axis()")
@@ -177,28 +273,47 @@ def _emit_secondary_y_calls(lines: list[str], ax_var: str, settings: dict[str, A
         lines.append(f"{ax_var}.tick_params(axis='y', which='both', right={ticks_visible!r}, labelright={labels_visible!r})")
 
 
-def _emit_appearance_calls(lines: list[str], ax_var: str, settings: dict[str, Any], mesh_var: str | None = None) -> None:
+def _emit_legend(lines: list[str], ax_var: str, settings: dict[str, Any], secondary_var: str | None) -> None:
+    """第2Y軸の系列も1つの凡例にまとめ、並びと位置も画面に合わせる。"""
+    arguments = []
+    order = axis_setting(settings, 'legend_order')
+    if secondary_var or order:
+        lines.append(f"handles, labels = {ax_var}.get_legend_handles_labels()")
+        if secondary_var:
+            lines.append(f"more_handles, more_labels = {secondary_var}.get_legend_handles_labels()")
+            lines.append("handles, labels = handles + more_handles, labels + more_labels")
+        if order:
+            lines.append(f"order = {list(order)!r}")
+            lines.append("places = sorted(range(len(labels)), "
+                         "key=lambda i: order.index(labels[i]) if labels[i] in order else len(order))")
+            lines.append("handles, labels = [handles[i] for i in places], [labels[i] for i in places]")
+        arguments += ["handles", "labels"]
+    location = axis_setting(settings, 'legend_position') or axis_setting(settings, 'legend_loc')
+    if location != 'best':
+        arguments.append(f"loc={location if isinstance(location, (str, int)) else tuple(location)!r}")
+    if axis_setting(settings, 'legend_columns') != 1:
+        arguments.append(f"ncols={int(axis_setting(settings, 'legend_columns'))}")
+    if not axis_setting(settings, 'legend_frame_visible'):
+        arguments.append("frameon=False")
+    lines.append(f"{ax_var}.legend({', '.join(arguments)})")
+
+
+def _emit_appearance_calls(lines: list[str], ax_var: str, settings: dict[str, Any], mesh_var: str | None = None,
+                           is_category_x: bool = False) -> None:
     if axis_setting(settings, 'title'):
         lines.append(f"{ax_var}.set_title({settings['title']!r})")
     if axis_setting(settings, 'x_label') and axis_setting(settings, 'x_label_visible'):
         lines.append(f"{ax_var}.set_xlabel({settings['x_label']!r})")
     if axis_setting(settings, 'y_label') and axis_setting(settings, 'y_label_visible'):
         lines.append(f"{ax_var}.set_ylabel({settings['y_label']!r})")
-    if axis_setting(settings, 'x_log'):
+    if axis_setting(settings, 'x_log') and not is_category_x:
         lines.append(f"{ax_var}.set_xscale('log')")
     if axis_setting(settings, 'y_log'):
         lines.append(f"{ax_var}.set_yscale('log')")
-    _emit_range_and_direction(lines, ax_var, settings, 'x')
+    _emit_range_and_direction(lines, ax_var, settings, 'x', is_category_x)
     _emit_range_and_direction(lines, ax_var, settings, 'y')
     if axis_setting(settings, 'grid_visible'):
         lines.append(f"{ax_var}.grid(True)")
-    if axis_setting(settings, 'legend_visible'):
-        legend_args = []
-        if axis_setting(settings, 'legend_columns') != 1:
-            legend_args.append(f"ncols={int(axis_setting(settings, 'legend_columns'))}")
-        if not axis_setting(settings, 'legend_frame_visible'):
-            legend_args.append("frameon=False")
-        lines.append(f"{ax_var}.legend({', '.join(legend_args)})")
 
     if mesh_var is not None and axis_setting(settings, 'colorbar_enabled'):
         position = axis_setting(settings, 'colorbar_position')
@@ -213,17 +328,22 @@ def _emit_appearance_calls(lines: list[str], ax_var: str, settings: dict[str, An
             lines.append(f"cbar.set_label({settings['colorbar_label']!r})")
 
 
-def generate_python_script(project: "ProjectModel") -> str:
-    """スクリプトのソースを返す。データは np.array としてスクリプトに埋め込む(1ファイルで再現できるが、点が多いと大きくなる)。"""
+def generate_python_script(project: "ProjectModel", view_limits: dict[int, dict[str, Any]] | None = None) -> str:
+    """スクリプトのソースを返す。データは np.array としてスクリプトに埋め込む(1ファイルで再現できるが、点が多いと大きくなる)。
+
+    view_limits は、画面でマウスで変えた表示範囲 {サブプロットの番号: {'x' / 'y' / 'y2': (始め, 終わり)}}。
+    画面と同じに描けないものがあれば UnsupportedInScript を投げる。
+    """
+    reasons = unsupported_in_script(project)
+    if reasons:
+        raise UnsupportedInScript(reasons)
     lines = [
         '"""',
         'Graphicaから書き出されたスタンドアロンのPythonスクリプト。',
         'matplotlib/numpyのみで実行できます(Graphica本体は不要です)。',
         '',
-        '既知の制限: グラデーション・ウォーターフォール・エラーバー・注釈・',
-        'パネルラベル・第2X軸の単位変換・グリッド線の詳細設定・日付軸/カテゴリ軸の',
-        '専用フォーマット・プラグイン提供の描画方式は再現されません',
-        '(未対応のplot_typeはLineとして代替出力されます)。',
+        'データ・範囲・色・線・マーカーは、Graphicaの画面と同じです。文字のフォントと色、',
+        '目盛の間隔と書式、枠線、グリッド線の種類、余白は、matplotlibの既定のままです。',
         '"""',
         'import numpy as np',
         'import matplotlib.pyplot as plt',
@@ -244,14 +364,22 @@ def generate_python_script(project: "ProjectModel") -> str:
         rows = getattr(project, 'layout_rows', 1) or 1
         cols = getattr(project, 'layout_cols', 1) or 1
         subplot_count = rows * cols
-        lines.append(f'fig, axes_grid = plt.subplots({rows}, {cols}, figsize=({6 * cols}, {4 * rows}))')
+        shared = ''.join(f', {name}=True' for name, on in (('sharex', project.share_x_axis),
+                                                          ('sharey', project.share_y_axis)) if on)
+        lines.append(f'fig, axes_grid = plt.subplots({rows}, {cols}, figsize=({6 * cols}, {4 * rows}){shared})')
         lines.append('axes = list(np.atleast_1d(axes_grid).flatten())')
     lines.append('')
 
-    visible_datasets = [ds for ds in project.datasets if getattr(ds, 'visible', True)]
+    # 2D マップは背景として先に描く(画面と同じ)
+    visible_datasets = sorted((ds for ds in project.datasets if ds.visible and ds.subplot_target < subplot_count),
+                              key=lambda ds: ds.data_kind != '2d_grid')
+    by_axis = {i: [ds for ds in visible_datasets if ds.subplot_target == i] for i in range(subplot_count)}
+    x_kinds = {i: _x_kind(datasets) for i, datasets in by_axis.items()}
+    bar_slots = {i: side_by_side_bars([ds for ds in datasets if ds.data_kind != '2d_grid'], x_kinds[i] == 'category')
+                 for i, datasets in by_axis.items()}
     secondary_axis_indices = sorted({
         ds.subplot_target for ds in visible_datasets
-        if ds.use_secondary_y and ds.subplot_target < subplot_count
+        if ds.use_secondary_y and ds.data_kind != '2d_grid'
     })
     for idx in secondary_axis_indices:
         lines.append(f'ax{idx}_secondary = axes[{idx}].twinx()')
@@ -265,8 +393,6 @@ def generate_python_script(project: "ProjectModel") -> str:
         d.subplot_target for d in visible_datasets if d.data_kind == '2d_grid'
     }
     for ds in visible_datasets:
-        if ds.subplot_target >= subplot_count:
-            continue
         ax_var = (
             f'ax{ds.subplot_target}_secondary'
             if (ds.use_secondary_y and ds.subplot_target in secondary_axis_indices)
@@ -278,7 +404,7 @@ def generate_python_script(project: "ProjectModel") -> str:
             if _emit_2d_dataset_plot_call(lines, ax_var, mesh_var, ds):
                 mesh_var_by_axis[ds.subplot_target] = mesh_var
         else:
-            lines.append(f'x = np.array({_format_array_literal(list(ds.x_data))})')
+            lines.append(f'x = {_x_literal(ds, x_kinds[ds.subplot_target])}')
             lines.append(f'y = np.array({_format_array_literal(list(ds.y_data))})')
             # visible_df 経由なので、マスクした行があっても点と色がずれない
             if ds.plot_type == COLOR_BY_COLUMN_PLOT_TYPE:
@@ -288,14 +414,27 @@ def generate_python_script(project: "ProjectModel") -> str:
             # 2D マップがある軸ではカラーバーを譲る(mesh{N} を上書きしないよう変数名も分ける)
             wants_colorbar = ds.subplot_target not in axes_with_2d
             scatter_mesh_var = f'scatter_mesh{ds.subplot_target}' if wants_colorbar else None
-            if _emit_dataset_plot_call(lines, ax_var, ds, mappable_var=scatter_mesh_var):
+            slot = bar_slots[ds.subplot_target].get(ds.dataset_id)
+            if _emit_dataset_plot_call(lines, ax_var, ds, mappable_var=scatter_mesh_var, bar_slot=slot):
                 mesh_var_by_axis[ds.subplot_target] = scatter_mesh_var
         lines.append('')
 
     for i, settings in enumerate(all_plot_settings[:subplot_count]):
-        _emit_appearance_calls(lines, f'axes[{i}]', settings, mesh_var_by_axis.get(i))
-        if i in secondary_axis_indices:
-            _emit_secondary_y_calls(lines, f'ax{i}_secondary', settings)
+        secondary_var = f'ax{i}_secondary' if i in secondary_axis_indices else None
+        _emit_appearance_calls(lines, f'axes[{i}]', settings, mesh_var_by_axis.get(i), x_kinds[i] == 'category')
+        if secondary_var:
+            if x_kinds[i] == 'category' or axis_setting(settings, 'x_autoscale'):
+                # X は2つの軸で共通なので、余白を片方だけ 0 にしても残る
+                lines.append(f"{secondary_var}.set_xmargin(0)")
+            _emit_secondary_y_calls(lines, secondary_var, settings)
+        if axis_setting(settings, 'legend_visible') and any(
+                ds.data_kind != '2d_grid' and not ds.hide_from_legend for ds in by_axis[i]):
+            _emit_legend(lines, f'axes[{i}]', settings, secondary_var)
+        for axis_key, limits in (view_limits or {}).get(i, {}).items():
+            target = secondary_var if axis_key == 'y2' else f'axes[{i}]'
+            if target:
+                low, high = (float(value) for value in limits)
+                lines.append(f"{target}.set_{'x' if axis_key == 'x' else 'y'}lim({low!r}, {high!r})")
     lines.append('')
 
     lines.append('plt.tight_layout()')

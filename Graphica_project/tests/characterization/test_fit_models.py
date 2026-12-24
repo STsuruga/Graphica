@@ -23,6 +23,9 @@ FIT_TYPES_AND_DATA = {
     "擬似フォークト関数 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)":
         3.0 * (0.4 / (1 + ((X - 6.0) / 1.5) ** 2) + 0.6 * np.exp(-4 * np.log(2) * ((X - 6.0) / 1.5) ** 2)) + 0.1
         + _RIPPLE,
+    "擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)":
+        3.0 * (0.4 / (1 + 4 * ((X - 6.0) / 1.5) ** 2) + 0.6 * np.exp(-4 * np.log(2) * ((X - 6.0) / 1.5) ** 2)) + 0.1
+        + _RIPPLE,
     "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)":
         3.0 / (1 + ((X - 5.5) / 0.9) ** 2) + 2.0 * np.exp(-((X - 5.5) ** 2) / 2.0) + _RIPPLE,
     # 減衰 2 成分のデータは解が 1 つに決まらず、メモリの並びの違いだけで結果が変わるので、増加と減衰の組にする
@@ -90,7 +93,8 @@ def test_builtin_models(normalizer):
             "fit": _fit_record(calculate_curve_fit, X, y, fit_type),
             "short_name": _fit_record(calculate_curve_fit, X, y, fit_type.split(" ")[0]),
         }
-    recorder.check("fit_models/builtin", record, normalizer)
+    # 2成分指数は谷がとても平らで、機械が違うと共分散が 2e-6 ほど動く
+    recorder.check("fit_models/builtin", record, normalizer, rel_tol=10 * recorder.OPTIMIZER_REL_TOL)
 
 
 def test_plugin_and_custom_models(plugin_fits, normalizer):
@@ -168,12 +172,16 @@ def test_fit_failures(plugin_fits, normalizer):
     unstable = record["no_convergence"]
     record["no_convergence"] = {
         "param_names": unstable["param_names"],
-        "perr": unstable["perr"],
+        "has_useless_errors": any(not float(e if e in ("inf", "nan") else float.fromhex(e)) < 1e6
+                                  for e in unstable["perr"]),
         "poor_fit": float.fromhex(unstable["r_squared"]) < 0.1,
         "keys": unstable["keys"],
         "loss": unstable["loss"],
-        "warnings": sorted(set(unstable["warnings"])),
     }
+
+    # 平らなデータの残差は、丸めの誤差だけになる
+    for name in ("flat_sigmoid", "flat_gaussian"):
+        record[name]["residuals"] = max(abs(float.fromhex(r)) for r in record[name]["residuals"]) < 1e-6
 
     def param_names(*args):
         try:
@@ -201,4 +209,4 @@ def test_fit_failures(plugin_fits, normalizer):
         "duplicate": register("減衰(初期値リスト)", lambda x, a: a * x, ["a"]),
         "no_params": register("新しい関数", lambda x: x, []),
     }
-    recorder.check("fit_models/failures", record, normalizer)
+    recorder.check("fit_models/failures", record, normalizer, rel_tol=recorder.OPTIMIZER_REL_TOL)

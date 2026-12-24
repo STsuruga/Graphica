@@ -263,7 +263,7 @@ def test_peak_quantification_does_not_depend_on_the_row_order():
         np.testing.assert_allclose(descending[key], ascending[key], rtol=1e-9, err_msg=key)
 
 
-@pytest.mark.parametrize("seconds_per_unit", [1, 60, pytest.param(3600, marks=_broken("V-22"))])
+@pytest.mark.parametrize("seconds_per_unit", [1, 60, 3600])
 def test_an_exponential_decay_is_found_in_any_time_unit(seconds_per_unit):
     label = next(m.menu_label for m in BUILTIN_FIT_MODELS if m.model_id == "exponential")
     result = calculate_curve_fit(X * seconds_per_unit, 3 * np.exp(-X / 2), label)
