@@ -2673,6 +2673,45 @@
     },
     {
      "class": "QLabel",
+     "text": "Y誤差の使い方",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "誤差の大きさをそのまま使う",
+      "点どうしの比だけを使う"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
      "text": "損失関数",
      "visible": true,
      "enabled": true
@@ -2687,7 +2726,7 @@
      "current": 0,
      "visible": true,
      "enabled": true,
-     "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。",
+     "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。\n外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。",
      "children": [
       {
        "class": "QFrame",

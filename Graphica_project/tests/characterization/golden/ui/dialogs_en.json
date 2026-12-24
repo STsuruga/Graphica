@@ -2673,6 +2673,45 @@
     },
     {
      "class": "QLabel",
+     "text": "Use of the Y errors",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "Use their size as it is",
+      "Use only their ratios"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients follow from the Y errors.\nTheir ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\nThe values of the coefficients are the same either way.",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
      "text": "損失関数",
      "visible": true,
      "enabled": true
@@ -2687,7 +2726,7 @@
      "current": 0,
      "visible": true,
      "enabled": true,
-     "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。",
+     "tooltip": "Use a loss function that outliers pull less (scipy.optimize.least_squares).\nSoft L1 and Huber both limit the influence of outliers; Huber stays closer to ordinary least squares for normal points.\nWhat counts as an outlier follows from the scatter of the residuals (shown in the result).",
      "children": [
       {
        "class": "QFrame",
