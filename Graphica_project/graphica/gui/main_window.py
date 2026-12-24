@@ -133,6 +133,7 @@ from graphica.ui_main_window import Ui_MainWindow
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE
 from graphica.core.commands import AddDatasetCommand, DeferRedrawCommand, RemoveDatasetCommand
 from graphica.gui.detached_canvas_window import DetachedCanvasWindow
+from graphica.gui.minimap_widget import overview_x_inverted
 from graphica.gui import theme
 from graphica.gui.theme_color import theme_color_or_default
 from graphica.gui.theme import apply_form_spacing
@@ -963,12 +964,16 @@ class PlotterApp(QMainWindow, UISetupMixin,
         """隠れていても描く(次に出したときに最新になっているように)。"""
         if not hasattr(self, 'minimap'):
             return
-        self.minimap.refresh(self.project.datasets, self.canvas.dark_mode)
+        self.minimap.refresh(self.project.datasets, self.canvas.dark_mode, x_inverted=self._minimap_x_inverted())
+
+    def _minimap_x_inverted(self):
+        return overview_x_inverted(self.project.datasets, self.project.all_plot_settings)
 
     def _on_minimap_range_selected(self, xmin, xmax):
         """ミニマップで選んだ範囲を全部の軸の X の範囲にする。Axes は作り直さない(set_xlim と draw_idle で足りる)。"""
         for ax in self.canvas.all_axes:
-            ax.set_xlim(xmin, xmax)
+            # set_xlim は渡した順を軸の向きにするので、反転した軸には大きい方から渡す
+            ax.set_xlim((xmax, xmin) if ax.xaxis_inverted() else (xmin, xmax))
         self.view_navigation.remember_x_of_every_subplot()
         self.canvas.draw_idle()
 
@@ -1065,6 +1070,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
             share_x_axis=getattr(self.project, 'share_x_axis', False),
             share_y_axis=getattr(self.project, 'share_y_axis', False),
         )
+        if hasattr(self, 'minimap'):
+            self.minimap.set_x_inverted(self._minimap_x_inverted())
 
         if hasattr(self, 'export_preview_panel'):
             self.export_preview_panel.refresh_preview()
