@@ -50,7 +50,7 @@ data to a finished figure stays in one place. Free and open source (MIT), for Wi
   integration, resampling onto a common X grid, outlier detection and masking
 - Curve fitting with many built-in models or your own formula, parameter bounds and fixed values, confidence and
   prediction bands, and a residual plot
-- Multi-peak fitting with peaks placed by clicking on the plot, peak detection and automatic peak labels
+- Multi-peak fitting with peaks placed by clicking on the plot, peak detection and automatic peak labels (each just above its own trace, with a selectable number of decimals)
 - Summary statistics, histograms / KDE, arithmetic between datasets, and mean ± SD from replicate measurements
 - A column calculator for deriving new columns from expressions
 
