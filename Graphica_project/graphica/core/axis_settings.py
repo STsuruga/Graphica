@@ -115,6 +115,9 @@ AXIS_SETTING_DEFAULTS = {
     'y2_tick_labels_visible': True,
 }
 
+# 自動の範囲の上下にあける余白(範囲に対する割合)。matplotlib の既定と同じ
+Y_AUTOSCALE_MARGIN = 0.05
+
 # 軸ごとに分ける前の共通キー。新しいキーが無いプロジェクトでは、その値を X/Y 両方に使う。
 LEGACY_FALLBACK_KEYS = {
     'x_ticks_visible': 'ticks_visible',

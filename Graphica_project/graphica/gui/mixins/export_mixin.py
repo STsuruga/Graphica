@@ -25,7 +25,8 @@ from graphica.gui.task_runner import TaskRunner
 from graphica.models.project import ProjectModel
 from graphica.core.plugin_api import get_plugin_api, get_registered_exporters
 from graphica.core.plugin_types import PluginExecutionError
-from graphica.core.script_export import generate_python_script
+from graphica.core.i18n import tr
+from graphica.core.script_export import generate_python_script, unsupported_in_script
 from graphica.core.caption_export import sanitize_label
 from graphica.core.report_export import collect_methods_sections, generate_html_report
 
@@ -296,6 +297,15 @@ class ExportMixin:
 
     def _on_export_python_script(self):
         """matplotlib だけで図を再現するスクリプトを書き出す(生成は core/script_export.py)。"""
+        # サブプロットの行数と列数は画面にしか無いことがある(保存の前)。古い値のままだと 2 つ目以降の軸が抜ける
+        self._sync_project_from_ui()
+        reasons = unsupported_in_script(self.project)
+        if reasons:
+            notify.warning(
+                self, tr("Pythonスクリプトとしてエクスポート"),
+                tr("この図には、Python スクリプトでは同じに描けないものがあるため、出力できません。\n"
+                   "外すか非表示にすると出力できます。") + "\n\n・" + "\n・".join(reasons))
+            return
         file_path, _ = dialog_dirs.get_save_file_name(
             self, dialog_dirs.EXPORT, "Pythonスクリプトとしてエクスポート", dialog_dirs.project_stem(self),
             "Python Files (*.py)", preferred_dir=dialog_dirs.output_dir(self)
@@ -305,10 +315,11 @@ class ExportMixin:
         if not file_path.endswith('.py'):
             file_path += '.py'
 
-        # サブプロットの行数と列数は画面にしか無いことがある(保存の前)。古い値のままだと 2 つ目以降の軸が抜ける
-        self._sync_project_from_ui()
+        # マウスで変えた表示範囲も、画面と同じにする
+        view_limits = {index: {key: limits for key, (limits, _signature) in entry.items()}
+                       for index, entry in self.canvas.view_overrides.items()}
         try:
-            script_text = generate_python_script(self.project)
+            script_text = generate_python_script(self.project, view_limits)
             with open(file_path, 'w', encoding='utf-8') as f:
                 f.write(script_text)
         except Exception as e:
