@@ -6,6 +6,7 @@ import uuid
 
 from PySide6.QtCore import QObject, Signal
 
+from graphica.core.atomic_write import write_text_atomically
 from graphica.core.dataset import Dataset
 from graphica.core.json_utils import GraphicaJSONEncoder
 
@@ -186,10 +187,9 @@ class ProjectModel(QObject):
         return payload
 
     def _save_project_json(self, filepath):
-        data = self._json_payload()
         # 名前に日本語が多いので \uXXXX にせず読める形で残す
-        with open(filepath, 'w', encoding='utf-8') as f:
-            json.dump(data, f, cls=GraphicaJSONEncoder, indent=2, ensure_ascii=False)
+        text = json.dumps(self._json_payload(), cls=GraphicaJSONEncoder, indent=2, ensure_ascii=False)
+        write_text_atomically(filepath, text)
 
     def _load_project_json(self, filepath):
         with open(filepath, 'r', encoding='utf-8') as f:
