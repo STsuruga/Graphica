@@ -41,6 +41,8 @@ def _finish(app):
 
 def start_startup_check(app):
     """1日1回だけ調べ、新しい版があるときだけ知らせる(失敗・無しなら何も出さない)。"""
+    if app._closing:
+        return  # PlotterApp._start_startup_update_check() と同じ理由
     if app_settings.PLUGIN_UPDATE_LAST_CHECK.read(app.settings) == _today():
         return
 

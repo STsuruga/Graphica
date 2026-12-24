@@ -73,6 +73,8 @@ class HelpMixin:
 
     def _start_startup_update_check(self):
         """新しい版が無いか失敗したら何も出さない。"""
+        if self._closing:
+            return  # 閉じたあとに始めると止める人がいないまま破棄され、Qt がプロセスごと止める
         if self._update_check_task_runner is not None:
             return  # 手動の確認が動いている
         runner = TaskRunner(check_for_update, __version__, parent=self)
