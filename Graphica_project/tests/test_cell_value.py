@@ -55,6 +55,7 @@ def test_a_number_typed_in_an_integer_column_is_kept(edit, warnings_shown, text,
     ([1, 2, 3], "abc"), ([1, 2, 3], "1,234"), ([1, 2, 3], "1_000"), ([1.5, 2.5, 3.5], "0,5"),
     ([True, False, True], "maybe"), (pd.to_datetime(["2024-01-01"] * 3), "not_a_date"),
     (pd.to_datetime(["2024-01-01"] * 3), "7"), (pd.to_datetime(["2024-01-01"] * 3), "2024"),
+    (pd.to_datetime(["2024-01-01"] * 3), "03/04/2025"),
     (pd.to_timedelta([1, 2, 3], unit="s"), "7"), (pd.to_timedelta([1, 2, 3], unit="s"), "1,234"),
     (pd.Categorical(["a", "b", "a"]), "c"),
 ])
@@ -81,6 +82,7 @@ def test_a_large_integer_can_still_be_replaced_by_an_integer(edit, warnings_show
 
 @pytest.mark.parametrize("text,expected", [
     ("2026-02-03", "2026-02-03"), ("2026/02/03 12:30", "2026-02-03 12:30"), ("2026-02-03T01:02:03", "2026-02-03 01:02:03"),
+    ("13/04/2025", "2025-04-13"), ("04/13/2025", "2025-04-13"),
 ])
 def test_a_date_can_be_typed(edit, warnings_shown, text, expected):
     _, dataset = edit(pd.to_datetime(["2024-01-01"] * 3), text)

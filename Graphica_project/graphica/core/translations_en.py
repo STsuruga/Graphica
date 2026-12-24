@@ -932,6 +932,7 @@ TRANSLATIONS = {
     "「{text}」を数値として読めません。": "\"{text}\" is not a number.",
     "桁の多い整数がある列なので、小数や空欄を入れると、ほかの行の値が変わってしまいます。": "This column has integers with many digits. A decimal or a blank here would change the values in other rows.",
     "「{text}」を日付として読めません。2026-01-31 や 2026-01-31 12:30 のように入れてください。": "\"{text}\" is not a date. Enter it like 2026-01-31 or 2026-01-31 12:30.",
+    "「{text}」は、月と日のどちらが先かを決められません。2026-01-31 のように、年を先に入れてください。": "\"{text}\" does not show whether the month or the day comes first. Enter the year first, like 2026-01-31.",
     "「{text}」を時間の長さとして読めません。0 days 00:01:30 や 90s のように入れてください。": "\"{text}\" is not a length of time. Enter it like 0 days 00:01:30 or 90s.",
     "「{text}」を入れられません。この列には True か False を入れてください。": "\"{text}\" cannot be entered. Enter True or False in this column.",
     "「{text}」は、この列で使える値にありません。": "\"{text}\" is not one of the values allowed in this column.",

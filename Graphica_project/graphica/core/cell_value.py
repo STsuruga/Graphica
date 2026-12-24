@@ -14,6 +14,8 @@ _MISSING_WORDS = ("nan", "nat")
 
 # 年の無い "7" や "3.5" も、pandas は日付として読む
 _DATE_PATTERN = re.compile(r"\d{4}.*\D.*\d|\d.*\D.*\d{4}")
+# 月と日のどちらが先か決められないことがある書き方
+_YEAR_LAST_PATTERN = re.compile(r"(?<![\d:])(\d{1,2})[/.\- ](\d{1,2})[/.\- ]\d{4}(?!\d)")
 # 単位の無い "7" や "1,234" は、ナノ秒と読まれる
 _DURATION_PATTERN = re.compile(r"\d\s*[A-Za-zµμ]|\d:\d")
 
@@ -63,6 +65,10 @@ def _require_float_column(column: pd.Series) -> None:
 
 
 def _cell_date(text: str, column: pd.Series) -> pd.Timestamp:
+    year_last = _YEAR_LAST_PATTERN.search(text)
+    if year_last and year_last[1] != year_last[2] and int(year_last[1]) <= 12 and int(year_last[2]) <= 12:
+        raise ValueError(tr("「{text}」は、月と日のどちらが先かを決められません。2026-01-31 のように、年を先に入れてください。").format(
+            text=text))
     try:
         if not _DATE_PATTERN.search(text) or _is_number(text):
             raise ValueError(text)
