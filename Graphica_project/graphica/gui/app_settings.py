@@ -88,6 +88,8 @@ AUTOSAVE_INTERVAL_MIN = Setting("autosave_interval_min", DEFAULT_AUTOSAVE_INTERV
 AUTOSAVE_DIR = Setting("autosave_dir", "", str)
 # 新しいタブ・プロジェクトに当てる書式テンプレートのパス(空なら使わない)。パスはその PC だけのものなので書き出さない
 DEFAULT_STYLE_TEMPLATE = Setting("default_style_template", "", str)
+# 既定の書式テンプレートの、題・軸ラベル・範囲なども当てるか
+DEFAULT_STYLE_TEMPLATE_WITH_CONTENT = Setting("default_style_template_with_content", False, bool)
 # ファイルダイアログを用途ごとに前回のフォルダで開く(gui/dialog_dirs.py)。{用途: フォルダ} の JSON。PC ごとの場所なので書き出さない
 LAST_DIALOG_DIRS = Setting("last_dialog_dirs_json", "", str)
 # プラグインの更新を最後に調べた日(起動時の確認は1日1回)

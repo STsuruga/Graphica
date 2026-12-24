@@ -16,14 +16,17 @@ from graphica.gui.main_window import PlotterApp
 
 TEMPLATE = {
     'format_version': 1,
-    'subplot_styles': [{'grid_visible': True, 'title': 'テンプレートの題'}],
-    'dataset_styles': [{'color': '#ff0000', 'linewidth': 3.0}, {'color': '#00aa00', 'linewidth': 0.5}],
+    'subplot_styles': [{'grid_visible': True, 'title': 'テンプレートの題', 'x_autoscale': False, 'x_min': 300, 'x_max': 600}],
+    'dataset_styles': [{'color': '#ff0000', 'linewidth': 3.0, 'vmax': 7.0}, {'color': '#00aa00', 'linewidth': 0.5}],
 }
 
 
-def _window(tmp_path, monkeypatch, template_path=""):
+def _window(tmp_path, monkeypatch, template_path="", with_content=False):
     settings_path = str(tmp_path / "test_settings.ini")
-    QSettings(settings_path, QSettings.Format.IniFormat).setValue("default_style_template", template_path)
+    settings = QSettings(settings_path, QSettings.Format.IniFormat)
+    settings.setValue("default_style_template", template_path)
+    settings.setValue("default_style_template_with_content", with_content)
+    settings.sync()
 
     class IsolatedQSettings(QSettings):
         def __init__(self, *args, **kwargs):
@@ -65,13 +68,16 @@ def _paste(window, monkeypatch, text="x\ty\n1\t2\n3\t4\n"):
     return window.project.datasets[-1]
 
 
-def test_a_new_tab_gets_the_templates_axis_look(tmp_path, monkeypatch, template_path):
-    window = _window(tmp_path, monkeypatch, template_path)
+@pytest.mark.parametrize("with_content", [False, True])
+def test_a_new_tab_gets_the_templates_axis_look(tmp_path, monkeypatch, template_path, with_content):
+    window = _window(tmp_path, monkeypatch, template_path, with_content)
 
     settings = window.project.all_plot_settings[0]
     assert settings['grid_visible'] is True
-    assert settings['title'] == 'テンプレートの題'
     assert window.ui.grid_visible_checkbox.isChecked()
+    assert (settings.get('title', '') == 'テンプレートの題') == with_content
+    assert _paste(window, monkeypatch).vmax == (7.0 if with_content else None)
+    assert (window.canvas.all_axes[0].get_xlim() == (300, 600)) == with_content
 
 
 def test_imported_datasets_get_the_templates_styles_in_order(tmp_path, monkeypatch, template_path):
@@ -129,6 +135,9 @@ def test_the_preferences_dialog_offers_and_clears_the_template(qapp, monkeypatch
         monkeypatch.setattr(notify, "get_open_file_name", lambda *a, **k: ("C:/new.graphica-style", ""))
         dialog.default_style_template_browse_button.click()
         assert dialog.get_default_style_template() == "C:/new.graphica-style"
+        assert dialog.get_default_style_template_with_content() is False
+        dialog.template_with_content_checkbox.setChecked(True)
+        assert dialog.get_default_style_template_with_content() is True
         dialog.default_style_template_clear_button.click()
         assert dialog.get_default_style_template() == ""
     finally:

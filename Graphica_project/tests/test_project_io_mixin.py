@@ -11,6 +11,7 @@ tests/test_dataset_mixin.py の FakeNormalizeDialog と同じパターンで、�
 """
 import json
 
+import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication, QDialog, QInputDialog
 
@@ -80,6 +81,9 @@ def _patch_preferences_dialog(monkeypatch, accepted=True, settings_tuple=None, d
             if default_style_template is None:
                 return captured['kwargs'].get('default_style_template', "")
             return default_style_template
+
+        def get_default_style_template_with_content(self):
+            return default_style_template is not None
 
     monkeypatch.setattr(project_io_mixin_module, "PreferencesDialog", FakePreferencesDialog)
     return captured
@@ -226,6 +230,8 @@ def test_on_show_preferences_saves_the_default_style_template(tmp_path, monkeypa
 
     assert captured['kwargs']['default_style_template'] == ""
     assert window.settings.value("default_style_template", "", type=str) == template
+    assert captured['kwargs']['default_style_template_with_content'] is False
+    assert window.settings.value("default_style_template_with_content", False, type=bool) is True
 
 
 def test_on_show_preferences_applies_point_label_max_and_redraws(tmp_path, monkeypatch):
@@ -400,24 +406,35 @@ def test_on_save_plot_template_write_failure_shows_warning(tmp_path, monkeypatch
 
 # --- _on_load_plot_template (項目C-806: 新形式) ---
 
-def test_on_load_plot_template_new_format_applies_settings_to_ui(tmp_path, monkeypatch):
+_STYLE = {"title": "Loaded Title", "x_label": "Loaded X", "x_autoscale": False, "x_min": 300.0, "x_max": 600.0,
+          "x_log": True, "grid_visible": True}
+
+
+@pytest.mark.parametrize("template", [
+    {"format_version": 1, "subplot_styles": [_STYLE], "dataset_styles": []},
+    {"plot_settings": _STYLE},
+], ids=["now", "before C-806"])
+def test_on_load_plot_template_applies_only_the_look_unless_asked(tmp_path, monkeypatch, template):
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
     template_path = tmp_path / "template.graphica-style"
-    template_path.write_text(
-        json.dumps({
-            "format_version": 1,
-            "subplot_styles": [{"title": "Loaded Title", "x_label": "Loaded X"}],
-            "dataset_styles": [],
-        }),
-        encoding="utf-8",
-    )
+    template_path.write_text(json.dumps(template), encoding="utf-8")
+    window.ui.title_text_edit.setText("My Title")
     monkeypatch.setattr(notify_module.QFileDialog, "getOpenFileName",
                          lambda *a, **k: (str(template_path), ""))
 
     window._on_load_plot_template()
 
+    settings = window.project.all_plot_settings[0]
+    assert window.ui.title_text_edit.text() == settings["title"] == "My Title"
+    assert settings["x_label"] == "" and settings["x_autoscale"] is True and settings["x_log"] is False
+    assert settings["grid_visible"] is True and window.ui.grid_visible_checkbox.isChecked()
+    assert "題・軸ラベル・範囲はそのまま" in window.statusBar().currentMessage()
+
+    window._on_load_plot_template_with_content()
+
     assert window.ui.title_text_edit.text() == "Loaded Title"
     assert window.ui.x_label_text_edit.text() == "Loaded X"
+    assert window.canvas.all_axes[0].get_xlim() == (300.0, 600.0)
     active = window.project.all_plot_settings[window.project.active_axis_index]
     assert active["title"] == "Loaded Title"
 
@@ -453,7 +470,7 @@ def test_on_load_plot_template_new_format_cyclic_apply_across_subplots(tmp_path,
     template_path.write_text(
         json.dumps({
             "format_version": 1,
-            "subplot_styles": [{"title": "Only Style"}],
+            "subplot_styles": [{"spine_width": 3.0}],
             "dataset_styles": [],
         }),
         encoding="utf-8",
@@ -463,8 +480,8 @@ def test_on_load_plot_template_new_format_cyclic_apply_across_subplots(tmp_path,
 
     window._on_load_plot_template()
 
-    assert window.project.all_plot_settings[0]["title"] == "Only Style"
-    assert window.project.all_plot_settings[1]["title"] == "Only Style"
+    assert window.project.all_plot_settings[0]["spine_width"] == 3.0
+    assert window.project.all_plot_settings[1]["spine_width"] == 3.0
 
 
 def test_on_load_plot_template_new_format_applies_dataset_styles_cyclically(tmp_path, monkeypatch):
@@ -529,7 +546,7 @@ def test_on_load_plot_template_legacy_format_applies_settings_to_ui(tmp_path, mo
     monkeypatch.setattr(notify_module.QFileDialog, "getOpenFileName",
                          lambda *a, **k: (str(template_path), "Plotter Template Files (*.json)"))
 
-    window._on_load_plot_template()
+    window._on_load_plot_template_with_content()
 
     assert window.ui.title_text_edit.text() == "Loaded Title"
     assert window.ui.x_label_text_edit.text() == "Loaded X"

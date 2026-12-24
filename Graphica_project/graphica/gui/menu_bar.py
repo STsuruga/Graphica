@@ -124,6 +124,7 @@ FILE_MENU = TopMenu("ファイル(&F)", "_file_menu", (
     SEPARATOR,
     Item("書式テンプレートを保存(&T)...", "_on_save_plot_template"),
     Item("書式テンプレートを適用(&A)...", "_on_load_plot_template"),
+    Item("書式テンプレートを適用(題・軸ラベル・範囲も)...", "_on_load_plot_template_with_content"),
     SEPARATOR,
     Submenu("エクスポート", attr="_export_menu", action_attr="_export_menu_action", items=(
         # Ctrl+Shift+S は「名前を付けて保存」のもの(同じキーが2つあると Qt はどちらも発火させない)

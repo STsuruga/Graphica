@@ -78,15 +78,15 @@ def test_a_file_without_the_key_keeps_its_look_after_open_edit_and_save(make_win
 
 
 @pytest.mark.parametrize("template", [
-    {"format_version": 1, "subplot_styles": [{"title": "t"}]},
-    {"format_version": 1, "subplot_styles": [{"title": "t", "y_autoscale_margin": False}]},
-    {"plot_settings": {"title": "t"}},
+    {"format_version": 1, "subplot_styles": [{"spine_width": 3.0}]},
+    {"format_version": 1, "subplot_styles": [{"spine_width": 3.0, "y_autoscale_margin": False}]},
+    {"plot_settings": {"spine_width": 3.0}},
 ])
 def test_a_format_template_does_not_change_the_room(make_window, template):
     window = make_window()
     assert window._apply_plot_template(template)
     settings = window.project.all_plot_settings[0]
-    assert settings["title"] == "t"
+    assert settings["spine_width"] == 3.0
     assert settings["y_autoscale_margin"] is True
 
 

@@ -69,6 +69,8 @@
 - **「同じ設定で計算し直す」**(V-62、ユーザーの決定: 自動では計算し直さない): `operations/recalculation.py`。計算の中身は
   `operations/calculations.py` の表にあり、最初の計算と同じものを使う。
 - **列の計算を元に戻す**(V-63): `SetColumnsCommand`。列を書き込む操作はすべてこれを通す(df に直接書かない)。
+- **テンプレートは見た目だけ**(V-65): 測定ごとに違う設定は `project_io_mixin.TEMPLATE_CONTENT_AXIS_SETTING_KEYS`。保存する中身は
+  変えず、当てるときに分ける。軸の設定を足すときは、この表に入れるかを決める。
 
 ## 段階5(2026-12-24): 読み間違いを知らせる(V-51〜V-55)
 

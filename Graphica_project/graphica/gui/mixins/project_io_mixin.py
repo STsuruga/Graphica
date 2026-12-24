@@ -27,6 +27,23 @@ SETTINGS_EXPORT_FORMAT_VERSION = 1
 # サブプロットの中身に近いもの。テンプレートでは保存も適用もしない(適用先の値を残す)
 TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS = ('annotations', 'legend_order', 'free_rect', 'y_autoscale_margin')
 
+# 何を測ったかで決まる設定。頼まれたときだけ当てる(別の測定に当てると、データが図の外に出たり、軸の名前が違ったりする)
+TEMPLATE_CONTENT_AXIS_SETTING_KEYS = frozenset({
+    'title', 'x_label', 'y_label', 'y2_label', 'colorbar_label',
+    'x_secondary_axis_source_unit', 'x_secondary_axis_target_unit',
+    *(f'{axis}_{name}' for axis in ('x', 'y', 'y2') for name in (
+        'autoscale', 'min', 'max', 'log', 'invert',
+        'major_tick_mode', 'major_tick_interval', 'minor_ticks_visible', 'minor_tick_interval')),
+})
+# 色の範囲は Z の値なので、軸の範囲と同じ扱い
+TEMPLATE_CONTENT_DATASET_KEYS = frozenset({'vmin', 'vmax'})
+
+
+def template_parts(style, with_content, content_keys):
+    """テンプレートの1つ分のうち、当てるもの。with_content でなければ見た目だけ。"""
+    return {key: value for key, value in style.items()
+            if key not in TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS and (with_content or key not in content_keys)}
+
 
 def read_style_template(file_path):
     """書式テンプレートのファイルを読む。"""
@@ -34,8 +51,8 @@ def read_style_template(file_path):
         return json.load(f)
 
 
-def _apply_dataset_style(dataset, style):
-    for attr, value in style.items():
+def _apply_dataset_style(dataset, style, with_content):
+    for attr, value in template_parts(style, with_content, TEMPLATE_CONTENT_DATASET_KEYS).items():
         setattr(dataset, attr, value)
 
 
@@ -94,6 +111,7 @@ class ProjectIOMixin:
         current_disabled_plugin_names = app_settings.disabled_plugin_names(self.settings)
 
         current_default_template = app_settings.DEFAULT_STYLE_TEMPLATE.read(self.settings)
+        current_template_with_content = app_settings.DEFAULT_STYLE_TEMPLATE_WITH_CONTENT.read(self.settings)
         current_wheel_zoom_speed = app_settings.WHEEL_ZOOM_SPEED.read(self.settings)
         dlg = PreferencesDialog(
             self.canvas.dark_mode, current_minutes,
@@ -106,6 +124,7 @@ class ProjectIOMixin:
             plugin_registration_errors=get_plugin_registration_errors(),
             disabled_plugin_names=current_disabled_plugin_names,
             default_style_template=current_default_template,
+            default_style_template_with_content=current_template_with_content,
             wheel_zoom_speed=current_wheel_zoom_speed,
             theme_color=theme.current_theme_color(),
             on_check_plugin_updates=self._on_check_plugin_updates,
@@ -135,6 +154,9 @@ class ProjectIOMixin:
         new_default_template = dlg.get_default_style_template()
         if new_default_template != current_default_template:
             app_settings.DEFAULT_STYLE_TEMPLATE.write(self.settings, new_default_template)
+        new_template_with_content = dlg.get_default_style_template_with_content()
+        if new_template_with_content != current_template_with_content:
+            app_settings.DEFAULT_STYLE_TEMPLATE_WITH_CONTENT.write(self.settings, new_template_with_content)
 
         # どのタブもホイールのたびに設定を読むので、書くだけで全部のタブに効く
         new_wheel_zoom_speed = dlg.get_wheel_zoom_speed()
@@ -237,8 +259,12 @@ class ProjectIOMixin:
             notify.warning(self, "保存エラー", f"テンプレートの保存中にエラーが発生しました:\n{e}")
             logger.exception("テンプレートの保存中にエラー")
 
-    def _on_load_plot_template(self):
+    def _on_load_plot_template_with_content(self):
+        self._on_load_plot_template(with_content=True)
+
+    def _on_load_plot_template(self, *, with_content=False):
         """書式テンプレートを今のプロジェクトに当てる。Undo はできない。
+        with_content なら、題・軸ラベル・範囲など、測定ごとに違う設定も当てる。
 
         新しい形式(format_version あり)は、保存した順にサブプロットとデータセットへ繰り返し当てる(数が違ってもよい)。
         古い .json(plot_settings だけ)は今の軸だけに当てる。
@@ -250,24 +276,32 @@ class ProjectIOMixin:
             return
 
         try:
-            if not self._apply_plot_template(read_style_template(file_path)):
+            if not self._apply_plot_template(read_style_template(file_path), with_content):
                 notify.warning(self, "読込エラー", "有効な書式設定がファイルに含まれていません。")
+            elif not with_content:
+                self.statusBar().showMessage(tr("見た目だけを当てました。題・軸ラベル・範囲はそのままです。"), 6000)
         except Exception as e:
             notify.warning(self, "読込エラー", f"テンプレートの読み込み中にエラーが発生しました:\n{e}")
             logger.exception("テンプレートの読み込み中にエラー")
 
-    def _apply_plot_template(self, template_data):
+    def _apply_plot_template(self, template_data, with_content=False):
         """書式テンプレートの中身を今のプロジェクトに当てる。有効な書式が無ければ何もせず False。
 
         手動の適用(_on_load_plot_template)と、新しいタブへの既定のテンプレート(_apply_default_style_template)の共通の経路。
         """
+        active = self.project.active_axis_index
+        if active < len(self.project.all_plot_settings):
+            # 今の軸の欄の値を失わないように
+            self.project.all_plot_settings[active] = self._gather_settings_from_ui()
+
         if 'format_version' not in template_data:
             # 古い形式: 今の軸だけ
             settings = template_data.get('plot_settings', {})
             if not settings:
                 return False
-            settings = {**settings, 'y_autoscale_margin': self.y_autoscale_margin_checkbox.isChecked()}
-            self._apply_settings_to_ui_controls(settings)
+            self._apply_settings_to_ui_controls({
+                **self._gather_settings_from_ui(),
+                **template_parts(settings, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)})
             self._on_axis_setting_changed()
             return True
 
@@ -277,10 +311,7 @@ class ProjectIOMixin:
 
         for i, settings in enumerate(self.project.all_plot_settings):
             style = subplot_styles[i % len(subplot_styles)]
-            merged = dict(settings)
-            for k, v in style.items():
-                if k not in TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS:
-                    merged[k] = v
+            merged = {**settings, **template_parts(style, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)}
             self.project.all_plot_settings[i] = merged
             if i == self.project.active_axis_index:
                 self._apply_settings_to_ui_controls(merged)
@@ -288,7 +319,7 @@ class ProjectIOMixin:
         dataset_styles = template_data.get('dataset_styles') or []
         if dataset_styles:
             for i, dataset in enumerate(self.project.datasets):
-                _apply_dataset_style(dataset, dataset_styles[i % len(dataset_styles)])
+                _apply_dataset_style(dataset, dataset_styles[i % len(dataset_styles)], with_content)
 
         self._update_plot()
         return True
@@ -310,7 +341,7 @@ class ProjectIOMixin:
             logger.warning("既定の書式テンプレートを読めませんでした: %s (%s)", file_path, e)
             self.statusBar().showMessage(tr("既定の書式テンプレートを読めませんでした: {path}").format(path=file_path), 8000)
             return
-        if not self._apply_plot_template(template_data):
+        if not self._apply_plot_template(template_data, app_settings.DEFAULT_STYLE_TEMPLATE_WITH_CONTENT.read(self.settings)):
             logger.warning("既定の書式テンプレートに有効な書式がありません: %s", file_path)
             return
         if 'format_version' in template_data:
@@ -326,7 +357,8 @@ class ProjectIOMixin:
         styles = getattr(self, '_default_dataset_styles', None)
         if not styles:
             return
-        _apply_dataset_style(dataset, styles[self._styled_import_count % len(styles)])
+        _apply_dataset_style(dataset, styles[self._styled_import_count % len(styles)],
+                             app_settings.DEFAULT_STYLE_TEMPLATE_WITH_CONTENT.read(self.settings))
         self._styled_import_count += 1
 
     def _forget_default_style_template(self):

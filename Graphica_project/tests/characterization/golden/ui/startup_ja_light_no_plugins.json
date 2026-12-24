@@ -120,6 +120,15 @@
      }
     },
     {
+     "text": "書式テンプレートを適用(題・軸ラベル・範囲も)...",
+     "tooltip": "書式テンプレートを適用(題・軸ラベル・範囲も)",
+     "receivers": {
+      "triggered(bool)": 2,
+      "triggered()": 2,
+      "hovered()": 1
+     }
+    },
+    {
      "separator": true
     },
     {

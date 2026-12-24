@@ -5343,6 +5343,14 @@
              "text": "Clear",
              "visible": true,
              "enabled": true
+            },
+            {
+             "class": "QCheckBox",
+             "text": "Also apply the title, axis labels and ranges",
+             "checked": false,
+             "visible": true,
+             "enabled": true,
+             "tooltip": "Off: only the look (colors, lines, fonts). On: data outside the saved range will not be visible."
             }
            ]
           },

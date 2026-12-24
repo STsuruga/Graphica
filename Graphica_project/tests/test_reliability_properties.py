@@ -226,7 +226,6 @@ def test_a_peak_label_sits_next_to_its_own_trace_in_a_stack(make_window, monkeyp
 
 # --- 書式を当てても、データは見えたままで、軸ラベルは自分のもの ---
 
-@_broken("V-65")
 def test_a_format_template_keeps_the_data_visible_and_the_labels(make_window, monkeypatch, tmp_path):
     template = str(tmp_path / "uvvis.graphica-style")
     source = make_window()
