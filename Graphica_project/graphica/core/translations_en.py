@@ -794,6 +794,14 @@ TRANSLATIONS = {
     "要確認": "Check",
     "結果を確認してください。": "Please check this result.",
     "フィット結果の確認が必要です": "Check the fit result",
+    "X が往復するデータの行きと帰りを、1本の曲線にまとめて当てはめています。値が違うので、行きだけ・帰りだけのデータに分けてから当てはめてください。":
+        "One curve was fitted to both directions of a cyclic sweep, and the two directions differ. "
+        "Split the data into one direction each before fitting.",
+    "X が折り返すデータで、積分範囲の全部を通っている部分がありません。範囲を狭めてください。":
+        "X turns back in this data and no single part covers the whole range. Use a narrower range.",
+    "X が折り返すデータなので、折り返しごとに分けて積分しました。\n  どの向きも、X の小さい方から大きい方へ積分した値です。":
+        "X turns back in this data, so each part was integrated separately.\n  Every value is integrated from low X to high X.",
+    "積分範囲の全部を通っていないので、計算していません。": "Not calculated: this part does not cover the whole range.",
     "結果の確認が必要:": "Results to check:",
     "平均値の横線を引くよりも、データに合っていません。初期値か式を見直してください。":
         "This fits the data worse than a horizontal line at the mean. Review the initial values or the formula.",

@@ -14,8 +14,8 @@ from scipy.stats import gaussian_kde
 from graphica.core.fit_curve import curve_points
 from graphica.core.fit_models import (RESERVED_FIT_TYPE_NAMES, build_custom_fit_func, fit_model_id, resolve_fit_model,
                                       resolve_fit_param_names)
-from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK_AT_START, UNDECIDED, cancelling_params,
-                                       compare_with_mean, is_already_good, is_stuck_at_start, loss_values,
+from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, MIXED_SWEEPS, SAME_AS_MEAN, STUCK_AT_START, UNDECIDED, cancelling_params,
+                                       compare_with_mean, is_already_good, is_stuck_at_start, loss_values, mixes_sweeps,
                                        params_at_limit, undecided_params)
 from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.i18n import tr
@@ -23,7 +23,7 @@ from graphica.core.linear_least_squares import solve_linear_least_squares
 from graphica.core.local_polynomial import fit_in_windows, is_evenly_spaced
 from graphica.core.peak_areas import measure_peak_areas
 from graphica.core.robust_scale import CUTOFF_IN_SPREADS, noise_of, robust_covariance, spread_of
-from graphica.core.sweeps import rising_sweeps
+from graphica.core.sweeps import for_each_sweep, rising_sweeps
 
 CURVE_FIT_MAX_ITERATIONS = 5000
 # 最初の値は厳しく(scipy の既定の 1.5e-8 では、細長い谷で解の手前で止まる)、止まらなければ既定に緩める
@@ -313,6 +313,8 @@ def _fit_problem_codes(func: Callable[..., Any], x_data: Any, y_data: Any, resid
                        bounds: Any = None, fixed_params: Any = None) -> list[str]:
     """fit_quality の判定をまとめる。linear は1次で効く係数。全部がそうなら、解は必ず1つに決まる。"""
     codes = [STUCK_AT_START] if stuck else []
+    if mixes_sweeps(x_data, y_data, residuals):
+        codes.append(MIXED_SWEEPS)
     only_linear = set(linear) >= set(names)
     verdict = compare_with_mean(x_data, y_data, residuals, len(names) - len(fixed_params or {}), sigma, loss, only_linear)
     if at_limit := params_at_limit(names, popt, perr, bounds, fixed_params):
@@ -819,8 +821,38 @@ def calculate_interval_integral(x_data: Any, y_data: Any, x_range: tuple[float, 
     }
 
 
+def calculate_interval_integral_of_each_sweep(x_data: Any, y_data: Any, x_range: tuple[float, float],
+                                              method: str = "trapezoid",
+                                              subtract_baseline: bool = False) -> list[dict[str, Any]]:
+    """X が往復するデータの区間積分を、折り返しごとに行の順で返す。往復しなければ1件。
+
+    どの向きも X の小さい方から大きい方への積分。'x_from' / 'x_to' はその部分の最初と最後の X(行の順)。
+    積分範囲の全部を通っていない部分には、この2つしか入れない。
+    """
+    x, y = np.asarray(x_data, dtype=float), np.asarray(y_data, dtype=float)
+    valid = ~(np.isnan(x) | np.isnan(y))
+    sweeps = rising_sweeps(x[valid])
+    whole = calculate_interval_integral(x, y, x_range, method, subtract_baseline)
+    if len(sweeps) < 2:
+        return [whole]
+    x, y = x[valid], y[valid]
+    parts = []
+    for rows in sweeps:
+        low, high = float(x[rows[0]]), float(x[rows[-1]])
+        part: dict[str, Any] = {'x_from': low, 'x_to': high} if rows[0] <= rows[-1] else {'x_from': high, 'x_to': low}
+        if low <= x_range[0] and x_range[1] <= high:
+            part.update(calculate_interval_integral(x[rows], y[rows], x_range, method, subtract_baseline))
+        parts.append(part)
+    if not any('integral' in part for part in parts):
+        raise ValueError(tr("X が折り返すデータで、積分範囲の全部を通っている部分がありません。範囲を狭めてください。"))
+    return parts
+
+
 def calculate_cumulative_integral(x_data: Any, y_data: Any, method: str = "trapezoid") -> dict[str, Any]:
-    """各点までの累積積分 ∫[x_min, x_i] y dx を返す(先頭は 0)。"""
+    """各点までの累積積分 ∫[x_min, x_i] y dx を返す(先頭は 0)。
+
+    X が往復するデータは、折り返しごとに、その部分の X の小さい端から積分し、行の順で返す。
+    """
     if method not in _INTEGRAL_METHODS:
         raise ValueError(f"未知の積分方法です: {method}")
 
@@ -834,19 +866,19 @@ def calculate_cumulative_integral(x_data: Any, y_data: Any, method: str = "trape
     if len(x_data) < 2:
         raise ValueError("有効なデータ点が不足しています(最低2点必要です)。")
 
-    order = np.argsort(x_data)
-    x_sorted, y_sorted = x_data[order], y_data[order]
+    def integrate(x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        order = np.argsort(x)
+        x, y = x[order], y[order]
+        if method == "trapezoid":
+            return x, cumulative_trapezoid(y, x, initial=0.0)
+        return x, cumulative_simpson(y, x=x, initial=0.0)
 
-    if method == "trapezoid":
-        y_cumulative = cumulative_trapezoid(y_sorted, x_sorted, initial=0.0)
-    else:
-        y_cumulative = cumulative_simpson(y_sorted, x=x_sorted, initial=0.0)
-
+    x_used, y_cumulative = for_each_sweep(x_data, y_data, integrate)
     return {
-        'x_used': x_sorted,
+        'x_used': x_used,
         'y_cumulative': y_cumulative,
         'method': method,
-        'n_points': len(x_sorted),
+        'n_points': len(x_used),
     }
 
 
@@ -1489,7 +1521,8 @@ _FLAT_OVERLAP = 1e-9
 def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any) -> dict[str, float]:
     """B を A に重ねるための X のシフト量(x_b + shift)を相互相関のピークから求める。
 
-    両者の範囲全体を覆う等間隔グリッドに補間し、重なった部分どうしを比べる。
+    両者の範囲全体を覆う等間隔グリッドに補間し、重なった部分どうしを比べる。X が往復するデータは、
+    行きは行きと、帰りは帰りと比べ、全部にいちばん合うずれを1つ求める。
     """
     x_a = np.asarray(x_a, dtype=float)
     y_a = np.asarray(y_a, dtype=float)
@@ -1503,14 +1536,8 @@ def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any
     if len(x_a) < 2 or len(x_b) < 2:
         raise ValueError("有効なデータ点が不足しています(それぞれ最低2点必要です)。")
 
-    order_a = np.argsort(x_a)
-    x_a, y_a = x_a[order_a], y_a[order_a]
-    order_b = np.argsort(x_b)
-    x_b, y_b = x_b[order_b], y_b[order_b]
-
-    step_a = np.median(np.diff(x_a))
-    step_b = np.median(np.diff(x_b))
-    candidates = [s for s in (step_a, step_b) if s and s > 0]
+    pairs = _matching_sweeps(x_a, x_b)
+    candidates = [s for a, b in pairs for s in (np.median(np.diff(x_a[a])), np.median(np.diff(x_b[b]))) if s and s > 0]
     if not candidates:
         raise ValueError("X間隔を推定できません(Xの値が一定、または重複しています)。")
     step = min(candidates)
@@ -1524,7 +1551,8 @@ def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any
     grid = np.linspace(lo, hi, n_points)
     step = float(grid[1] - grid[0])
 
-    match, covered = _match_at_each_lag(*_centered_on_grid(grid, x_a, y_a), *_centered_on_grid(grid, x_b, y_b))
+    match, covered = _match_of_all_sweeps([(_centered_on_grid(grid, x_a[a], y_a[a]), _centered_on_grid(grid, x_b[b], y_b[b]))
+                                           for a, b in pairs])
     # 場所は、信号の大部分が重なる所から選ぶ。covered は端の重なり方でも変わるので、頂点の位置は一致の度合いだけで決める
     best = int(np.argmax(match * covered))
     while 0 < best < len(match) - 1 and match[best] < max(match[best - 1], match[best + 1]):
@@ -1535,15 +1563,36 @@ def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any
     return {'shift': shift, 'grid_step': step, 'correlation_peak': float(match[best])}
 
 
-def _centered_on_grid(grid: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(範囲内の平均を引き、範囲外を 0 にした信号, 範囲内なら 1 の印)。大きさは二乗和が 1 になるようそろえる。"""
+def _matching_sweeps(x_a: np.ndarray, x_b: np.ndarray) -> list[tuple[np.ndarray, np.ndarray]]:
+    """比べる区間の組(行番号)。往復するデータは、X の進む向きが同じものどうしを、順に組にする。"""
+    sweeps_a, sweeps_b = rising_sweeps(x_a), rising_sweeps(x_b)
+    if len(sweeps_a) < 2 and len(sweeps_b) < 2:
+        return [(np.argsort(x_a), np.argsort(x_b))]
+    pairs = [pair for ascending in (True, False)
+             for pair in zip(*([rows for rows in sweeps if (rows[0] <= rows[-1]) == ascending]
+                               for sweeps in (sweeps_a, sweeps_b)))]
+    return pairs or [(sweeps_a[0], sweeps_b[0])]
+
+
+def _match_of_all_sweeps(pairs: list[Any]) -> tuple[np.ndarray, np.ndarray]:
+    """区間の組ごとの一致の度合いと割合を、信号の大きさで重み付けして平均する。"""
+    weights = [size_a * size_b for (_a, _in_a, size_a), (_b, _in_b, size_b) in pairs]
+    if sum(weights) == 0:
+        raise ValueError("Y の値が一定なので、位置を合わせられません。")
+    total: Any = 0.0
+    for ((a, in_a, _size_a), (b, in_b, _size_b)), weight in zip(pairs, weights):
+        if weight > 0:
+            total = total + weight / sum(weights) * np.array(_match_at_each_lag(a, in_a, b, in_b))
+    return total[0], total[1]
+
+
+def _centered_on_grid(grid: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
+    """(範囲内の平均を引き、範囲外を 0 にした信号, 範囲内なら 1 の印, 信号の元の大きさ)。二乗和は 1 にそろえる。"""
     inside = ((grid >= x[0]) & (grid <= x[-1])).astype(float)
     signal = np.interp(grid, x, y)
     signal = (signal - signal[inside > 0].mean()) * inside
     size = float(np.sqrt(np.sum(signal ** 2)))
-    if size == 0:
-        raise ValueError("Y の値が一定なので、位置を合わせられません。")
-    return signal / size, inside
+    return signal / (size or 1.0), inside, size
 
 
 def _match_at_each_lag(a: np.ndarray, in_a: np.ndarray, b: np.ndarray,
