@@ -286,6 +286,7 @@ class ExportMixin:
                 temp_canvas.redraw_all(
                     temp_project.datasets, rows, cols, temp_project.all_plot_settings, layout_mode=layout_mode,
                     panel_labels_enabled=temp_project.panel_labels_enabled,
+                    share_x_axis=temp_project.share_x_axis, share_y_axis=temp_project.share_y_axis,
                     full_resolution=options.get('full_resolution', False),
                 )
                 self._save_figure_with_options(temp_canvas.fig, out_path, options)
