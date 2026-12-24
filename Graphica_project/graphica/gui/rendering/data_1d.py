@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from graphica.core.analysis import (
     calculate_gaussian_smooth, calculate_median_smooth, calculate_moving_average_smooth)
+from graphica.core.bar_layout import side_by_side_bars
 from graphica.core.dataset import legend_text
 from graphica.core.marker_style import scatter_marker_kwargs
 from graphica.gui.plot_type_drawers import BUILTIN_PLOT_TYPE_DRAWERS
@@ -41,9 +42,12 @@ def draw_data(canvas, ax, axis_index, datasets, full_resolution=False):
     # ウォーターフォールの変換は描くたびに登録し直す
     for ds in on_this_axis:
         canvas._waterfall_transforms.pop(ds.dataset_id, None)
+        canvas.bar_slots.pop(ds.dataset_id, None)
 
     needs_secondary = any(ds.use_secondary_y for ds in shown_1d)
     is_category_x = canvas._record_x_axis_kind(axis_index, shown_1d)
+
+    canvas.bar_slots.update(side_by_side_bars(shown_1d, is_category_x))
 
     secondary_ax = None
     if needs_secondary:
@@ -129,6 +133,10 @@ def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x,
         canvas._non_pickable_dataset_ids.discard(ds.dataset_id)
     if ds.artist is not None and not is_smoothed_artist:
         canvas._enable_element_picking(ds.artist)
+
+    # 横に並べた棒の誤差とラベルは、ずらした棒の中央に付ける
+    if ds.dataset_id in canvas.bar_slots:
+        plot_x_data = np.array([bar.get_x() + bar.get_width() / 2 for bar in ds.artist.patches])
 
     canvas._draw_error_display(target_ax, ds, plot_x_data, plot_y_data, downsample_indices)
 

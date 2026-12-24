@@ -69,6 +69,8 @@ class _CanvasDrawingMixin:
         # に描かれるので、マウス位置をデータの行に対応づける側は逆変換(display_to_data)を通す。
         # 値は {'index', 'offset_x', 'offset_y', 'depth_scale', 'mode'}。ウォーターフォールでなければ入らない
         self._waterfall_transforms = {}
+        # 横に並べた棒の (X のずらし, 幅)。dataset_id ごとで、並べていない棒は入らない
+        self.bar_slots = {}
         # 軸の番号 -> ウォーターフォールでトレースを X にずらした幅 (左へ, 右へ)。手動の範囲をその分広げる
         self.waterfall_x_shift = {}
         # グリッドの配置か。自由配置は利用者が決めた位置なので tight_layout を掛けない
@@ -97,7 +99,13 @@ class _CanvasDrawingMixin:
         return self._waterfall_transforms.get(dataset_id)
 
     def data_to_display(self, dataset_or_id, x, y):
-        """データ座標(dataset.x_data/y_data と同じ)を、描かれている位置へ変換する。スカラーでも配列でもよい。ウォーターフォールでなければそのまま返す。"""
+        """データ座標(dataset.x_data/y_data と同じ)を、描かれている位置へ変換する。スカラーでも配列でもよい。
+        ウォーターフォールでも横に並べた棒でもなければそのまま返す。"""
+        slot = self.bar_slots.get(getattr(dataset_or_id, 'dataset_id', dataset_or_id))
+        if slot is not None:
+            # カテゴリや日時の X は、軸の単位の数値にしてからずらす
+            bars = getattr(getattr(dataset_or_id, 'artist', None), 'patches', None)
+            return (bars[0].axes.convert_xunits(x) if bars else x) + slot[0], y
         transform = self.get_waterfall_transform(dataset_or_id)
         if transform is None:
             return x, y
@@ -111,6 +119,9 @@ class _CanvasDrawingMixin:
         data_to_display() の逆。マウス位置をデータの行に対応づける処理(範囲選択・データカーソル・
         エディタ連動のハイライト・ピーク配置)は必ずこれを通す。通さないと積み重ねの2本目以降で位置がずれる。
         """
+        slot = self.bar_slots.get(getattr(dataset_or_id, 'dataset_id', dataset_or_id))
+        if slot is not None:
+            return x - slot[0], y
         transform = self.get_waterfall_transform(dataset_or_id)
         if transform is None:
             return x, y
@@ -168,6 +179,7 @@ class _CanvasDrawingMixin:
         self._non_pickable_dataset_ids.clear()
         self._axis_2d_mappables.clear()
         self._waterfall_transforms.clear()
+        self.bar_slots.clear()
         self.fig.set_facecolor(DARK_FIGURE_FACECOLOR if self.dark_mode else LIGHT_FIGURE_FACECOLOR)
 
         is_free_layout = layout_mode == 'free'
