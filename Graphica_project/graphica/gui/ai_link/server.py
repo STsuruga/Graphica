@@ -16,6 +16,7 @@ from graphica.ai import tools
 from graphica.ai.link_file import new_link_info, read_link_info, remove_link_info, write_link_info
 from graphica.core.i18n import tr
 from graphica.gui import app_settings
+from graphica.gui import ai_link
 from graphica.gui.ai_link import operations
 from graphica.gui.ai_link.notice import AiNotice
 from graphica.gui.ai_link.operations import AiRequestError
@@ -113,7 +114,7 @@ class AiLinkServer(QObject):
 
     def refresh_from_settings(self):
         """設定(オン・オフと公開範囲)に合わせる。オフにしたときは、そのタブだけの許可も忘れる。"""
-        if app_settings.AI_LINK_ENABLED.read(self._settings):
+        if ai_link.AVAILABLE and app_settings.AI_LINK_ENABLED.read(self._settings):
             if not self.is_active():
                 self._start()
         else:

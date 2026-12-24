@@ -21,6 +21,12 @@ from graphica.gui.dialogs import AiPermissionDialog, PreferencesDialog
 from graphica.gui.main_app_window import MainAppWindow
 
 
+@pytest.fixture(autouse=True)
+def available(monkeypatch):
+    """保留中も、隠してあるだけの機能が壊れていないことを確かめ続ける。"""
+    monkeypatch.setattr("graphica.gui.ai_link.AVAILABLE", True)
+
+
 @pytest.fixture
 def window(monkeypatch):
     settings = app_settings.open_settings()
@@ -438,6 +444,19 @@ def test_preferences_turn_it_on_and_off(window, tab, monkeypatch):
     assert app_settings.AI_SCOPE.read(tab.settings) == app_settings.AI_SCOPE_IMAGE
     choose(False, False)
     assert not window.ai_link.is_active()
+
+
+def test_while_on_hold_it_is_hidden_and_stays_closed_even_if_it_was_turned_on(window, monkeypatch):
+    monkeypatch.setattr("graphica.gui.ai_link.AVAILABLE", False)
+    app_settings.AI_LINK_ENABLED.write(window.ai_link._settings, True)
+
+    window.ai_link.refresh_from_settings()
+
+    assert not window.ai_link.is_active()
+    assert window.header.ai_button.isHidden()
+    dialog = PreferencesDialog(False, 5, ai_link_enabled=True, ai_scope="image")
+    assert "AI" not in "".join(dialog.tabs.tabText(i) for i in range(dialog.tabs.count()))
+    assert dialog.get_ai_link_settings() == (True, "image")
 
 
 def test_ai_settings_are_not_exported():
