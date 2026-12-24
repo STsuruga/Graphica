@@ -1,4 +1,5 @@
-from typing import Any, Callable
+import itertools
+from typing import Any, Callable, Iterable, Iterator
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import spsolve
@@ -11,12 +12,17 @@ from scipy.special import wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
-from graphica.core.fit_quality import STUCK_AT_START, WORSE_THAN_MEAN, is_stuck_at_start, is_worse_than_mean
+from graphica.core.fit_quality import (STUCK_AT_START, WORSE_THAN_MEAN, is_already_good, is_stuck_at_start,
+                                       is_worse_than_mean, loss_values)
+from graphica.core.fit_starts import formula_starts
 from graphica.core.linear_least_squares import solve_linear_least_squares
 
 CURVE_FIT_MAX_ITERATIONS = 5000
 # 最初の値は厳しく(scipy の既定の 1.5e-8 では、細長い谷で解の手前で止まる)、止まらなければ既定に緩める
 CURVE_FIT_TOLERANCES = (1e-12, 1.5e-8)
+# 試す出発点の数と、2つめからの反復の上限。時間ではなく数で切り、どの PC でも同じ結果にする
+CURVE_FIT_MAX_STARTS = 6
+CURVE_FIT_EXTRA_ITERATIONS = 1000
 
 # プラグインのフィット関数。{name: {"func": f(x, *params), "params": [...], "p0": list | callable | None}}
 _PLUGIN_FIT_FUNCTIONS: dict[str, dict[str, Any]] = {}
@@ -68,15 +74,18 @@ def _param_scales(units: Any, x_data: Any, y_data: Any) -> tuple[np.ndarray, flo
 _ROBUST_LOSS_FUNCTIONS = ('linear', 'soft_l1', 'huber')
 
 
-def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: list[str], p0: Any, x_data: Any, y_data: Any,
+def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: list[str], starts: Iterable[Any],
+                                   x_data: Any, y_data: Any,
                                    sigma: Any, p0_overrides: dict[str, float] | None, fixed_params: dict[str, float] | None,
                                    bounds: dict[str, tuple[float, float]] | None, fit_type_label: str,
                                    loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
-                                   scales: Any = None,
+                                   scales: Any = None, stop_when_good: bool = False,
+                                   accept: Callable[[Any], bool] | None = None,
                                    ) -> tuple[np.ndarray, np.ndarray, bool]:
-    """p0 の上書き・固定・範囲拘束を適用してフィットする。basis があり loss が既定なら、反復せずに直接解く。
+    """初期値の上書き・固定・範囲拘束を適用し、starts のそれぞれから計算して、いちばん合う答えを返す。basis があり loss が既定なら、反復せずに直接解く。
 
-    scales は各係数のおおよその大きさ。無ければ初期値の大きさを使う。
+    scales は各係数のおおよその大きさ。無ければ最初の初期値の大きさを使う。stop_when_good なら、最初の答えの残差が
+    ノイズだけに見えればほかは試さない。accept は、2つめからの出発点の答え(全部の係数)を使ってよいか。
     popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。最後の値は、出発点から動けずに止まったか。
     """
     if loss not in _ROBUST_LOSS_FUNCTIONS:
@@ -107,7 +116,8 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
             "(最適化する自由パラメータが1つも残りません)。"
         )
 
-    p0 = [float(value) for value in p0]
+    starts = iter(starts)
+    p0 = [float(value) for value in next(starts)]
     for i, name in enumerate(params_info):
         if name in p0_overrides:
             p0[i] = float(p0_overrides[name])
@@ -143,13 +153,24 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
             full_params[i] = value
         return fit_func(x, *full_params)
 
-    start = np.array(p0)[free_indices] / free_scales
     low, high = lower / free_scales, upper / free_scales
     curve_fit_kwargs: dict[str, Any] = {
         "sigma": None if sigma is None else sigma / y_size,
         "absolute_sigma": sigma is not None,
     }
+    iteration_limit = "maxfev"
     if bounds:
+        curve_fit_kwargs["bounds"] = (low, high)
+    if bounds or loss != 'linear':
+        # trf 法は maxfev ではなく max_nfev を受け付ける
+        iteration_limit = "max_nfev"
+        curve_fit_kwargs.update(method="trf", x_scale="jac")
+    if loss != 'linear':
+        # 外れ値とみなす大きさは、Y の単位で 1(誤差があれば、その 1 倍)のまま
+        curve_fit_kwargs.update(loss=loss, f_scale=1.0 if sigma is not None else 1.0 / y_size)
+
+    def scaled_start(params: Any) -> np.ndarray:
+        start = np.array([p0_overrides.get(params_info[i], params[i]) for i in free_indices], dtype=float) / free_scales
         # bounds は p0 が境界の厳密に内側にあることを要求する(等しいだけで例外)。
         # 「初期値=下限」のような自然な入力で落ちないよう、わずかに内側へずらす。
         for idx, value in enumerate(start):
@@ -157,31 +178,68 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                 span = high[idx] - low[idx]
                 nudge = span * 1e-6 if np.isfinite(span) and span > 0 else max(abs(value), 1.0) * 1e-6
                 start[idx] = min(max(value, low[idx] + nudge), high[idx] - nudge)
-        curve_fit_kwargs["bounds"] = (low, high)
-    if bounds or loss != 'linear':
-        # trf 法は maxfev ではなく max_nfev を受け付ける
-        curve_fit_kwargs.update(method="trf", max_nfev=CURVE_FIT_MAX_ITERATIONS, x_scale="jac")
-    else:
-        curve_fit_kwargs["maxfev"] = CURVE_FIT_MAX_ITERATIONS
-    if loss != 'linear':
-        # 外れ値とみなす大きさは、Y の単位で 1(誤差があれば、その 1 倍)のまま
-        curve_fit_kwargs.update(loss=loss, f_scale=1.0 if sigma is not None else 1.0 / y_size)
+        return start
 
-    def solve(tolerance: float) -> Any:
+    def solve(start: Any, tolerance: float, iterations: int) -> Any:
         return curve_fit(lambda x, *params: scaled_func(x, *params) / y_size, x_data, y_data / y_size, p0=start,
-                         ftol=tolerance, xtol=tolerance, **curve_fit_kwargs)
+                         ftol=tolerance, xtol=tolerance, **{iteration_limit: iterations}, **curve_fit_kwargs)
 
-    try:
+    def misfit(solution: Any) -> float:
+        """計算が小さくしようとしている量。"""
+        with np.errstate(all='ignore'):
+            residuals = (y_data - scaled_func(x_data, *solution)) / (1.0 if sigma is None else sigma)
+            total = float(np.sum(loss_values(residuals ** 2, loss)[0]))
+        return total if np.isfinite(total) else np.inf
+
+    # これより小さい差は丸めの誤差
+    rounding = float(np.sum(np.square(1e-13 * y_data / (1.0 if sigma is None else sigma)))) if sigma is None or np.all(
+        sigma != 0) else 0.0
+    best: Any = None
+    first_error: Exception | None = None
+    tried: list[np.ndarray] = []
+    same_answers = 0
+    for params in itertools.islice(itertools.chain([p0], starts), CURVE_FIT_MAX_STARTS):
+        start = scaled_start(params)
+        if any(np.array_equal(start, other) for other in tried):
+            continue
+        tried.append(start)
         try:
-            solution, covariance = solve(CURVE_FIT_TOLERANCES[0])
-        except RuntimeError:
-            # 答えが無限に遠いデータ(飽和していないヒルの式など)でも、誤差の大きい結果として返す
-            solution, covariance = solve(CURVE_FIT_TOLERANCES[1])
-    except RuntimeError as e:
-        raise RuntimeError(
-            f"フィッティングが収束しませんでした（{fit_type_label}）。データの分布が"
-            f"このモデルに適していない可能性があります。詳細: {e}"
-        ) from e
+            if len(tried) > 1:
+                # 外れた出発点の桁あふれは、利用者に関係がない
+                with np.errstate(all='ignore'):
+                    solution, covariance = solve(start, CURVE_FIT_TOLERANCES[0], CURVE_FIT_EXTRA_ITERATIONS)
+            else:
+                try:
+                    solution, covariance = solve(start, CURVE_FIT_TOLERANCES[0], CURVE_FIT_MAX_ITERATIONS)
+                except RuntimeError:
+                    # 答えが無限に遠いデータ(飽和していないヒルの式など)でも、誤差の大きい結果として返す
+                    solution, covariance = solve(start, CURVE_FIT_TOLERANCES[1], CURVE_FIT_MAX_ITERATIONS)
+        except (RuntimeError, ValueError) as error:
+            first_error = first_error or error
+            continue
+        cost = misfit(solution)
+        if best is None:
+            best = (cost, start, solution, covariance)
+            if stop_when_good and is_already_good(x_data, y_data, y_data - scaled_func(x_data, *solution)):
+                break
+        elif cost < best[0] * (1 - 1e-6) - rounding:
+            full = _with_fixed_params(solution * free_scales, covariance, free_indices, fixed_values)[0]
+            if accept is None or accept(full):
+                best, same_answers = (cost, start, solution, covariance), 0
+        elif cost <= best[0] * (1 + 1e-6) + rounding:
+            same_answers += 1
+            if same_answers >= 2:
+                break
+
+    if best is None:
+        if isinstance(first_error, RuntimeError):
+            raise RuntimeError(
+                f"フィッティングが収束しませんでした（{fit_type_label}）。データの分布が"
+                f"このモデルに適していない可能性があります。詳細: {first_error}"
+            ) from first_error
+        assert first_error is not None
+        raise first_error
+    _cost, start, solution, covariance = best
 
     at_limit = None
     if bounds:
@@ -233,6 +291,12 @@ def evaluate_saved_fit(fit_result: dict[str, Any], x: Any) -> Any:
         return None
 
 
+def _formula_starts(model: Any, x_data: Any, y_data: Any, known: dict[str, float]) -> Iterator[Any]:
+    """自由な式の2つめからの出発点。時間がかかるので、最初の答えで足りないときにだけ求める。"""
+    if any(name not in known for name in model.param_names):
+        yield from formula_starts(model.func, model.formula, model.param_names, x_data, y_data, known)
+
+
 def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula: str | None = None, sigma: Any = None,
                         x_range: tuple[float, float] | None = None, p0_overrides: dict[str, float] | None = None,
                         fixed_params: dict[str, float] | None = None,
@@ -273,17 +337,21 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         model.check_data(x_data)
     fit_func, params_info = model.func, model.param_names
     scales = None
+    starts: Iterable[Any]
     if model.units is not None:
         # 出発点の決め方が単位に左右されないよう、大きさをそろえたデータで求める
         scales, x_size, y_size = _param_scales(model.units, x_data, y_data)
-        starts = [np.array(start) * scales for start in model.starts(x_data / x_size, y_data / y_size)]
-        p0 = starts[0] if starts else scales
+        starts = [np.array(start) * scales for start in model.starts(x_data / x_size, y_data / y_size)] or [scales]
     else:
-        p0 = model.starts(x_data, y_data)[0]
+        starts = model.starts(x_data, y_data)
+    if model.formula is not None:
+        starts = itertools.chain(starts, _formula_starts(
+            model, x_data, y_data, {**(p0_overrides or {}), **(fixed_params or {})}))
 
     popt, pcov, stuck = _run_curve_fit_with_overrides(
-        fit_func, params_info, p0, x_data, y_data, sigma,
+        fit_func, params_info, starts, x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type, loss=loss, basis=model.basis, scales=scales,
+        stop_when_good=model.formula is not None,
     )
 
     # 退化したフィットでは pcov の対角が負や inf になる。例外にせず nan / inf のまま返す
@@ -446,12 +514,44 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
             total = total + baseline_func(x, *baseline_params)
         return total
 
+    n_baseline = len(params_info) - n_components * n_component_params
+    linear_indices = [i * n_component_params for i in range(n_components)]
+    linear_indices += range(len(params_info) - n_baseline, len(params_info))
+
+    def other_starts() -> Iterator[Any]:
+        """置いた位置はそのままで、幅を変え、それに合う高さとベースラインを直接解いたもの。"""
+        for factor in (1.0, 0.5, 2.0, 0.25, 4.0):
+            start = np.array(p0)
+            for i in range(n_components):
+                for offset in range(2, n_component_params):
+                    if component_param_names[offset] != 'eta':
+                        start[i * n_component_params + offset] *= factor
+            start[linear_indices] = 0.0
+            columns = []
+            for i in linear_indices:
+                unit = start.copy()
+                unit[i] = 1.0
+                columns.append(fit_func(x_data, *unit))
+            start[linear_indices] = np.linalg.lstsq(np.column_stack(columns), y_data, rcond=None)[0]
+            yield start
+
+    placed = np.array([float(guess['center']) for guess in initial_guesses])
+    placed_heights = np.array([float(guess['height']) for guess in initial_guesses])
+
+    def keeps_the_places(params: Any) -> bool:
+        """成分が、置いた位置から入れ替わったり、向き(上・下)が変わったり、データの外へ出たりしていないか。"""
+        centers = params[1:n_components * n_component_params:n_component_params]
+        nearest = np.argmin(np.abs(centers[:, None] - placed[None, :]), axis=1)
+        turned = params[linear_indices[:n_components]] * placed_heights < 0
+        return bool(np.array_equal(nearest, np.arange(n_components)) and not turned.any()
+                    and np.all((centers >= x_data.min()) & (centers <= x_data.max())))
+
     fit_type_label = f"多峰分離({component_info['label']} x{n_components})"
     baseline_units = {'constant': [(0, 1)], 'linear': [(-1, 1), (0, 1)], 'none': []}[baseline_type]
     scales = _param_scales(component_info['units'] * n_components + baseline_units, x_data, y_data)[0]
     popt, pcov, stuck = _run_curve_fit_with_overrides(
-        fit_func, params_info, p0, x_data, y_data, sigma,
-        p0_overrides, fixed_params, bounds, fit_type_label, scales=scales,
+        fit_func, params_info, itertools.chain([p0], other_starts()), x_data, y_data, sigma,
+        p0_overrides, fixed_params, bounds, fit_type_label, scales=scales, accept=keeps_the_places,
     )
 
     perr = np.sqrt(np.diag(pcov))

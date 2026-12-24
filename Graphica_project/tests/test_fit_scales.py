@@ -1,7 +1,7 @@
 """組み込みのフィットの総当たり: 単位(X と Y の大きさ)、下向きのピーク、2成分指数の減衰。
 
 「正しい」は、残差の分散が、足したノイズの分散と同じ程度まで減ったこと。真の値から作ったデータで判定し、
-アプリの今の結果は使わない。まだ合わないものには、直す項目の番号を付けた xfail(strict) を置く。
+アプリの今の結果は使わない。
 数を測り直すときは `python tests/test_fit_scales.py`。
 """
 import warnings
@@ -178,14 +178,8 @@ def test_a_dip_is_fitted_like_a_peak(model_id):
     assert dip_is_correct(model_id)
 
 
-# 条件ごとの当たり外れは計算の最後の桁で変わるので、数だけを見る
-@pytest.mark.xfail(strict=True, reason="V-23")
 def test_two_component_decays_are_found():
-    assert list(decay_outcomes().values()).count("correct") >= 23
-
-
-def test_no_two_component_decay_is_silently_wrong():
-    assert [case for case, outcome in decay_outcomes().items() if outcome == "silently wrong"] == []
+    assert set(decay_outcomes().values()) == {"correct"}
 
 
 def _print_table():

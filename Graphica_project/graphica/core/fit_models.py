@@ -250,6 +250,7 @@ class ResolvedFitModel:
     check_data: Callable[[Any], None] | None = None
     basis: Callable[[Any], list[Any]] | None = None
     units: tuple[tuple[int, int], ...] | None = None
+    formula: str | None = None   # カスタム数式のとき
 
 
 def _custom_formula_or_raise(custom_formula: str | None) -> str:
@@ -324,7 +325,7 @@ def resolve_fit_model(fit_type: str, custom_formula: str | None,
         params = extract_formula_params(_custom_formula_or_raise(custom_formula))
         # *params 形式ではパラメータ数を推定できないので p0 で数を伝える
         return ResolvedFitModel(params, build_custom_fit_func(custom_formula or "", params),
-                                lambda x, y: [[1.0] * len(params)])
+                                lambda x, y: [[1.0] * len(params)], formula=custom_formula)
     if kind == "builtin":
         return ResolvedFitModel(list(target.param_names), target.func, target.starts, target.check_data,
                                 target.basis, target.units)

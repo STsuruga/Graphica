@@ -17,7 +17,7 @@ _R_SQUARED_TOLERANCE = 1e-9
 _REMAINING_SLOPE = 1e-2
 
 
-def _loss_values(z: Any, loss: str) -> tuple[Any, Any]:
+def loss_values(z: Any, loss: str) -> tuple[Any, Any]:
     """scipy の least_squares と同じ損失の値と傾き(z は残差の2乗)。"""
     if loss == 'soft_l1':
         return 2 * (np.sqrt(1 + z) - 1), 1 / np.sqrt(1 + z)
@@ -25,6 +25,17 @@ def _loss_values(z: Any, loss: str) -> tuple[Any, Any]:
         large = np.sqrt(np.maximum(z, 1.0))
         return np.where(z <= 1, z, 2 * large - 1), 1 / large
     return z, np.ones_like(z)
+
+
+def is_already_good(x: Any, y: Any, residuals: Any) -> bool:
+    """残差がノイズだけに見えるか(X の順に並べたとき、隣どうしが似ていない)。"""
+    if len(residuals) < 20 or not np.isfinite(residuals).all():
+        return False
+    ordered = np.asarray(residuals, dtype=float)[np.argsort(x, kind='stable')]
+    total = np.sum(ordered ** 2)
+    if total <= 1e-24 * np.sum(np.square(y)):
+        return True
+    return bool(total < 0.1 * np.sum((y - np.mean(y)) ** 2) and np.sum(np.diff(ordered) ** 2) > 1.5 * total)
 
 
 def is_worse_than_mean(y: Any, residuals: Any, sigma: Any = None, loss: str = 'linear') -> bool:
@@ -39,8 +50,8 @@ def is_worse_than_mean(y: Any, residuals: Any, sigma: Any = None, loss: str = 'l
     if not np.isfinite(weights).all() or weights.sum() <= 0:
         return False
     level = np.average(y, weights=weights) if loss == 'linear' else np.median(y)
-    flat, _slope = _loss_values(weights * (y - level) ** 2, loss)
-    fitted, _slope = _loss_values(weights * residuals ** 2, loss)
+    flat, _slope = loss_values(weights * (y - level) ** 2, loss)
+    fitted, _slope = loss_values(weights * residuals ** 2, loss)
     # 完全に平らなデータでは、どちらも丸めの誤差だけになる
     rounding = (np.finfo(float).eps * 100 * np.abs(y).max()) ** 2 * weights.sum()
     return bool(fitted.sum() > flat.sum() * (1 + _R_SQUARED_TOLERANCE) + rounding)
@@ -54,7 +65,7 @@ def is_stuck_at_start(func: Callable[..., Any], x: Any, residuals: Any, start: A
         return False
     scale = np.ones_like(residuals) if sigma is None else 1 / np.asarray(sigma, dtype=float)
     scaled = residuals * scale
-    scaled = scaled * _loss_values(scaled ** 2, loss)[1]
+    scaled = scaled * loss_values(scaled ** 2, loss)[1]
     base = np.asarray(func(x, *params), dtype=float)
     for i, value in enumerate(params):
         if at_limit is not None and at_limit[i]:

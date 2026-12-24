@@ -3,7 +3,8 @@ import numpy as np
 import pytest
 
 from graphica.core import fit_models as fm
-from graphica.core.analysis import calculate_curve_fit
+from graphica.core.analysis import calculate_curve_fit, calculate_multi_peak_fit
+from graphica.core.fit_starts import linear_params
 
 MODELS = {m.model_id: m for m in fm.BUILTIN_FIT_MODELS}
 NONLINEAR = [m.model_id for m in fm.BUILTIN_FIT_MODELS if m.basis is None]
@@ -101,3 +102,90 @@ def test_a_peak_of_a_few_points_is_found_in_a_large_table(name, sign):
     result = calculate_curve_fit(x, y + np.random.default_rng(1).normal(0, noise, len(x)), MODELS[name].menu_label)
     assert np.std(result["residuals"]) < 1.02 * noise
     assert result["popt"][1] == pytest.approx(412.3, abs=.01)
+
+
+# (式, 真の値)。初期値は入れない
+FORMULAS = [
+    ("a*exp(-((x-b)/w)**2)+d", {"a": 3, "b": 1.7, "w": .1, "d": 1}),
+    ("a/(1+((x-b)/w)**2)+m*x+d", {"a": -3, "b": 2.7, "w": .1, "m": .5, "d": 1}),
+    ("a*sin(b*x+p)", {"a": 2, "b": 9, "p": .7}),
+    ("a*exp(-k*x)*cos(w*x)", {"a": 2, "k": .5, "w": 12}),
+    ("vmax*x/(km+x)", {"vmax": 4, "km": .6}),
+    ("a1*exp(-x/t1)+a2*exp(-x/t2)", {"a1": 2, "t1": .2, "a2": 1, "t2": 2}),
+    ("a/(1+exp((x-b)/w))", {"a": 3, "b": 2.2, "w": .08}),
+]
+X = np.linspace(.02, 4, 200)
+
+
+def _formula_data(formula, params, noise=.01):
+    clean = fm.build_custom_fit_func(formula, list(params))(X, *params.values())
+    return clean + np.random.default_rng(2).normal(0, noise * np.ptp(clean), len(X)), noise * np.ptp(clean)
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("x_scale", [1e-6, 1, 1e4])
+@pytest.mark.parametrize("formula, params", FORMULAS, ids=[formula for formula, _ in FORMULAS])
+def test_a_custom_formula_is_fitted_without_initial_values(formula, params, x_scale):
+    y, noise = _formula_data(formula, params)
+    result = calculate_curve_fit(X * x_scale, y, "カスタム数式...", custom_formula=formula)
+    assert np.std(result["residuals"]) < 1.1 * noise
+
+
+@pytest.mark.parametrize("formula, names, expected", [
+    ("a*x+b", "ab", "ab"),
+    ("a*exp(-x/t)+c", "atc", "ac"),
+    ("a*b*x+c", "abc", "ac"),
+    ("(a+b*x)/c", "abc", "ab"),
+    ("-a*x**n", "an", "a"),
+    ("sin(a*x)+b", "ab", "b"),
+    ("a**2*x+b", "ab", "b"),
+])
+def test_coefficients_that_enter_linearly(formula, names, expected):
+    assert "".join(linear_params(formula, list(names))) == expected
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_the_initial_values_of_the_user_decide_which_answer_is_found():
+    """2つのピークのうち、利用者が中心を入れた小さいほうに合わせる。"""
+    y = 5 * np.exp(-((X - 1) / .1) ** 2) + 2 * np.exp(-((X - 3) / .1) ** 2)
+    for label, formula in ((MODELS["gaussian"].menu_label, None), ("カスタム数式...", "a*exp(-((x-b)/c)**2)")):
+        result = calculate_curve_fit(X, y, label, custom_formula=formula,
+                                     p0_overrides={"a": 2.0, "b": 3.0, "c": .1})
+        assert result["popt"][1] == pytest.approx(3, abs=.05)
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_fixed_values_and_ranges_hold_for_every_start():
+    y, _ = _formula_data(*FORMULAS[0])
+    result = calculate_curve_fit(X, y, "カスタム数式...", custom_formula=FORMULAS[0][0],
+                                 fixed_params={"d": 1.2}, bounds={"b": (1.0, 1.6), "w": (0, 1)})
+    values = dict(zip(result["param_names"], result["popt"]))
+    assert values["d"] == 1.2 and 1.0 <= values["b"] <= 1.6 and 0 <= values["w"] <= 1
+
+
+def _two_peaks():
+    x = np.linspace(0, 10, 300)
+    y = 4 * np.exp(-((x - 4) ** 2) / (2 * .2 ** 2)) + 2 * np.exp(-((x - 5.5) ** 2) / (2 * .4 ** 2)) + 1
+    return x, y + np.random.default_rng(0).normal(0, .02, len(x))
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("width", [.05, .5, 5.0])
+def test_overlapping_peaks_are_found_from_a_poor_width(width):
+    x, y = _two_peaks()
+    guesses = [{"center": 5.4, "height": 1, "width": width}, {"center": 4.1, "height": 1, "width": width}]
+    result = calculate_multi_peak_fit(x, y, "gaussian", guesses)
+    assert np.std(result["residuals"]) < .0205
+    # 成分の順は、置いた順のまま
+    assert result["components"][0]["params"][1] == pytest.approx(5.5, abs=.05)
+    assert result["components"][1]["params"][1] == pytest.approx(4, abs=.05)
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_a_component_is_not_turned_upside_down_for_a_better_match():
+    x = np.linspace(0, 10, 200)
+    y = 5 * np.exp(-((x - 5) ** 2) / 4) + 1 + np.random.default_rng(0).normal(0, .05, len(x))
+    y[95:105] -= 1.5
+    guesses = [{"center": 4.0, "height": 4, "width": 2}, {"center": 5.0, "height": 4, "width": 1}, {"center": 6.0, "height": 4, "width": 2}]
+    result = calculate_multi_peak_fit(x, y, "gaussian", guesses)
+    assert [component["params"][0] > 0 for component in result["components"]] == [True] * 3

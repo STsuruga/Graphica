@@ -3,9 +3,12 @@
 形を決める係数(中心・幅・率など)の候補をデータから作り、高さや底のように1次で入る係数は直接解いて、
 よく合う順に並べる。乱数は使わないので、同じデータなら毎回同じになる。
 """
+import ast
+import itertools
 from typing import Any, Callable, Iterable, Sequence
 
 import numpy as np
+from scipy.optimize import least_squares
 
 # 候補の多い2成分指数で、候補を比べる点の数の上限。ピークで間引くと、細いピークが消える
 _MAX_POINTS = 400
@@ -103,15 +106,48 @@ def exponential_starts(x: Any, y: Any) -> Starts:
                    lambda rate, k: (k[0] * _decay(x, rate)[1], rate))
 
 
+def _solve_two_rates(x: Any, y: Any, rates: Sequence[float]) -> tuple[float, list[float]] | None:
+    """高さと底を毎回直接解き、率だけを動かして最小を探す。5つを同時に動かすと、率が 0 をまたぐ細長い谷で止まらない。"""
+    def solve(pair: Any) -> tuple[np.ndarray, np.ndarray]:
+        matrix = np.column_stack([_decay(x, pair[0])[0], _decay(x, pair[1])[0], np.ones_like(x)])
+        heights = np.linalg.lstsq(matrix, y, rcond=None)[0]
+        return heights, matrix @ heights - y
+
+    with np.errstate(all='ignore'):
+        try:
+            found = least_squares(lambda pair: solve(pair)[1], rates, x_scale='jac',
+                                  ftol=1e-12, xtol=1e-12, gtol=1e-12, max_nfev=60)
+        except (ValueError, np.linalg.LinAlgError):
+            return None
+        first, second = sorted((float(rate) for rate in found.x), reverse=True)
+        heights = solve((first, second))[0]
+        params = [heights[0] * _decay(x, first)[1], first, heights[1] * _decay(x, second)[1], second, heights[2]]
+    return (float(found.cost), [float(value) for value in params]) if np.isfinite(params).all() else None
+
+
 def two_exponential_starts(x: Any, y: Any) -> Starts:
     x, y = _sorted_by_x(x, y)
+    all_x, all_y = x, y
     if len(x) > _MAX_POINTS:
         kept = np.linspace(0, len(x) - 1, _MAX_POINTS).round().astype(int)
         x, y = x[kept], y[kept]
     rates = _rates(x)
     pairs = [(first, second) for first in rates for second in rates if first > second]
-    return _ranked(x, y, pairs, lambda x, s: (_decay(x, s[0])[0], _decay(x, s[1])[0], 1.0),
-                   lambda s, k: (k[0] * _decay(x, s[0])[1], s[0], k[1] * _decay(x, s[1])[1], s[1], k[2]))
+    ranked = _ranked(x, y, pairs, lambda x, s: (_decay(x, s[0])[0], _decay(x, s[1])[0], 1.0),
+                     lambda s, k: (k[0] * _decay(x, s[0])[1], s[0], k[1] * _decay(x, s[1])[1], s[1], k[2]))
+    # 順位の近い候補は率もほとんど同じなので、離れたものだけを残す
+    different: Starts = []
+    for start in ranked:
+        if all(max(_steps_apart(start[1], other[1]), _steps_apart(start[3], other[3])) > 1.5 for other in different):
+            different.append(start)
+    solved = [answer for start in different[:4] if (answer := _solve_two_rates(all_x, all_y, (start[1], start[3])))]
+    return [params for _cost, params in sorted(solved)] + different
+
+
+def _steps_apart(rate: float, other: float) -> float:
+    if rate * other <= 0:
+        return np.inf
+    return abs(float(np.log(rate / other))) / float(np.log(_RATE_STEPS[1] / _RATE_STEPS[0]))
 
 
 def power_starts(x: Any, y: Any) -> Starts:
@@ -161,3 +197,97 @@ def hill_starts(x: Any, y: Any) -> Starts:
     shapes = [(half, power) for half in halves if half > 0 for power in (0.5, 1.0, 2.0, 4.0)]
     return _ranked(x, y, shapes, lambda x, s: (x ** s[1] / (s[0] ** s[1] + x ** s[1]),),
                    lambda s, k: (k[0], *s))
+
+
+# --- 自由な式 ---
+
+# 候補の数と、候補を比べる点の数の上限(時間ではなく数で切り、どの PC でも同じ結果にする)
+_MAX_SHAPES = 1500
+_MAX_FORMULA_POINTS = 300
+
+
+def _degree(node: ast.AST, names: set[str]) -> float:
+    """names について何次か。1次より上と、関数の中に入っているものは inf。"""
+    if isinstance(node, ast.Name):
+        return 1 if node.id in names else 0
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        return _degree(node.operand, names)
+    if isinstance(node, ast.BinOp):
+        left, right = _degree(node.left, names), _degree(node.right, names)
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            return max(left, right)
+        if isinstance(node.op, ast.Mult) and left + right <= 1:
+            return left + right
+        if isinstance(node.op, ast.Div) and right == 0:
+            return left
+        return 0 if left == right == 0 else np.inf
+    inside = [_degree(child, names) for child in ast.iter_child_nodes(node)]
+    return 0 if not any(inside) else np.inf
+
+
+def linear_params(formula: str, names: Sequence[str]) -> list[str]:
+    """式に1次でだけ入る係数。ほかの係数が決まれば、いっぺんに直接解けるものを選ぶ。"""
+    tree = ast.parse(formula.strip(), mode='eval').body
+    found: list[str] = []
+    for name in names:
+        if _degree(tree, {*found, name}) <= 1:
+            found.append(name)
+    return found
+
+
+def _shape_values(x: Any, y: Any, waves: bool) -> list[float]:
+    """役割の分からない係数に入れてみる値: 1 に近い数、率、長さ、位置。"""
+    span = _span(x)
+    rates = [float(step) / span for step in np.geomspace(0.1, 300, 8)]
+    values = [1.0, 0.5, 2.0, 3.0, -1.0, *rates, *(-rate for rate in rates)]
+    values += [span * float(ratio) for ratio in np.geomspace(0.003, 1, 6)]
+    values += [float(x[np.argmax(y)]), float(x[np.argmin(y)])]
+    values += [float(x[0]) + span * ratio for ratio in (0.1, 0.25, 0.5, 0.75, 0.9)]
+    if waves:
+        # 振動数は、少しずれるだけで山と谷が合わなくなるので細かく刻む(1周期に2点より細かい波は、点からは決まらない)
+        values += [step * 2.0 / span for step in range(1, min(len(x), 100))]
+    return values
+
+
+def formula_starts(func: Callable[..., Any], formula: str, names: Sequence[str], x: Any, y: Any,
+                   known: dict[str, float]) -> Starts:
+    """自由な式の出発点。known は利用者が決めた値(初期値と固定値)で、変えない。"""
+    x, y = _sorted_by_x(x, y)
+    if len(x) > _MAX_FORMULA_POINTS:
+        kept = np.linspace(0, len(x) - 1, _MAX_FORMULA_POINTS).round().astype(int)
+        # 細いピークが間引きで消えないように、いちばん高い所と低い所のまわりを残す
+        for center in (int(np.argmax(y)), int(np.argmin(y))):
+            kept = np.append(kept, np.arange(max(center - 15, 0), min(center + 16, len(x))))
+        kept = np.unique(kept)
+        x, y = x[kept], y[kept]
+
+    linear = [name for name in linear_params(formula, names) if name not in known]
+    shaping = [name for name in names if name not in known and name not in linear]
+    pool = _shape_values(x, y, waves='sin' in formula or 'cos' in formula)
+    count = len(pool) ** len(shaping)
+    # 組み合わせが多すぎるときは、等間隔に選ぶ
+    chosen = range(count) if count <= _MAX_SHAPES else (int(i * count / _MAX_SHAPES) for i in range(_MAX_SHAPES))
+    shapes = ([pool[index // len(pool) ** place % len(pool)] for place in range(len(shaping))] for index in chosen)
+
+    def curve(shape: Sequence[float], active: str | None) -> Any:
+        values = {**known, **dict.fromkeys(linear, 0.0), **dict(zip(shaping, shape))}
+        if active is not None:
+            values[active] = 1.0
+        return np.broadcast_to(np.asarray(func(x, *(values[name] for name in names)), dtype=float), x.shape)
+
+    found = []
+    for order, shape in enumerate(shapes):
+        with np.errstate(all='ignore'):
+            try:
+                rest = curve(shape, None)
+                columns = [curve(shape, name) - rest for name in linear]
+            except (ValueError, ArithmeticError):
+                continue
+            if not np.isfinite(rest).all() or not np.isfinite(columns).all():
+                continue
+            solved = np.linalg.lstsq(np.column_stack(columns), y - rest, rcond=None)[0] if linear else np.empty(0)
+            misfit = float(np.sum((y - rest - sum(k * column for k, column in zip(solved, columns))) ** 2))
+        if np.isfinite(misfit):
+            values = {**known, **dict(zip(linear, solved)), **dict(zip(shaping, shape))}
+            found.append((misfit, order, [float(values[name]) for name in names]))
+    return [params for _misfit, _order, params in itertools.islice(sorted(found), 10)]
