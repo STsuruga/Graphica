@@ -12,9 +12,10 @@ from scipy.special import wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
-from graphica.core.fit_quality import (STUCK_AT_START, WORSE_THAN_MEAN, is_already_good, is_stuck_at_start,
-                                       is_worse_than_mean, loss_values)
-from graphica.core.fit_starts import formula_starts
+from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK_AT_START, UNDECIDED, cancelling_params,
+                                       compare_with_mean, is_already_good, is_stuck_at_start, loss_values,
+                                       params_at_limit, undecided_params)
+from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.linear_least_squares import solve_linear_least_squares
 
 CURVE_FIT_MAX_ITERATIONS = 5000
@@ -252,9 +253,37 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), stuck)
 
 
-def _fit_problem_codes(y_data: Any, residuals: Any, sigma: Any, loss: str, stuck: bool) -> list[str]:
-    codes = [WORSE_THAN_MEAN] if is_worse_than_mean(y_data, residuals, sigma, loss) else []
-    return codes + ([STUCK_AT_START] if stuck else [])
+def _fit_problem_codes(func: Callable[..., Any], x_data: Any, y_data: Any, residuals: Any, names: list[str],
+                       popt: Any, perr: Any, stuck: bool, linear: list[str], sigma: Any = None, loss: str = 'linear',
+                       bounds: Any = None, fixed_params: Any = None) -> list[str]:
+    """fit_quality の判定をまとめる。linear は1次で効く係数。全部がそうなら、解は必ず1つに決まる。"""
+    codes = [STUCK_AT_START] if stuck else []
+    only_linear = set(linear) >= set(names)
+    verdict = compare_with_mean(x_data, y_data, residuals, len(names) - len(fixed_params or {}), sigma, loss, only_linear)
+    if at_limit := params_at_limit(names, popt, perr, bounds, fixed_params):
+        codes.append(f"{AT_LIMIT}:{','.join(at_limit)}")
+    if verdict == SAME_AS_MEAN and not np.isfinite(perr).all():
+        # 誤差が無限大という、もっと詳しい理由が出る
+        verdict = None
+    if verdict is not None:
+        # 合っていないフィットの係数を、細かく調べても意味がない
+        return [verdict, *codes]
+    if only_linear:
+        return codes
+    if undecided := undecided_params(func, x_data, y_data, names, popt, perr):
+        codes.append(f"{UNDECIDED}:{','.join(undecided)}")
+    if cancelling := cancelling_params(func, x_data, y_data, names, popt, linear):
+        codes.append(f"{CANCELLING}:{','.join(cancelling)}")
+    return codes
+
+
+def _linear_param_names(model: Any) -> list[str]:
+    if model.basis is not None:
+        return list(model.param_names)
+    if model.formula is not None:
+        return linear_params(model.formula, model.param_names)
+    # 組み込みのモデルは、Y の単位を持つ係数について1次
+    return [name for name, (_x, y) in zip(model.param_names, model.units or ()) if y == 1]
 
 
 def _with_fixed_params(popt_free: Any, pcov_free: Any, free_indices: list[int],
@@ -376,7 +405,9 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         'y_fit': y_fit,
         'r_squared': r_squared,
         'residuals': residuals,
-        'problems': _fit_problem_codes(y_data, residuals, sigma, loss, stuck),
+        'problems': _fit_problem_codes(
+            fit_func, x_data, y_data, residuals, params_info, popt, perr, stuck, _linear_param_names(model),
+            sigma, loss, bounds, fixed_params),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'loss': loss,
@@ -582,7 +613,9 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         'y_fit': y_fit,
         'r_squared': r_squared,
         'residuals': residuals,
-        'problems': _fit_problem_codes(y_data, residuals, sigma, 'linear', stuck),
+        'problems': _fit_problem_codes(
+            fit_func, x_data, y_data, residuals, params_info, popt, perr, stuck,
+            [params_info[i] for i in linear_indices], sigma, 'linear', bounds, fixed_params),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'component_type': component_type,

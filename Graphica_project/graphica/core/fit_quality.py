@@ -2,14 +2,20 @@
 
 判定は「計算は終わったが、答えになっていない」ものだけ。良し悪しの採点はしない。
 """
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 import numpy as np
+from scipy.special import fdtrc
 
 from graphica.core.i18n import tr
 
 WORSE_THAN_MEAN = 'worse_than_mean'
 STUCK_AT_START = 'stuck_at_start'
+SAME_AS_MEAN = 'same_as_mean'
+# 後ろに「:係数名,係数名」が付く
+AT_LIMIT = 'at_limit'
+UNDECIDED = 'undecided'
+CANCELLING = 'cancelling'
 
 # 保存した R² の丸めの誤差は、負とみなさない
 _R_SQUARED_TOLERANCE = 1e-9
@@ -38,23 +44,105 @@ def is_already_good(x: Any, y: Any, residuals: Any) -> bool:
     return bool(total < 0.1 * np.sum((y - np.mean(y)) ** 2) and np.sum(np.diff(ordered) ** 2) > 1.5 * total)
 
 
-def is_worse_than_mean(y: Any, residuals: Any, sigma: Any = None, loss: str = 'linear') -> bool:
-    """平均値の横線よりも合っていないか。フィットが小さくしようとした量そのもので比べる。
+def compare_with_mean(x: Any, y: Any, residuals: Any, n_free: int, sigma: Any = None, loss: str = 'linear',
+                      only_linear: bool = True) -> str | None:
+    """平均値の横線よりも合っていないか、ほとんど変わらないか。フィットが小さくしようとした量そのもので比べる。
 
     重み付きや外れ値に強いフィットは、正しくても R² が負になることがあるので、R² では決めない。
     """
     y, residuals = np.asarray(y, dtype=float), np.asarray(residuals, dtype=float)
     if not np.isfinite(residuals).all():
-        return True
+        return WORSE_THAN_MEAN
     weights = np.ones_like(y) if sigma is None else 1 / np.square(np.asarray(sigma, dtype=float))
     if not np.isfinite(weights).all() or weights.sum() <= 0:
-        return False
+        return None
     level = np.average(y, weights=weights) if loss == 'linear' else np.median(y)
-    flat, _slope = loss_values(weights * (y - level) ** 2, loss)
-    fitted, _slope = loss_values(weights * residuals ** 2, loss)
+    flat = float(np.sum(loss_values(weights * (y - level) ** 2, loss)[0]))
+    fitted = float(np.sum(loss_values(weights * residuals ** 2, loss)[0]))
     # 完全に平らなデータでは、どちらも丸めの誤差だけになる
     rounding = (np.finfo(float).eps * 100 * np.abs(y).max()) ** 2 * weights.sum()
-    return bool(fitted.sum() > flat.sum() * (1 + _R_SQUARED_TOLERANCE) + rounding)
+    if fitted > flat * (1 + _R_SQUARED_TOLERANCE) + rounding:
+        return WORSE_THAN_MEAN
+    if loss != 'linear':
+        # 外れ値が両方の大部分を占めるので、除いて比べる
+        size = np.sqrt(weights) * np.abs(residuals)
+        kept = size <= 7.5 * np.median(size) + np.sqrt(rounding)
+        x, y, residuals, weights = np.asarray(x)[kept], y[kept], residuals[kept], weights[kept]
+        flat = float(np.sum(weights * (y - np.average(y, weights=weights)) ** 2))
+        fitted = float(np.sum(weights * residuals ** 2))
+    if flat <= rounding or fitted < 0.5 * flat:
+        return None
+    # 平らなデータに偶然でも起きる程度の差しかないか、データに形が残っているのに、ほとんど説明していない
+    # 位置や幅を選べる式は、平らなデータの偶然の山にも合うので、もっとはっきりした差を求める
+    chance = 0.05 if only_linear else 1e-3
+    spare, gained = len(y) - n_free, max(n_free - 1, 1)
+    if spare > 0 and fdtrc(gained, spare, max(flat - fitted, 0) / gained / (fitted / spare)) > chance:
+        return SAME_AS_MEAN
+    ordered = residuals[np.argsort(x, kind='stable')]
+    has_shape = len(ordered) >= 20 and np.sum(np.diff(ordered) ** 2) < 0.5 * np.sum(ordered ** 2)
+    return SAME_AS_MEAN if has_shape and fitted > 0.8 * flat else None
+
+
+def params_at_limit(names: Sequence[str], params: Any, errors: Any, bounds: Mapping[str, Any] | None,
+                    fixed: Mapping[str, float] | None) -> list[str]:
+    """利用者が決めた範囲の端で止まった係数。"""
+    found = []
+    for name, value, error in zip(names, params, errors):
+        if name in (fixed or {}) or name not in (bounds or {}):
+            continue
+        low, high = (float(limit) for limit in (bounds or {})[name])
+        near = 2e-6 * (high - low if np.isfinite(high - low) else abs(value))
+        if np.isfinite(error):
+            near = max(near, 1e-3 * error)
+        if value - low <= near or high - value <= near:
+            found.append(name)
+    return found
+
+
+def undecided_params(func: Callable[..., Any], x: Any, y: Any, names: Sequence[str], params: Any, errors: Any) -> list[str]:
+    """誤差が値より大きく、その分だけ動かすと曲線がデータの幅より大きく変わる係数。
+
+    0 に近い切片や位置は、誤差が値より大きくても決まっている。曲線への効き目で見分ける。
+    """
+    params, height = np.asarray(params, dtype=float), np.ptp(y)
+    found = []
+    with np.errstate(all='ignore'):
+        base = np.asarray(func(x, *params), dtype=float)
+        for i, (value, error) in enumerate(zip(params, errors)):
+            if not np.isfinite(error) or error <= abs(value):
+                continue
+            moved = params.copy()
+            step = 1e-6 * abs(value) or 1e-6 * error
+            moved[i] += step
+            change = np.abs(np.asarray(func(x, *moved), dtype=float) - base) * (error / step)
+            if np.isfinite(change).all() and change.size and change.max() > height:
+                found.append(names[i])
+    return found
+
+
+def cancelling_params(func: Callable[..., Any], x: Any, y: Any, names: Sequence[str], params: Any,
+                      linear: Sequence[str]) -> list[str]:
+    """打ち消し合ってデータの大きさになっている、桁違いに大きな項の係数。linear は高さや底のように1次で効く係数。"""
+    params, x = np.asarray(params, dtype=float), np.asarray(x, dtype=float)
+    scaled_x = (x - x.mean()) / (np.ptp(x) or 1.0)
+    # 直線や多項式の底は、X が 0 から遠いと正しくても打ち消し合う
+    smooth = np.linalg.qr(np.vander(scaled_x, 4))[0]
+    indices = [i for i, name in enumerate(names) if name in linear]
+    rest = params.copy()
+    rest[indices] = 0.0
+    found = []
+    with np.errstate(all='ignore'):
+        base = np.asarray(func(x, *rest), dtype=float) * np.ones_like(x)
+        for i in indices:
+            alone = rest.copy()
+            alone[i] = params[i]
+            term = np.asarray(func(x, *alone), dtype=float) * np.ones_like(x) - base
+            size = np.abs(term).max()
+            if not np.isfinite(size) or size <= 100 * np.abs(y).max():
+                continue
+            if np.abs(term - smooth @ (smooth.T @ term)).max() > 1e-9 * size:
+                found.append(names[i])
+    return found
 
 
 def is_stuck_at_start(func: Callable[..., Any], x: Any, residuals: Any, start: Any, params: Any,
@@ -79,6 +167,11 @@ def is_stuck_at_start(func: Callable[..., Any], x: Any, residuals: Any, start: A
     return False
 
 
+def _named(codes: Sequence[str], code: str) -> str:
+    """「code:a,b」の係数名を、読む形にしたもの。無ければ空。"""
+    return next((entry.partition(':')[2].replace(',', ', ') for entry in codes if entry.startswith(code + ':')), '')
+
+
 def fit_problems(fit_result: Mapping[str, Any]) -> list[str]:
     """保存したフィット結果(Dataset.fit_result)が答えとして使えない理由。問題が無ければ空。"""
     codes = list(fit_result.get('problems') or [])
@@ -93,6 +186,17 @@ def fit_problems(fit_result: Mapping[str, Any]) -> list[str]:
         reasons.append(tr("平均値の横線を引くよりも、データに合っていません。初期値か式を見直してください。"))
     if STUCK_AT_START in codes:
         reasons.append(tr("計算が初期値からほとんど動かずに止まりました。この値は答えではありません。初期値を変えてみてください。"))
+    if SAME_AS_MEAN in codes:
+        reasons.append(tr("平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。"))
+    if names := _named(codes, AT_LIMIT):
+        reasons.append(tr("指定した範囲の端で止まった係数があります: {names}。範囲を広げると、答えが変わることがあります。")
+                       .format(names=names))
+    if names := _named(codes, UNDECIDED):
+        reasons.append(tr("誤差が値より大きく、決まっていない係数があります: {names}。データの範囲を広げるか、係数の少ない式を試してください。")
+                       .format(names=names))
+    if names := _named(codes, CANCELLING):
+        reasons.append(tr("データよりずっと大きな値どうしが打ち消し合っています: {names}。この係数の値は、意味のある大きさではありません。")
+                       .format(names=names))
     errors = fit_result.get('param_errors')
     if errors and not all(error is None or np.isfinite(error) for error in errors):
         n_free = len(errors) - len(fit_result.get('fixed_params') or {})

@@ -778,6 +778,15 @@ TRANSLATIONS = {
         "This fits the data worse than a horizontal line at the mean. Review the initial values or the formula.",
     "計算が初期値からほとんど動かずに止まりました。この値は答えではありません。初期値を変えてみてください。":
         "The calculation stopped almost where it started. These values are not a solution. Try other initial values.",
+    "平均値の横線とほとんど変わりません。データからは、この式の形をはっきり読み取れません。":
+        "This is hardly better than a horizontal line at the mean. The data do not clearly show the shape of this formula.",
+    "指定した範囲の端で止まった係数があります: {names}。範囲を広げると、答えが変わることがあります。":
+        "Some coefficients stopped at the end of the range you set: {names}. A wider range may give another answer.",
+    "誤差が値より大きく、決まっていない係数があります: {names}。データの範囲を広げるか、係数の少ない式を試してください。":
+        "Some coefficients are not determined (error larger than the value): {names}. "
+        "Use a wider data range or a formula with fewer coefficients.",
+    "データよりずっと大きな値どうしが打ち消し合っています: {names}。この係数の値は、意味のある大きさではありません。":
+        "Terms far larger than the data cancel each other: {names}. The size of these coefficients has no meaning.",
     "データの点の数が係数の数と同じなので、誤差を見積もれません。":
         "There are only as many points as coefficients, so the errors cannot be estimated.",
     "係数を1つに決められません(誤差が無限大です)。データの範囲か式を見直してください。":

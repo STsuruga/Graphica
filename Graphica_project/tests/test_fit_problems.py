@@ -16,6 +16,7 @@ from tests.test_fit_scales import SCALE_CASES, TRUE_PARAMS
 _LABELS = {m.model_id: m.menu_label for m in BUILTIN_FIT_MODELS}
 _FUNCTIONS = {m.model_id: m.func for m in BUILTIN_FIT_MODELS}
 WORSE, STUCK, SAME_COUNT, UNDECIDED = "平均値の横線", "ほとんど動かずに", "係数の数と同じ", "1つに決められません"
+SAME, AT_END, NOT_DECIDED, CANCEL = "横線とほとんど変わりません", "範囲の端で", "決まっていない係数", "打ち消し合って"
 X = np.linspace(0.02, 4, 200)
 
 
@@ -75,7 +76,76 @@ def test_starting_from_the_answer_is_not_stuck():
 def test_a_coefficient_held_at_the_end_of_its_range_is_not_stuck():
     y = _noisy("gaussian")
     reasons, _ = _problems(X, y, "gaussian", bounds={"a": (0.0, 2.0)}, p0_overrides={"a": 2.0})
-    assert reasons == []
+    assert len(reasons) == 1 and AT_END in reasons[0] and ": a。" in reasons[0]
+
+
+@pytest.mark.parametrize("model_id, options, names", [
+    ("linear", {"bounds": {"a": (0, 1)}}, "a"),
+    ("gaussian", {"bounds": {"b": (0, 1.9), "c": (0, np.inf)}}, "b"),
+])
+def test_coefficients_at_the_end_of_their_range_are_named(model_id, options, names):
+    y = 3 * X + 1 if model_id == "linear" else _noisy(model_id)
+    reasons, _ = _problems(X, y, model_id, **options)
+    assert any(AT_END in reason and f": {names}。" in reason for reason in reasons), reasons
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("n", [15, 40, 200])
+@pytest.mark.parametrize("model_id", ["linear", "gaussian", "exponential", "sigmoid"])
+def test_noise_without_any_shape_is_reported(model_id, n):
+    """偶然その形に見えることはあるので、割合で見る。"""
+    x = np.linspace(0, 10, n)
+    found = sum(any(SAME in reason or UNDECIDED in reason for reason in _problems(x, 5 + np.random.default_rng(seed).normal(0, 1, n), model_id)[0])
+                for seed in range(20))
+    assert found >= 16
+
+
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("n", [15, 40, 200])
+@pytest.mark.parametrize("model_id, params", [
+    ("linear", (1, 0)), ("gaussian", (1, 4, 1, 0)), ("exponential", (1, -.3)), ("sigmoid", (1, 1, 4))])
+def test_a_shape_with_much_noise_is_not_reported(model_id, params, n):
+    x = np.linspace(0, 10, n)
+    clean = _FUNCTIONS[model_id](x, *params)
+    for seed in range(10):
+        y = clean + np.random.default_rng(seed).normal(0, .15 * np.ptp(clean), n)
+        assert _problems(x, y, model_id)[0] == [], seed
+
+
+def test_a_shape_the_model_cannot_follow_is_reported():
+    x = np.linspace(0, 10, 200)
+    reasons, _ = _problems(x, np.sin(6 * x), "linear")
+    assert len(reasons) == 1 and SAME in reasons[0]
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_coefficients_the_data_do_not_decide_are_named():
+    x, noise = np.linspace(0, 10, 200), np.random.default_rng(0).normal(0, .01, 200)
+    reasons, _ = _problems(x, .3 * x + noise, "hill")
+    assert len(reasons) == 1 and NOT_DECIDED in reasons[0] and ": vmax, k。" in reasons[0]
+    # 放物線の一部をガウシアンで書くと、大きな高さと底が打ち消し合う
+    reasons, _ = _problems(x, (x - 5) ** 2 + noise, "gaussian")
+    assert any(CANCEL in reason for reason in reasons)
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_values_near_zero_and_far_from_the_origin_are_not_reported():
+    x, noise = np.linspace(0, 10, 200), np.random.default_rng(3).normal(0, .03, 200)
+    assert _problems(x, 2 * x + 10 * noise, "linear")[0] == []
+    assert _problems(x + 1e4, x + noise, "linear")[0] == []
+    assert _problems(x - 5, 3 * np.exp(-(x - 5) ** 2) + noise, "gaussian")[0] == []
+    peak = 3 * np.exp(-(x - 5) ** 2) + .2 * x + noise
+    fit = calculate_curve_fit(x + 1e4, peak, "カスタム数式...", custom_formula="a*exp(-((x-b)/w)**2)+m*x+d")
+    assert fit["r_squared"] > .99 and fit["problems"] == []
+    fit = calculate_multi_peak_fit(x + 1e4, peak, "gaussian", [{"center": 1e4 + 5, "height": 3, "width": 1}],
+                                   baseline_type="linear")
+    assert fit["r_squared"] > .99 and fit["problems"] == []
+
+
+def test_the_order_of_the_rows_does_not_change_the_judgement():
+    x = np.linspace(0, 10, 200)
+    mixed = np.random.default_rng(0).permutation(200)
+    assert _problems(x[mixed], np.sin(6 * x)[mixed], "linear")[0] == _problems(x, np.sin(6 * x), "linear")[0]
 
 
 def test_errors_that_cannot_be_estimated():
@@ -103,6 +173,14 @@ def test_a_robust_fit_that_ignores_an_outlier_is_good_even_if_r_squared_is_negat
     assert result["r_squared"] < 0
     np.testing.assert_allclose(result["params"], [2, 1], rtol=0.05)
     assert reasons == []
+
+
+@pytest.mark.parametrize("loss", ["soft_l1", "huber"])
+def test_a_robust_fit_of_noise_is_reported(loss):
+    y = 5 + np.random.default_rng(0).normal(0, 1, len(X))
+    y[::50] = 1e3
+    reasons, _ = _problems(X, y, "linear", loss=loss)
+    assert len(reasons) == 1 and SAME in reasons[0]
 
 
 def test_a_weighted_fit_is_judged_with_its_weights():
