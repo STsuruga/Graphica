@@ -21,8 +21,8 @@ from graphica.gui.dialogs import LegendOrderDialog, LabelEditDialog
 
 logger = logging.getLogger(__name__)
 
-# 注釈は専用のコマンド、自由配置の位置は配置の操作が Undo に積む
-OWN_UNDO_AXIS_KEYS = ('annotations', 'free_rect')
+# 注釈は専用のコマンドが Undo に積む
+OWN_UNDO_AXIS_KEYS = ('annotations',)
 
 
 # Windows の「Arial Narrow」は matplotlib には family="Arial", stretch="condensed" として登録されていて、
@@ -122,52 +122,29 @@ class AxisSettingsPanel:
         self._records_undo = True
 
     def _on_layout_changed(self):
-            if getattr(self._app.project, 'layout_mode', 'grid') == 'free':
-                return
+        if getattr(self._app.project, 'layout_mode', 'grid') == 'free':
+            return
+        layout = self._app.subplot_layout
+        before = layout.shape()
+        self._app.project.layout_rows = self._app.subplot_rows_spinbox.value()
+        self._app.project.layout_cols = self._app.subplot_cols_spinbox.value()
+        taken = self.refit_to_grid()
+        layout.record(before, "行数・列数の変更", taken)
+        self._app._update_plot()
 
-            # 欄の値を変える間、変更の通知が連鎖しないように
-            self._block_all_signals(True)
-            self.fit_axis_settings_to_grid()
-            self._update_subplot_combos()
-            self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
-
-            self._block_all_signals(False)
-
-            self._app._update_plot()
-
-    def fit_axis_settings_to_grid(self):
-        """軸の設定の数を行数×列数に合わせる。減った分に描いていたデータセットは、最後のサブプロットに移す。"""
-        rows = self._app.subplot_rows_spinbox.value()
-        cols = self._app.subplot_cols_spinbox.value()
-        total_plots = rows * cols
-
-        current_plot_count = len(self._app.project.all_plot_settings)
-
-        if total_plots > current_plot_count:
-            # 増えた分は今の軸の設定をもとにする
-            default_settings = self._gather_settings_from_ui()
-            for _ in range(total_plots - current_plot_count):
-                new_settings = default_settings.copy()
-                # 注釈は引き継がない。浅いコピーなので、空のリストにしないと全部が同じリストを共有する
-                new_settings['annotations'] = []
-                new_settings['legend_order'] = []
-                self._app.project.all_plot_settings.append(new_settings)
-
-        elif total_plots < current_plot_count:
-            self._app.project.all_plot_settings = self._app.project.all_plot_settings[:total_plots]
-
-            # 無くなったサブプロットを描画先にしていたデータセットは、どこにも描かれず
-            # エクスポートにも入らないのに気づけないので、最後のサブプロットに移す
-            for dataset in self._app.project.datasets:
-                if dataset.subplot_target >= total_plots:
-                    dataset.subplot_target = total_plots - 1
-
-        if self._app.project.active_axis_index >= total_plots:
-            self._app.project.active_axis_index = 0
+    def refit_to_grid(self):
+        """サブプロットを行数×列数に合わせて、欄に出し直す。減らした分を返す。"""
+        taken = self._app.subplot_layout.fit_to_grid()
+        # 描画先の欄の選択肢と選択も合わせる
+        self._app.property_panel.update_ui_state()
+        self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
+        return taken
 
     def _on_share_axis_changed(self):
+        before = self._app.subplot_layout.shape()
         self._app.project.share_x_axis = self._app.share_x_checkbox.isChecked()
         self._app.project.share_y_axis = self._app.share_y_checkbox.isChecked()
+        self._app.subplot_layout.record(before, "軸の共有の変更")
         self._app._update_plot()
 
     def _on_active_axis_changed(self, index):
@@ -221,8 +198,14 @@ class AxisSettingsPanel:
         if not changes:
             return
         indices = [index for index, _old, _new in changes]
-        self._app.undo_stack.push(EditAxisSettingsCommand(
-            self._app.project, changes, lambda: self._app.refresh_after_look_change([], indices), description, follows))
+        moved = any('free_rect' in new for _index, _old, new in changes)
+
+        def show():
+            self._app.refresh_after_look_change([], indices)
+            if moved:
+                self._app.redraw()
+                self._app._sync_free_layout_position_controls()
+        self._app.undo_stack.push(EditAxisSettingsCommand(self._app.project, changes, show, description, follows))
 
     def _update_subplot_combos(self):
             total_plots = len(self._app.project.all_plot_settings)

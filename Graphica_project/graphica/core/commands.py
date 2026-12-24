@@ -251,6 +251,26 @@ class EditAxisSettingsCommand(ChangeLookCommand):
         return True
 
 
+class ChangeSubplotLayoutCommand(QUndoCommand):
+    """サブプロットの数と並びを変える。変更は積む前に済んでいるので、最初の redo は何もしない。"""
+    def __init__(self, switch: Callable[[Any, Any], Any], old: Any, new: Any, kept: Any, description: str) -> None:
+        """switch(配置, 取っておいたもの) は配置を切り替え、そのとき減らしたものを返す(GUI 側の仕事)。"""
+        super().__init__(description)
+        self.switch = switch
+        self.old = old
+        self.new = new
+        self.kept = kept
+        self._pushed = False
+
+    def redo(self) -> None:
+        if self._pushed:
+            self.kept = self.switch(self.new, self.kept)
+        self._pushed = True
+
+    def undo(self) -> None:
+        self.kept = self.switch(self.old, self.kept)
+
+
 class SetMaskedRowsCommand(QUndoCommand):
     """行のマスクをまとめて切り替える。"""
     def __init__(self, dataset: "Dataset", old_masked_indices: list[Any], new_masked_indices: list[Any],

@@ -274,7 +274,7 @@ def manual_load(app):
         app._load_project_from_path(filepath)
 
 
-def _show_layout_of_the_project(app):
+def show_layout_of_the_project(app):
     """読み込んだプロジェクトの配置と軸の設定を、欄に出す。"""
     project = app.project
     is_free_layout = project.layout_mode == 'free'
@@ -300,7 +300,7 @@ def _show_layout_of_the_project(app):
         app._apply_settings_to_ui_controls(project.all_plot_settings[project.active_axis_index])
     # 設定が空で1枚だけのファイルは、既定の値で描かれるので補わない
     if not is_free_layout and max(len(project.all_plot_settings), 1) != project.layout_rows * project.layout_cols:
-        app.panels['axis_settings'].fit_axis_settings_to_grid()
+        app.subplot_layout.fit_to_grid()
     app._update_subplot_combos()
 
 
@@ -317,7 +317,9 @@ def load_project_from_path(app, filepath, add_to_recent=True):
 
         app._rebuild_dataset_tree_widget()
 
-        _show_layout_of_the_project(app)
+        app.subplot_layout.forget_kept()
+
+        show_layout_of_the_project(app)
 
         # 前の文書へのコマンドは datasets をリストごと差し戻すので、残すと
         # Undo 1回で読み込んだ内容が前の文書に置き換わる。

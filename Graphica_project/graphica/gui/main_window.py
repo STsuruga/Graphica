@@ -87,6 +87,7 @@ from graphica.gui.datasets.transfer import TransferController
 from graphica.gui.datasets.overlays import OverlayController
 from graphica.gui.datasets.plugin_runs import PluginRunController
 from graphica.gui.datasets.property_panel import DatasetPropertyPanel
+from graphica.gui.subplot_layout import SubplotLayout
 from graphica.gui.datasets.fitting import FittingController
 from graphica.gui.datasets.host import DatasetHost
 from graphica.gui.datasets.order import DatasetOrder
@@ -353,6 +354,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self.overlays = OverlayController(self._dataset_host)
         self.plugin_runs = PluginRunController(self._dataset_host)
         self.property_panel = DatasetPropertyPanel(self)
+        self.subplot_layout = SubplotLayout(self)
         # 軸の設定の欄と値の対応(集める・戻す・止める・つなぐ)
         self._axis_binder = Binder(self, AXIS_BINDINGS, also_blocked=AXIS_BUTTONS)
 
