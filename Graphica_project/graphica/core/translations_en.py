@@ -793,6 +793,16 @@ TRANSLATIONS = {
         "The Y error is zero, negative or empty at {count} point(s) (X = {places}), so it cannot be used as a weight. "
         "Correct the errors, exclude those points, or fit without the Y errors.",
     "Y誤差の使い方": "Use of the Y errors",
+    "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\n"
+    "Soft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\n"
+    "Huberの方が正常値付近では通常の最小二乗に近い挙動になる。\n"
+    "外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。":
+        "Use a loss function that outliers pull less (scipy.optimize.least_squares).\n"
+        "Soft L1 and Huber both limit the influence of outliers; Huber stays closer to ordinary least squares "
+        "for normal points.\n"
+        "What counts as an outlier follows from the scatter of the residuals (shown in the result).",
+    "残差が {cutoff} を超える点の影響を抑える": "points with a residual above {cutoff} count less",
+    "残差が Y誤差の {cutoff} 倍を超える点の影響を抑える": "points with a residual above {cutoff} times the Y error count less",
     "誤差の大きさをそのまま使う": "Use their size as it is",
     "点どうしの比だけを使う": "Use only their ratios",
     "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"

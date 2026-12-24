@@ -90,11 +90,12 @@ class FitDialog(QDialog):
         self.loss_combo.addItem("通常の最小二乗(既定)", "linear")
         self.loss_combo.addItem("ロバスト(Soft L1)", "soft_l1")
         self.loss_combo.addItem("ロバスト(Huber)", "huber")
-        self.loss_combo.setToolTip(
+        self.loss_combo.setToolTip(tr(
             "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\n"
             "Soft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\n"
-            "Huberの方が正常値付近では通常の最小二乗に近い挙動になる。"
-        )
+            "Huberの方が正常値付近では通常の最小二乗に近い挙動になる。\n"
+            "外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。"
+        ))
         loss_form.addRow("損失関数", self.loss_combo)
         layout.addLayout(loss_form)
 

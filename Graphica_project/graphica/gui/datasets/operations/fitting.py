@@ -40,7 +40,7 @@ def build_fit_result_dict(fit_type, custom_formula, fit, weighted, x_range, sour
         'fixed_params': dict(fixed_params) if fixed_params else {},
         'bounds': {k: [float(v[0]), float(v[1])] for k, v in bounds.items()} if bounds else {},
         'loss': loss,
-        **{key: fit[key] for key in ('sigma_kind', 'chi_squared', 'degrees_of_freedom') if key in fit},
+        **{key: fit[key] for key in ('sigma_kind', 'chi_squared', 'degrees_of_freedom', 'outlier_cutoff') if key in fit},
         **_problems_entry(fit),
     }
 
@@ -83,6 +83,7 @@ def add_band_columns_to_fit_df(fit_df, fit, band_type):
         band = calculate_confidence_band(
             fit['x_fit'], fit['fit_func'], fit['popt'], fit['pcov'], fit['residuals'], band_type=band_type,
             x_data=fit['x_data_used'], sigma=fit.get('sigma_used'), absolute_sigma=fit.get('sigma_kind') != 'relative',
+            outlier_cutoff=fit.get('outlier_cutoff'),
         )
     except ValueError:
         return None
@@ -148,7 +149,12 @@ def _fit_summary_text(fit_result, fit_label):
     if bounds:
         text += f"  (範囲拘束: {bounds})\n"
     if loss != 'linear':
-        text += f"  (ロバストフィット: {loss})\n"
+        cutoff = fit_result.get('outlier_cutoff')
+        text += f"  (ロバストフィット: {loss}"
+        if cutoff is not None:
+            text += ", " + (tr("残差が Y誤差の {cutoff} 倍を超える点の影響を抑える") if fit_result.get('weighted')
+                            else tr("残差が {cutoff} を超える点の影響を抑える")).format(cutoff=f"{cutoff:.3g}")
+        text += ")\n"
     return text
 
 

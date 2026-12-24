@@ -18,6 +18,7 @@ from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK
 from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.i18n import tr
 from graphica.core.linear_least_squares import solve_linear_least_squares
+from graphica.core.robust_scale import CUTOFF_IN_SPREADS, noise_of, robust_covariance, spread_of
 
 CURVE_FIT_MAX_ITERATIONS = 5000
 # 最初の値は厳しく(scipy の既定の 1.5e-8 では、細長い谷で解の手前で止まる)、止まらなければ既定に緩める
@@ -83,12 +84,13 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                                    loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
                                    scales: Any = None, stop_when_good: bool = False,
                                    accept: Callable[[Any], bool] | None = None, absolute_sigma: bool = True,
-                                   ) -> tuple[np.ndarray, np.ndarray, bool]:
+                                   ) -> tuple[np.ndarray, np.ndarray, bool, float | None]:
     """初期値の上書き・固定・範囲拘束を適用し、starts のそれぞれから計算して、いちばん合う答えを返す。basis があり loss が既定なら、反復せずに直接解く。
 
     scales は各係数のおおよその大きさ。無ければ最初の初期値の大きさを使う。stop_when_good なら、最初の答えの残差が
     ノイズだけに見えればほかは試さない。accept は、2つめからの出発点の答え(全部の係数)を使ってよいか。
-    popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。最後の値は、出発点から動けずに止まったか。
+    popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。残りは、出発点から動けずに止まったかと、
+    loss が既定でないときの、外れ値とみなす残差の大きさ(sigma があれば、その何倍か)。
     """
     if loss not in _ROBUST_LOSS_FUNCTIONS:
         raise ValueError(f"未知の損失関数です(loss): '{loss}' (使用可能: {_ROBUST_LOSS_FUNCTIONS})")
@@ -129,7 +131,6 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     limits = [bounds.get(params_info[i], (-np.inf, np.inf)) for i in free_indices]
     lower, upper = np.array([low for low, _ in limits], dtype=float), np.array([high for _, high in limits], dtype=float)
 
-    # 0 の誤差は重みが無限大になり、直接は解けない
     if basis is not None:
         x_values, y_values = np.asarray_chkfinite(x_data, dtype=float), np.asarray_chkfinite(y_data, dtype=float)
         columns = basis(x_values)
@@ -138,7 +139,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
             [columns[i] for i in free_indices], remaining, sigma,
             lower if bounds else None, upper if bounds else None, absolute_sigma)
         if loss == 'linear':
-            return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), False)
+            return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), False, None)
         for i, value in zip(free_indices, popt_free):
             if params_info[i] not in p0_overrides:
                 p0[i] = float(value)
@@ -157,10 +158,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         return fit_func(x, *full_params)
 
     low, high = lower / free_scales, upper / free_scales
-    curve_fit_kwargs: dict[str, Any] = {
-        "sigma": None if sigma is None else sigma / y_size,
-        "absolute_sigma": sigma is not None and absolute_sigma,
-    }
+    curve_fit_kwargs: dict[str, Any] = {"absolute_sigma": sigma is not None and absolute_sigma}
     iteration_limit = "maxfev"
     if bounds:
         curve_fit_kwargs["bounds"] = (low, high)
@@ -169,8 +167,17 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         iteration_limit = "max_nfev"
         curve_fit_kwargs.update(method="trf", x_scale="jac")
     if loss != 'linear':
-        # 外れ値とみなす大きさは、Y の単位で 1(誤差があれば、その 1 倍)のまま
-        curve_fit_kwargs.update(loss=loss, f_scale=1.0 if sigma is not None else 1.0 / y_size)
+        curve_fit_kwargs.update(loss=loss)
+
+    # 残差を測る単位。外れ値に強い方法では、外れ値とみなす大きさを 1 とする
+    unit = sigma
+    cutoff = None
+    errors = np.ones(len(y_data)) if sigma is None else sigma
+    if loss != 'linear':
+        # ばらつきの無いデータで 0 にしない
+        smallest = 1e-9 * float(np.max(np.abs(y_data / errors))) or 1.0
+        cutoff = max(CUTOFF_IN_SPREADS * noise_of(x_data, y_data / errors), smallest)
+        unit = errors * cutoff
 
     def scaled_start(params: Any) -> np.ndarray:
         start = np.array([p0_overrides.get(params_info[i], params[i]) for i in free_indices], dtype=float) / free_scales
@@ -183,19 +190,20 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                 start[idx] = min(max(value, low[idx] + nudge), high[idx] - nudge)
         return start
 
-    def solve(start: Any, tolerance: float, iterations: int) -> Any:
+    def solve(start: Any, tolerance: float, iterations: int, unit: Any = unit) -> Any:
         return curve_fit(lambda x, *params: scaled_func(x, *params) / y_size, x_data, y_data / y_size, p0=start,
+                         sigma=None if unit is None else unit / y_size,
                          ftol=tolerance, xtol=tolerance, **{iteration_limit: iterations}, **curve_fit_kwargs)
 
     def misfit(solution: Any) -> float:
         """計算が小さくしようとしている量。"""
         with np.errstate(all='ignore'):
-            residuals = (y_data - scaled_func(x_data, *solution)) / (1.0 if sigma is None else sigma)
+            residuals = (y_data - scaled_func(x_data, *solution)) / (1.0 if unit is None else unit)
             total = float(np.sum(loss_values(residuals ** 2, loss)[0]))
         return total if np.isfinite(total) else np.inf
 
     # これより小さい差は丸めの誤差
-    rounding = float(np.sum(np.square(1e-13 * y_data / (1.0 if sigma is None else sigma))))
+    rounding = float(np.sum(np.square(1e-13 * y_data / (1.0 if unit is None else unit))))
     best: Any = None
     first_error: Exception | None = None
     tried: list[np.ndarray] = []
@@ -243,15 +251,51 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         raise first_error
     _cost, start, solution, covariance = best
 
+    if cutoff is not None:
+        solution, cutoff = _settle_cutoff(solve, scaled_func, x_data, y_data, errors, solution, cutoff, smallest)
+        unit = errors * cutoff
+        covariance = robust_covariance(
+            _jacobian(scaled_func, x_data, solution) / unit[:, None], (y_data - scaled_func(x_data, *solution)) / unit,
+            loss, cutoff / CUTOFF_IN_SPREADS if sigma is not None and absolute_sigma else None)
     at_limit = None
     if bounds:
         width = 2e-6 * np.where(np.isfinite(high - low), high - low, np.abs(solution))
         at_limit = (solution - low <= width) | (high - solution <= width)
     stuck = is_stuck_at_start(scaled_func, x_data, y_data - scaled_func(x_data, *solution),
-                              start, solution, sigma, loss, at_limit)
+                              start, solution, unit, loss, at_limit)
     popt_free = np.clip(solution * free_scales, lower, upper)
     pcov_free = covariance * np.outer(free_scales, free_scales)
-    return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), stuck)
+    return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), stuck, cutoff)
+
+
+def _settle_cutoff(solve: Callable[..., Any], func: Callable[..., Any], x: Any, y: Any, errors: Any, solution: Any,
+                   cutoff: float, smallest: float) -> tuple[Any, float]:
+    """外れ値とみなす大きさを、残差のばらつきと釣り合うまで直しながら解き直す。"""
+    for _round in range(20):
+        residuals = (y - func(x, *solution)) / errors
+        better = max(CUTOFF_IN_SPREADS * spread_of(residuals, len(solution)), smallest)
+        if not np.isfinite(better) or abs(better - cutoff) <= 1e-6 * cutoff:
+            break
+        try:
+            with np.errstate(all='ignore'):
+                solution = solve(solution, CURVE_FIT_TOLERANCES[0], CURVE_FIT_EXTRA_ITERATIONS, errors * better)[0]
+        except (RuntimeError, ValueError):
+            break
+        cutoff = better
+    return solution, cutoff
+
+
+def _jacobian(func: Callable[..., Any], x: Any, params: Any) -> np.ndarray:
+    """大きさをそろえた係数についての傾き。"""
+    columns = []
+    with np.errstate(all='ignore'):
+        for i, value in enumerate(params):
+            step = 1e-6 * max(abs(value), 1e-3)
+            above, below = params.copy(), params.copy()
+            above[i] += step
+            below[i] -= step
+            columns.append((func(x, *above) - func(x, *below)) / (above[i] - below[i]) * np.ones(len(x)))
+    return np.column_stack(columns)
 
 
 def _fit_problem_codes(func: Callable[..., Any], x_data: Any, y_data: Any, residuals: Any, names: list[str],
@@ -396,7 +440,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         starts = itertools.chain(starts, _formula_starts(
             model, x_data, y_data, {**(p0_overrides or {}), **(fixed_params or {})}))
 
-    popt, pcov, stuck = _run_curve_fit_with_overrides(
+    popt, pcov, stuck, cutoff = _run_curve_fit_with_overrides(
         fit_func, params_info, starts, x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type, loss=loss, basis=model.basis, scales=scales,
         stop_when_good=model.formula is not None, absolute_sigma=absolute_sigma,
@@ -426,7 +470,9 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         'residuals': residuals,
         'problems': _fit_problem_codes(
             fit_func, x_data, y_data, residuals, params_info, popt, perr, stuck, _linear_param_names(model),
-            sigma, loss, bounds, fixed_params),
+            sigma if cutoff is None else cutoff * (np.ones(len(y_data)) if sigma is None else sigma),
+            loss, bounds, fixed_params),
+        **({} if cutoff is None else {'outlier_cutoff': cutoff}),
         **_weighting_summary(residuals, sigma, absolute_sigma, len(params_info) - len(fixed_params or {})),
         'x_data_used': x_data,
         'y_data_used': y_data,
@@ -582,7 +628,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
     fit_type_label = f"多峰分離({component_info['label']} x{n_components})"
     baseline_units = {'constant': [(0, 1)], 'linear': [(-1, 1), (0, 1)], 'none': []}[baseline_type]
     scales = _param_scales(component_info['units'] * n_components + baseline_units, x_data, y_data)[0]
-    popt, pcov, stuck = _run_curve_fit_with_overrides(
+    popt, pcov, stuck, _cutoff = _run_curve_fit_with_overrides(
         fit_func, params_info, itertools.chain([p0], other_starts()), x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type_label, scales=scales, accept=keeps_the_places,
         absolute_sigma=absolute_sigma,
@@ -1074,11 +1120,13 @@ def calculate_baseline_manual(x_data: Any, y_data: Any, anchor_x: Any,
 
 def calculate_confidence_band(x_eval: Any, fit_func: Callable[..., Any], popt: Any, pcov: Any, residuals: Any,
                               confidence: float = 0.95, band_type: str = "confidence", x_data: Any = None,
-                              sigma: Any = None, absolute_sigma: bool = True) -> dict[str, Any]:
+                              sigma: Any = None, absolute_sigma: bool = True,
+                              outlier_cutoff: float | None = None) -> dict[str, Any]:
     """非線形回帰の信頼帯・予測帯をデルタ法(線形化)で近似する。
 
     各点で J(x) @ pcov @ J(x).T を分散とする。予測帯はさらに1点のばらつきを足す。重み付きのフィットでは
     x_data と sigma(フィットに使った点)を渡すと、ばらつきを近くの点の誤差から決める。
+    outlier_cutoff(外れ値とみなした大きさ)があれば、外れ値を除いたばらつきを使う。
     固定パラメータは pcov の行と列が 0 なので不確かさに寄与しない。
     """
     if band_type not in ("confidence", "prediction"):
@@ -1124,13 +1172,16 @@ def calculate_confidence_band(x_eval: Any, fit_func: Callable[..., Any], popt: A
     variance = np.clip(var_yhat, 0.0, None)
 
     if band_type == "prediction":
-        if sigma is None:
-            variance = variance + np.sum(residuals ** 2) / dof
+        if sigma is not None and absolute_sigma:
+            scatter = 1.0
+        elif outlier_cutoff is not None:
+            scatter = (outlier_cutoff / CUTOFF_IN_SPREADS) ** 2
         else:
-            scatter = 1.0 if absolute_sigma else np.sum((residuals / sigma) ** 2) / dof
+            scatter = np.sum((residuals / (1.0 if sigma is None else sigma)) ** 2) / dof
+        if sigma is not None:
             places, index = np.unique(np.asarray(x_data, dtype=float), return_inverse=True)
-            squares = np.bincount(index, np.square(sigma)) / np.bincount(index)
-            variance = variance + scatter * np.interp(x_eval, places, squares)
+            scatter = scatter * np.interp(x_eval, places, np.bincount(index, np.square(sigma)) / np.bincount(index))
+        variance = variance + scatter
 
     margin = t_value * np.sqrt(variance)
 
