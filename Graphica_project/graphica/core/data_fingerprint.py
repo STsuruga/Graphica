@@ -2,12 +2,9 @@
 
 編集したことを記録するのではなく中身を比べるので、元に戻せば「変わっていない」に戻る。
 """
-from hashlib import blake2b
 from typing import Any, Iterable, Sequence
 
-import numpy as np
-import pandas as pd
-
+from graphica.core.data_content import column_digest
 from graphica.core.i18n import tr
 
 # 計算の仕方を変えたら上げる。版の違う指紋は比べない(古いファイルに、変わったという印を付けないため)
@@ -15,34 +12,6 @@ _VERSION = '1:'
 _ROLE_COLUMNS = {'x': 'x_col_name', 'y': 'y_col_name', 'z': 'z_col_name',
                  'x_err': 'x_err_col_name', 'y_err': 'y_err_col_name'}
 _NAMED = 'column:'
-
-
-def _bytes_of(values: pd.Series) -> bytes:
-    """保存と読み直しで型が少し変わっても(整数と小数など)、同じ値なら同じになる並び。"""
-    if pd.api.types.is_datetime64_dtype(values.dtype):
-        return values.to_numpy().astype('datetime64[ns]').astype('int64').tobytes()
-    if pd.api.types.is_numeric_dtype(values.dtype) and not pd.api.types.is_complex_dtype(values.dtype):
-        numbers = values.to_numpy(dtype=float, na_value=np.nan)
-        # 欠測のビットの違いと -0.0 をそろえる
-        return np.where(np.isnan(numbers), np.nan, numbers + 0.0).tobytes()
-    return '\x1f'.join('' if missing else _cell_text(cell)
-                       for cell, missing in zip(values, values.isna())).encode('utf-8', 'surrogatepass')
-
-
-def _cell_text(cell: Any) -> str:
-    if isinstance(cell, (int, float, np.number)):
-        return repr(float(cell))
-    return str(cell)
-
-
-def data_fingerprint(df: pd.DataFrame, columns: Iterable[Any] | None = None) -> str:
-    """df の値の指紋。columns を渡すと、その列だけ(渡した順)。列の名前と行の番号は含まない。"""
-    digest = blake2b(digest_size=12)
-    for column in (df.columns if columns is None else columns):
-        data = _bytes_of(df[column])
-        digest.update(len(data).to_bytes(8, 'little'))
-        digest.update(data)
-    return _VERSION + digest.hexdigest()
 
 
 def _column_fingerprint(dataset: Any, column: Any) -> str | None:
@@ -56,7 +25,7 @@ def _column_fingerprint(dataset: Any, column: Any) -> str | None:
         cache = {}
         dataset.__dict__['_fingerprint_cache'] = (version, cache)
     if column not in cache:
-        cache[column] = data_fingerprint(df, [column])
+        cache[column] = _VERSION + column_digest(df[column])
     return cache[column]
 
 

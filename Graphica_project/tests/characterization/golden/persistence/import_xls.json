@@ -92,6 +92,13 @@
    "source_file": "<CASE>/legacy_two_sheets.xls",
    "source_sheet": "測定1",
    "source_read_settings": null,
+   "source_content": {
+    "rows": 5,
+    "columns": {
+     "時間 (s)": "45b9a0f362107257",
+     "温度": "0526365f23f177e8"
+    }
+   },
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

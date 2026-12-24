@@ -154,6 +154,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -334,6 +335,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -452,6 +454,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "average_duplicate_x",
@@ -468,8 +471,8 @@
      ],
      "source_fingerprints": [
       {
-       "x": "1:f7f2c0c81698d083f242f7e1",
-       "y": "1:e29fba6866814da4e53f2160"
+       "x": "1:3c6c87947d118fbb",
+       "y": "1:402a98f3fc728584"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"

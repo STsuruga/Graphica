@@ -81,6 +81,13 @@
    "source_file": "<CASE>/data.txt",
    "source_sheet": null,
    "source_read_settings": null,
+   "source_content": {
+    "rows": 3,
+    "columns": {
+     "x": "ad4acaa282a2c731",
+     "y": "b944fd3ea4e9477c"
+    }
+   },
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

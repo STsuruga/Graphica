@@ -125,6 +125,13 @@
    "source_file": "<PKG>sample_data/cooling_curve_sample.csv",
    "source_sheet": null,
    "source_read_settings": null,
+   "source_content": {
+    "rows": 41,
+    "columns": {
+     "時間_s": "78f6d09a62c28bb7",
+     "温度_degC": "4c3a27868443feed"
+    }
+   },
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

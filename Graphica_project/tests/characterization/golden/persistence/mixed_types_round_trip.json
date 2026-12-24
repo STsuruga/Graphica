@@ -111,6 +111,7 @@
    "source_file": null,
    "source_sheet": null,
    "source_read_settings": null,
+   "source_content": null,
    "nan_policy": "gap",
    "provenance": {
     "operation": "normalize",
@@ -125,8 +126,8 @@
     ],
     "source_fingerprints": [
      {
-      "x": "1:4b89b9b3c730c3e8dd8dbcd8",
-      "y": "1:922a51c476c7eceb7f7704cd"
+      "x": "1:6f51b1788e334f23",
+      "y": "1:0884276fb97ac608"
      }
     ],
     "timestamp": "2026-01-01T00:00:00+00:00"
@@ -307,7 +308,7 @@
  ],
  "undo_count": 0,
  "file": {
-  "sha256": "e9e3832170ed1af6c82981d512efbc0860428bd91a6fc3d9057d74d6346c430e",
+  "sha256": "1da6a23c5c81b00d41cee69e435655007829fa573a578cab1fc256e18bcfcdfd",
   "content": {
    "format_version": 1,
    "datasets": [
@@ -356,6 +357,7 @@
      "source_file": null,
      "source_sheet": null,
      "source_read_settings": null,
+     "source_content": null,
      "nan_policy": "gap",
      "provenance": {
       "operation": "normalize",
@@ -370,8 +372,8 @@
       ],
       "source_fingerprints": [
        {
-        "x": "1:4b89b9b3c730c3e8dd8dbcd8",
-        "y": "1:922a51c476c7eceb7f7704cd"
+        "x": "1:6f51b1788e334f23",
+        "y": "1:0884276fb97ac608"
        }
       ],
       "timestamp": "2026-01-01T00:00:00+00:00"

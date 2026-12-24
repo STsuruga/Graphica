@@ -171,6 +171,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -351,6 +352,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -472,6 +474,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "split_by_column",
@@ -487,9 +490,9 @@
      ],
      "source_fingerprints": [
       {
-       "x": "1:2c78571f7f74af529c3955ff",
-       "y": "1:267f79b2f8799f1ae2153cbb",
-       "column:grp": "1:706304e347d6c643f273ceb3"
+       "x": "1:45b9a0f362107257",
+       "y": "1:fc195c91cb308280",
+       "column:grp": "1:032ec20744888b0e"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
@@ -611,6 +614,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "split_by_column",
@@ -626,9 +630,9 @@
      ],
      "source_fingerprints": [
       {
-       "x": "1:2c78571f7f74af529c3955ff",
-       "y": "1:267f79b2f8799f1ae2153cbb",
-       "column:grp": "1:706304e347d6c643f273ceb3"
+       "x": "1:45b9a0f362107257",
+       "y": "1:fc195c91cb308280",
+       "column:grp": "1:032ec20744888b0e"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"

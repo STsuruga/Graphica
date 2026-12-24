@@ -136,6 +136,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -316,6 +317,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -421,6 +423,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "histogram",
@@ -437,7 +440,7 @@
      ],
      "source_fingerprints": [
       {
-       "column:value": "1:342dc648e4388f4814a70c26"
+       "column:value": "1:e83844b9c4f1da86"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"

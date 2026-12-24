@@ -110,6 +110,14 @@
    "source_file": "<CASE>/data.csv",
    "source_sheet": null,
    "source_read_settings": null,
+   "source_content": {
+    "rows": 4,
+    "columns": {
+     "time": "61f1a9fa2a7f4cb1",
+     "signal": "113ea8567765332b",
+     "noise": "672cec75b34d0793"
+    }
+   },
    "nan_policy": "gap",
    "provenance": null,
    "use_secondary_y": false,

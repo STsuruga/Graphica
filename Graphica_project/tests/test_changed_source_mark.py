@@ -5,7 +5,7 @@ import pytest
 
 from graphica.core.analysis import calculate_curve_fit
 from graphica.core.commands import EditCellCommand, SetMaskedRowsCommand
-from graphica.core.data_fingerprint import changed_sources, data_fingerprint, source_fingerprint
+from graphica.core.data_fingerprint import changed_sources, source_fingerprint
 from graphica.core.dataset import Dataset
 from graphica.core.methods_text import generate_methods_text
 from graphica.core.provenance import build_provenance
@@ -116,16 +116,6 @@ def test_saving_and_opening_a_project_does_not_mark_anything(tmp_path, name):
     loaded.load_project(path)
     assert loaded.datasets[1].provenance["source_fingerprints"] == result.provenance["source_fingerprints"]
     assert changed_sources(loaded.datasets[1], loaded.datasets) == []
-
-
-def test_the_fingerprint_sees_order_and_column_boundaries():
-    a = pd.DataFrame({"p": [1.0, 2.0], "q": [3.0, 4.0]})
-    assert data_fingerprint(a) == data_fingerprint(a.astype(int))
-    assert data_fingerprint(a) != data_fingerprint(a.iloc[::-1])
-    assert data_fingerprint(a) != data_fingerprint(a[["q", "p"]])
-    assert data_fingerprint(a, ["p"]) != data_fingerprint(a, ["q"])
-    text = pd.DataFrame({"p": ["ab", "c"], "q": ["a", "bc"]})
-    assert data_fingerprint(text, ["p"]) != data_fingerprint(text, ["q"])
 
 
 def test_the_errors_count_only_when_they_were_used():

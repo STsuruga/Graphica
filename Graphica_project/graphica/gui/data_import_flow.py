@@ -235,6 +235,8 @@ def import_loaded_dataframe(app, df, file_path):
             source_file=os.path.abspath(file_path), source_sheet=source_sheet,
             source_read_settings=preview_dialog.get_read_settings(),
         )
+        # ファイル名から足した列は含めない(再読み込みでは作られないので、消えることを知らせる)
+        new_dataset.source_content = new_dataset.source_content_of(preview_dialog.get_dataframe())
         add_imported_dataset(app, new_dataset, target_folder)
         added_count += 1
 

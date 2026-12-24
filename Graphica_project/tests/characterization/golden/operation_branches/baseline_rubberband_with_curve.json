@@ -218,6 +218,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -398,6 +399,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": null,
     "use_secondary_y": false,
@@ -538,6 +540,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "baseline_rubberband",
@@ -550,8 +553,8 @@
      ],
      "source_fingerprints": [
       {
-       "x": "1:3a179ed34cad3d601efddc0f",
-       "y": "1:26c085dda466d12a4caa14eb"
+       "x": "1:9c8d5b8930a9e6c2",
+       "y": "1:013c0ed7d65a5bd0"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
@@ -694,6 +697,7 @@
     "source_file": null,
     "source_sheet": null,
     "source_read_settings": null,
+    "source_content": null,
     "nan_policy": "gap",
     "provenance": {
      "operation": "baseline_rubberband",
@@ -708,8 +712,8 @@
      ],
      "source_fingerprints": [
       {
-       "x": "1:3a179ed34cad3d601efddc0f",
-       "y": "1:26c085dda466d12a4caa14eb"
+       "x": "1:9c8d5b8930a9e6c2",
+       "y": "1:013c0ed7d65a5bd0"
       }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"

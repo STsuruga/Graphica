@@ -2,6 +2,16 @@
  "reloaded": {
   "modals": [
    {
+    "kind": "QMessageBox.question",
+    "title": "再読み込み",
+    "text": "「元」を読み直すと、次のものが消えます。\n\n・ファイルと値が違う列: 「y」\n  前の版で読み込んだデータなので、直した値なのか、ファイルが変わったのかは分かりません。\n\n読み直しますか?(読み直した後も、「元に戻す」で戻せます)",
+    "buttons": [
+     "Yes",
+     "No"
+    ],
+    "default": "No"
+   },
+   {
     "kind": "QMessageBox.information",
     "title": "再読み込み",
     "text": "除外していた 1 行のうち 1 行は、ファイルの中に同じ値の行が無いので、除外を引き継げませんでした。"
@@ -111,6 +121,13 @@
      "source_file": "<CASE>/source.csv",
      "source_sheet": null,
      "source_read_settings": null,
+     "source_content": {
+      "rows": 4,
+      "columns": {
+       "x": "61f1a9fa2a7f4cb1",
+       "y": "15e53f24134b1247"
+      }
+     },
      "nan_policy": "gap",
      "provenance": null,
      "use_secondary_y": false,
@@ -300,6 +317,13 @@
      "source_file": "<CASE>/source.csv",
      "source_sheet": null,
      "source_read_settings": null,
+     "source_content": {
+      "rows": 4,
+      "columns": {
+       "x": "61f1a9fa2a7f4cb1",
+       "y": "15e53f24134b1247"
+      }
+     },
      "nan_policy": "gap",
      "provenance": null,
      "use_secondary_y": false,
@@ -489,6 +513,13 @@
      "source_file": "<CASE>/source.csv",
      "source_sheet": null,
      "source_read_settings": null,
+     "source_content": {
+      "rows": 4,
+      "columns": {
+       "x": "61f1a9fa2a7f4cb1",
+       "y": "15e53f24134b1247"
+      }
+     },
      "nan_policy": "gap",
      "provenance": null,
      "use_secondary_y": false,
