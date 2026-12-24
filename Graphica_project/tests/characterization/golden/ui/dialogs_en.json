@@ -4769,6 +4769,55 @@
   },
   "modals": []
  },
+ "PageMarginManagerDialog": {
+  "tree": {
+   "class": "PageMarginManagerDialog",
+   "window_title": "Manage Saved Margins",
+   "visible": false,
+   "enabled": true,
+   "children": [
+    {
+     "class": "QListWidget",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    },
+    {
+     "class": "QPushButton",
+     "text": "Rename...",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QPushButton",
+     "text": "Delete",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QDialogButtonBox",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QPushButton",
+       "text": "Close",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    }
+   ]
+  },
+  "modals": []
+ },
  "PeakSettingsDialog": {
   "tree": {
    "class": "PeakSettingsDialog",

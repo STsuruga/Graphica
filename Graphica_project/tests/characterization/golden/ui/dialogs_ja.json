@@ -4769,6 +4769,55 @@
   },
   "modals": []
  },
+ "PageMarginManagerDialog": {
+  "tree": {
+   "class": "PageMarginManagerDialog",
+   "window_title": "登録した余白の管理",
+   "visible": false,
+   "enabled": true,
+   "children": [
+    {
+     "class": "QListWidget",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    },
+    {
+     "class": "QPushButton",
+     "text": "名前を変更...",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QPushButton",
+     "text": "削除",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QDialogButtonBox",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QPushButton",
+       "text": "Close",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    }
+   ]
+  },
+  "modals": []
+ },
  "PeakSettingsDialog": {
   "tree": {
    "class": "PeakSettingsDialog",
