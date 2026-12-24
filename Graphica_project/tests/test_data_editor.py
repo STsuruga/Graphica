@@ -1249,20 +1249,15 @@ def test_delete_rows_index_error_from_desynced_view_df_shows_warning(qapp, monke
         dlg.close()
 
 
-def test_delete_rows_with_indices_missing_from_master_shows_warning(qapp, monkeypatch):
-    """
-    view_dfの行が指すインデックスが、既にマスターDF(dataset.df)から
-    削除されていた(ズレている)場合の安全性チェックを確認する。
-    """
-    calls = {"warning": []}
-    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: calls["warning"].append(a)))
+def test_delete_rows_deletes_nothing_when_the_table_was_outdated(qapp):
+    """選んだ行が、エディタの外でもう消されていたとき。"""
     ds = _make_simple_dataset(n=3)
     dlg = DataEditorDialog(ds)
     try:
         dlg.table_widget.selectRow(0)
         ds.df = ds.df.drop(index=0)  # マスターから先に消してズレを作る
         dlg._on_delete_rows()
-        assert len(calls["warning"]) == 1
+        assert len(ds.df) == 2 and dlg.view_df.equals(ds.df)
     finally:
         dlg.close()
 
