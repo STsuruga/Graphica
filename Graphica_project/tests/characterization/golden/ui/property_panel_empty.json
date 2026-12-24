@@ -642,7 +642,7 @@
            {
             "class": "QCheckBox",
             "name": "smoothing_checkbox",
-            "text": "表示を平滑化",
+            "text": "見た目だけなめらかに",
             "checked": false,
             "visible": true,
             "enabled": false,

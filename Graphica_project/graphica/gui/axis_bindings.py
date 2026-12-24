@@ -120,6 +120,7 @@ AXIS_BINDINGS = (
     choice('x_secondary_axis_target_unit', 'x_secondary_axis_target_unit_combo', X_AXIS_UNIT_CHOICES, _CHANGED),
 
     *_axis_rows('y'),
+    check('y_autoscale_margin', 'y_autoscale_margin_checkbox', _CHANGED),
 
     check('legend_visible', 'ui.legend_visible_checkbox', _CHANGED + ('_on_legend_visibility_changed',)),
     # ドラッグした位置を消してから書き戻すので、ほかの欄と違う処理につなぐ

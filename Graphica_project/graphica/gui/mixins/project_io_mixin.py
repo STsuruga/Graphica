@@ -25,7 +25,7 @@ TEMPLATE_FORMAT_VERSION = 1
 SETTINGS_EXPORT_FORMAT_VERSION = 1
 
 # サブプロットの中身に近いもの。テンプレートでは保存も適用もしない(適用先の値を残す)
-TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS = ('annotations', 'legend_order', 'free_rect')
+TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS = ('annotations', 'legend_order', 'free_rect', 'y_autoscale_margin')
 
 
 def read_style_template(file_path):
@@ -266,6 +266,7 @@ class ProjectIOMixin:
             settings = template_data.get('plot_settings', {})
             if not settings:
                 return False
+            settings = {**settings, 'y_autoscale_margin': self.y_autoscale_margin_checkbox.isChecked()}
             self._apply_settings_to_ui_controls(settings)
             self._on_axis_setting_changed()
             return True
