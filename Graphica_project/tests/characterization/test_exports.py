@@ -223,8 +223,14 @@ def test_batch_export(app_env, modal_log, normalizer, tmp_path):
 def test_python_script(app_env, modal_log, normalizer, tmp_path):
     tab = _project_tab(app_env, subplots=2)
     modal_log.respond_to("getSaveFileName", (str(tmp_path / "plot"), ""))
+    # グラデーションのある図は断る
+    tab._on_export_python_script()
+    refused = modal_log.take()
+    assert not (tmp_path / "plot.py").exists()
+    tab.project.datasets[1].gradient_enabled = False
     tab._on_export_python_script()
     recorder.check("exports/python_script", {
+        "refused": refused,
         "modals": modal_log.take(), "status": tab.statusBar().currentMessage(),
         "script": (tmp_path / "plot.py").read_text(encoding="utf-8"),
     }, normalizer)

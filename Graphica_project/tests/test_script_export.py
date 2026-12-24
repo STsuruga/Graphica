@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 
 from graphica.core.dataset import Dataset
-from graphica.core.script_export import generate_python_script
+from graphica.core.script_export import UnsupportedInScript, generate_python_script
 from graphica.models.project import ProjectModel
 
 
@@ -95,14 +95,12 @@ def test_generated_script_executes_for_each_builtin_plot_type(plot_type):
     _exec_script(script)
 
 
-def test_generated_script_handles_unknown_plugin_plot_type_as_line_with_comment():
+def test_an_unknown_plugin_plot_type_is_refused():
     ds = _make_dataset(plot_type="SomePluginPlotType")
     project = _make_project(datasets=[ds])
 
-    script = generate_python_script(project)
-
-    assert "プラグイン依存のため" in script
-    _exec_script(script)  # Lineとして代替出力されるため実行は成功する
+    with pytest.raises(UnsupportedInScript, match="SomePluginPlotType"):
+        generate_python_script(project)
 
 
 def test_generated_script_embeds_data_values():

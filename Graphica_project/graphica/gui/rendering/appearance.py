@@ -2,7 +2,7 @@
 import matplotlib.dates as mdates
 import matplotlib.ticker as ticker
 import numpy as np
-from graphica.core.axis_settings import axis_inverted, axis_setting, manual_axis_range
+from graphica.core.axis_settings import Y_AUTOSCALE_MARGIN, axis_inverted, axis_setting, manual_axis_range
 from graphica.core.unit_conversion import X_AXIS_UNIT_LABELS, X_AXIS_UNIT_NONE, convert_x_axis_unit
 from graphica.gui.mathtext_preview import families_for_texts, font_kwargs_for_text, with_japanese_fallback
 from graphica.gui.rendering.common import (
@@ -34,10 +34,6 @@ def apply_appearance(canvas, ax, axis_index, settings):
     canvas._apply_unit_conversion_x_axis(ax, settings, style, is_date_x, is_category_x)
     canvas._apply_colorbar(ax, axis_index, settings, style)
     apply_view_override(canvas, ax, axis_index, settings)
-
-
-# 自動の範囲の上下にあける余白(範囲に対する割合)。matplotlib の既定と同じ
-Y_AUTOSCALE_MARGIN = 0.05
 
 
 def _y_margin(settings, axis_key):
