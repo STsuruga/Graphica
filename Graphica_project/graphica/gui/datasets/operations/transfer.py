@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
+from graphica.core.atomic_write import write_csv_atomically
 from graphica.core.dataset import COLUMN_REFERENCE_FIELDS, with_string_columns
 from graphica.core.methods_text import generate_methods_text
 from graphica.gui.datasets.operations.runner import Operation
@@ -44,7 +45,7 @@ def _export_one(op, dataset):
         else:
             if not file_path.lower().endswith('.csv'):
                 file_path += '.csv'
-            dataset.df.to_csv(file_path, index=False, encoding='utf-8-sig')
+            write_csv_atomically(file_path, dataset.df)
     except Exception as e:
         _write_failed(op, e)
     op.information(f"書き出しました:\n{file_path}", title="書き出し完了")
@@ -87,7 +88,7 @@ def _export_folder(op, selected):
             file_name = f"{base_name}_{suffix}"
         used_names.add(file_name)
         try:
-            dataset.df.to_csv(os.path.join(dir_path, f"{file_name}.csv"), index=False, encoding='utf-8-sig')
+            write_csv_atomically(os.path.join(dir_path, f"{file_name}.csv"), dataset.df)
             succeeded.append(dataset.name)
         except Exception as e:
             failed.append(f"{dataset.name}: {e}")
