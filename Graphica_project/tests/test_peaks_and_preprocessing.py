@@ -99,7 +99,6 @@ def test_the_default_settings_find_every_peak(tmp_path, monkeypatch, x, centers,
 
 # --- 区間の積分 (V-35) ---
 
-@_broken("V-35")
 @pytest.mark.parametrize("method", ["trapezoid", "simpson"])
 @pytest.mark.parametrize("function, x_range, expected", [
     (np.ones_like, (2.4, 7.6), 5.2),

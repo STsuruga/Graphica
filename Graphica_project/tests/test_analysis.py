@@ -1227,12 +1227,34 @@ def test_interval_integral_rejects_range_outside_data_span():
         calculate_interval_integral(x, y, (5, 11))
 
 
-def test_interval_integral_rejects_too_few_points_in_range():
-    # 範囲内に1点しか入らない(=積分できない)場合はエラーにする
+@pytest.mark.parametrize("method", ["trapezoid", "simpson"])
+def test_interval_integral_between_two_points_uses_the_line_between_them(method):
     x = np.array([0.0, 1.0, 10.0])
-    y = np.array([0.0, 1.0, 10.0])
-    with pytest.raises(ValueError, match="最低2点"):
-        calculate_interval_integral(x, y, (0.0, 0.5))
+    result = calculate_interval_integral(x, x, (0.2, 0.6), method=method)
+    assert result['integral'] == pytest.approx((0.6 ** 2 - 0.2 ** 2) / 2)
+    assert result['n_points'] == 0
+    assert result['interpolated_ends'] == 2
+
+
+@pytest.mark.parametrize("method", ["trapezoid", "simpson"])
+@pytest.mark.parametrize("x_range", [(2.04, 7.93), (2.0, 7.93), (2.04, 8.0), (2.0999999, 7.9000001)])
+@pytest.mark.parametrize("subtract_baseline", [False, True])
+def test_interval_integral_with_ends_between_the_points(method, x_range, subtract_baseline):
+    x = np.linspace(0, 10, 101)
+    result = calculate_interval_integral(x, np.sin(x), x_range, method=method, subtract_baseline=subtract_baseline)
+    low, high = x_range
+    expected = np.cos(low) - np.cos(high)
+    if subtract_baseline:
+        expected -= (np.sin(low) + np.sin(high)) / 2 * (high - low)
+    assert result['integral'] == pytest.approx(expected, abs=0.01)
+    assert (result['x_used'][0], result['x_used'][-1]) == x_range
+
+
+def test_interval_integral_by_simpson_is_not_upset_by_a_tiny_piece_at_the_end():
+    x = np.linspace(0, 10, 101)
+    y = 1 + np.random.default_rng(0).normal(0, 0.05, 101)
+    whole, cut = (calculate_interval_integral(x, y, (low, 8.0), method="simpson")['integral'] for low in (2.0, 2.0 - 1e-9))
+    assert cut == pytest.approx(whole, abs=1e-6)
 
 
 def test_interval_integral_rejects_all_nan_data():

@@ -742,6 +742,7 @@ def calculate_interval_integral(x_data: Any, y_data: Any, x_range: tuple[float, 
                                 subtract_baseline: bool = False) -> dict[str, Any]:
     """x_range(両端を含む)で y を x について積分する。
 
+    範囲の端がデータ点の間にあるときは、端の Y を両隣の点から補間し、端までの分を台形で足す。
     subtract_baseline は範囲の両端を結ぶ直線を引いてから積分する。両端の Y は、その X 位置で補間した値。
     """
     if method not in _INTEGRAL_METHODS:
@@ -777,21 +778,31 @@ def calculate_interval_integral(x_data: Any, y_data: Any, x_range: tuple[float, 
     range_mask = (x_sorted >= x_min) & (x_sorted <= x_max)
     x_in, y_in = x_sorted[range_mask], y_sorted[range_mask]
 
-    if len(x_in) < 2:
-        raise ValueError(f"積分範囲内に十分なデータ点がありません(最低2点必要、現在{len(x_in)}点)。")
+    n_points = len(x_in)
+    y_at_min = float(np.interp(x_min, x_sorted, y_sorted))
+    y_at_max = float(np.interp(x_max, x_sorted, y_sorted))
+    # 範囲の端に点が無い側だけ、補間した点を足す
+    added_low = int(n_points == 0 or x_in[0] > x_min)
+    added_high = int(n_points == 0 or x_in[-1] < x_max)
+    x_in = np.concatenate([[x_min][:added_low], x_in, [x_max][:added_high]])
+    y_in = np.concatenate([[y_at_min][:added_low], y_in, [y_at_max][:added_high]])
 
     baseline_used = None
     y_for_integration = y_in
     if subtract_baseline:
-        y_at_min = float(np.interp(x_min, x_sorted, y_sorted))
-        y_at_max = float(np.interp(x_max, x_sorted, y_sorted))
         baseline_used = y_at_min + (y_at_max - y_at_min) * (x_in - x_min) / (x_max - x_min)
         y_for_integration = y_in - baseline_used
 
-    if method == "trapezoid":
+    if method == "trapezoid" or n_points < 2:
         integral = _trapezoid_integrate(y_for_integration, x_in)
     else:
-        integral = float(simpson(y_for_integration, x=x_in))
+        # 端の区間は狭いことがあり、間隔の比が大きいと Simpson 則はノイズに弱い。端だけ台形にする
+        inner = slice(added_low, added_low + n_points)
+        integral = float(simpson(y_for_integration[inner], x=x_in[inner]))
+        if added_low:
+            integral += _trapezoid_integrate(y_for_integration[:2], x_in[:2])
+        if added_high:
+            integral += _trapezoid_integrate(y_for_integration[-2:], x_in[-2:])
 
     return {
         'integral': integral,
@@ -802,7 +813,8 @@ def calculate_interval_integral(x_data: Any, y_data: Any, x_range: tuple[float, 
         'y_used': y_for_integration,
         'y_raw_used': y_in,
         'baseline_used': baseline_used,
-        'n_points': len(x_in),
+        'n_points': n_points,
+        'interpolated_ends': added_low + added_high,
     }
 
 

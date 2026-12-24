@@ -855,16 +855,13 @@ class IntervalIntegralDialog(QDialog):
         self.method_combo.addItems(self.METHODS)
         form.addRow("積分方法", self.method_combo)
 
-        self.range_min_spinbox = QDoubleSpinBox()
-        self.range_min_spinbox.setRange(-1e12, 1e12)
-        self.range_min_spinbox.setDecimals(6)
+        # 桁で丸めると、既定の範囲がデータの範囲からはみ出す
+        self.range_min_spinbox = NumberField()
         if x_min is not None:
             self.range_min_spinbox.setValue(x_min)
         form.addRow("最小X", self.range_min_spinbox)
 
-        self.range_max_spinbox = QDoubleSpinBox()
-        self.range_max_spinbox.setRange(-1e12, 1e12)
-        self.range_max_spinbox.setDecimals(6)
+        self.range_max_spinbox = NumberField()
         if x_max is not None:
             self.range_max_spinbox.setValue(x_max)
         form.addRow("最大X", self.range_max_spinbox)

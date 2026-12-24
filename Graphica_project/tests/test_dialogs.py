@@ -2959,3 +2959,9 @@ def test_inset_dialog_returns_ascending_y_range_when_specified(qapp):
 
     assert dlg.y_min_spinbox.isEnabled()
     assert dlg.get_settings()['zoom_y_range'] == (2, 8)
+
+
+@pytest.mark.parametrize("low, high", [(400.0001234, 4000.98765432), (-1 / 3, 1 / 3), (2e-9, 5e-7)])
+def test_interval_integral_dialog_starts_with_exactly_the_range_of_the_data(low, high):
+    from graphica.gui.dialogs import IntervalIntegralDialog
+    assert IntervalIntegralDialog("d", x_min=low, x_max=high).get_settings()[1] == (low, high)
