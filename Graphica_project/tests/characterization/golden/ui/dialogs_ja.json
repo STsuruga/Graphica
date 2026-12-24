@@ -2665,6 +2665,12 @@
      "enabled": true
     },
     {
+     "class": "QLabel",
+     "text": "",
+     "visible": false,
+     "enabled": true
+    },
+    {
      "class": "QCheckBox",
      "text": "Y誤差列を重みとして使用する(設定されている場合)",
      "checked": false,

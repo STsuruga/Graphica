@@ -12,7 +12,8 @@ from scipy.special import ndtri, stdtrit, wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_curve import curve_points
-from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
+from graphica.core.fit_models import (RESERVED_FIT_TYPE_NAMES, build_custom_fit_func, fit_model_id, resolve_fit_model,
+                                      resolve_fit_param_names)
 from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK_AT_START, UNDECIDED, cancelling_params,
                                        compare_with_mean, is_already_good, is_stuck_at_start, loss_values,
                                        params_at_limit, undecided_params)
@@ -359,6 +360,9 @@ def evaluate_saved_fit(fit_result: dict[str, Any], x: Any) -> Any:
     try:
         model = resolve_fit_model(fit_result.get('fit_type', ''), fit_result.get('custom_formula'),
                                   _PLUGIN_FIT_FUNCTIONS, fit_result.get('fit_model_id'))
+        if model.formula is not None and fit_result.get('param_names'):
+            # 前の版は 1e3 の e3 も係数として保存した。値は、保存したときの名前に合わせる
+            model.func = build_custom_fit_func(model.formula, list(fit_result['param_names']))
         x_values = np.asarray(x, dtype=float)
         values = np.asarray(model.func(x_values, *fit_result.get('params', [])), dtype=float)
         return np.broadcast_to(values, x_values.shape).copy()

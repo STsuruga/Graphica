@@ -6,6 +6,7 @@
 「二重ガウシアン」のような名前が黙って組み込みのガウシアンになる。
 出発点の決め方は fit_starts.py。
 """
+import ast
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
@@ -233,13 +234,41 @@ def builtin_menu_labels() -> list[str]:
 _RESERVED_FORMULA_NAMES = set(DEFAULT_FUNCTIONS.keys()) | {'x'}
 
 
+@dataclass(frozen=True)
+class FormulaReading:
+    """カスタム数式をどう読み取ったか。名前はどれも出現順。"""
+    params: list[str]
+    constants: list[str]           # e と pi のうち、使っているもの
+    unknown_functions: list[str]   # かっこが続くのに、関数ではない名前
+    has_x: bool
+    has_caret: bool                # ^ はべき乗ではない
+    is_complete: bool              # 式として読めたか(入力の途中なら False)
+
+
+def read_formula(formula: str) -> FormulaReading:
+    tree: ast.Expression | None = None
+    try:
+        tree = ast.parse(formula.strip(), mode='eval')
+    except (SyntaxError, ValueError):
+        # 入力の途中。1e3 の e3 は名前ではない
+        found = re.findall(r'(?<![\w.])[^\W\d]\w*', formula)
+        called: set[str] = set()
+    else:
+        nodes = list(ast.walk(tree))
+        names = sorted((n for n in nodes if isinstance(n, ast.Name)), key=lambda n: (n.lineno, n.col_offset))
+        found = [n.id for n in names]
+        called = {n.func.id for n in nodes if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    found = list(dict.fromkeys(found))
+    return FormulaReading(
+        params=[n for n in found if n not in _RESERVED_FORMULA_NAMES and n not in called],
+        constants=[n for n in found if n in DEFAULT_FUNCTIONS and not callable(DEFAULT_FUNCTIONS[n])],
+        unknown_functions=[n for n in found if n in called and not callable(DEFAULT_FUNCTIONS.get(n))],
+        has_x='x' in found, has_caret='^' in formula, is_complete=tree is not None)
+
+
 def extract_formula_params(formula: str) -> list[str]:
     """x でも既知の関数名でもない識別子を、出現順にパラメータとして取り出す。"""
-    params = []
-    for name in re.findall(r'[a-zA-Z_][a-zA-Z_0-9]*', formula):
-        if name in _RESERVED_FORMULA_NAMES or name in params:
-            continue
-        params.append(name)
+    params = read_formula(formula).params
     if not params:
         raise ValueError("数式にフィットパラメータ(x以外の文字)が見つかりません。")
     return params

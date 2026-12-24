@@ -793,6 +793,13 @@ TRANSLATIONS = {
         "The Y error is zero, negative or empty at {count} point(s) (X = {places}), so it cannot be used as a weight. "
         "Correct the errors, exclude those points, or fit without the Y errors.",
     "Y誤差の使い方": "Use of the Y errors",
+    "計算で決める係数: {names}": "Coefficients to fit: {names}",
+    "数として使う名前: {names}": "Names used as numbers: {names}",
+    "べき乗は ^ ではなく ** と書きます(例: x**2)。": "Write powers with **, not ^ (example: x**2).",
+    "まだ式として読めません(かっこや演算子を確かめてください)。":
+        "Not a complete formula yet (check the brackets and operators).",
+    "使えない関数: {names}(掛け算は * が必要です)": "Unknown function: {names} (multiplication needs *)",
+    "式に x がありません。": "The formula does not contain x.",
     "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\n"
     "Soft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\n"
     "Huberの方が正常値付近では通常の最小二乗に近い挙動になる。\n"

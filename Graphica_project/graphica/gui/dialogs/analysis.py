@@ -63,6 +63,10 @@ class FitDialog(QDialog):
         self.custom_formula_edit.setVisible(False)
         layout.addWidget(self.custom_formula_label)
         layout.addWidget(self.custom_formula_edit)
+        self.formula_reading_label = QLabel()
+        self.formula_reading_label.setWordWrap(True)
+        self.formula_reading_label.setVisible(False)
+        layout.addWidget(self.formula_reading_label)
 
         self.weighted_checkbox = QCheckBox("Y誤差列を重みとして使用する(設定されている場合)")
         self.weighted_checkbox.setToolTip(
@@ -160,6 +164,30 @@ class FitDialog(QDialog):
         is_custom = is_custom_formula_type(text)
         self.custom_formula_label.setVisible(is_custom)
         self.custom_formula_edit.setVisible(is_custom)
+        self.formula_reading_label.setVisible(is_custom)
+
+    @staticmethod
+    def _formula_reading_text(formula):
+        """式をどう読み取ったか。計算の前に、思った係数になっているかを確かめるため。"""
+        from graphica.core.fit_models import read_formula
+        from graphica.core.safe_eval import DEFAULT_FUNCTIONS
+        if not formula:
+            return ""
+        reading = read_formula(formula)
+        lines = [tr("計算で決める係数: {names}").format(names=", ".join(reading.params) or tr("なし"))]
+        if reading.constants:
+            lines.append(tr("数として使う名前: {names}").format(
+                names=", ".join(f"{name} = {DEFAULT_FUNCTIONS[name]:.5g}" for name in reading.constants)))
+        if reading.has_caret:
+            lines.append("⚠ " + tr("べき乗は ^ ではなく ** と書きます(例: x**2)。"))
+        elif not reading.is_complete:
+            lines.append("⚠ " + tr("まだ式として読めません(かっこや演算子を確かめてください)。"))
+        if reading.unknown_functions:
+            lines.append("⚠ " + tr("使えない関数: {names}(掛け算は * が必要です)").format(
+                names=", ".join(reading.unknown_functions)))
+        if reading.is_complete and not reading.has_x:
+            lines.append("⚠ " + tr("式に x がありません。"))
+        return "\n".join(lines)
 
     def _rebuild_param_table(self, *_args):
         """フィットの種類か数式が変わるたびにパラメータの行を作り直す。まだ決まらない間は0行。
@@ -170,6 +198,7 @@ class FitDialog(QDialog):
         from graphica.core.fit_models import is_custom_formula_type
         fit_type = self.fit_type_combo.currentText()
         custom_formula = self.custom_formula_edit.text().strip() if is_custom_formula_type(fit_type) else None
+        self.formula_reading_label.setText(self._formula_reading_text(custom_formula))
         try:
             from graphica.core.analysis import get_fit_param_names
             param_names = get_fit_param_names(fit_type, custom_formula)
