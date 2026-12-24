@@ -405,6 +405,25 @@ def test_chunk_runner_accepts_a_chunk_without_tests(tmp_path):
     assert "!!! FAILED" not in result.stdout
 
 
+def test_chunk_runner_shows_failures_that_came_before_a_crash(tmp_path):
+    """途中でプロセスごと落ちると pytest は失敗の内容を出さない。落ちた原因の手がかりなので、ランナーが出す。"""
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (tests_dir / "test_crash.py").write_text(
+        "import os\n\n\ndef test_fails_first():\n    assert 'clue' == 'other'\n\n\n"
+        "def test_crashes():\n    os._exit(139)\n", encoding="utf-8")
+    result = subprocess.run(
+        [_bash(), str(PROJECT_ROOT / "scripts" / "run_tests_chunked.sh")],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+        env=_runner_env(),
+    )
+    assert result.returncode != 0, result.stdout
+    assert "test_crash.py::test_fails_first (call)" in result.stdout
+    assert "'clue' == 'other'" in result.stdout
+    assert "!!! FAILED: test_crash (rc=139)" in result.stdout
+
+
 def test_chunk_runner_runs_chunks_in_parallel_and_judges_each_one(tmp_path):
     """小さいファイルはまとめ、大きいファイルは分けて並列に流す。終了処理でだけ落ちたチャンクは警告、
     テストの失敗は失敗。空白や括弧を含むテスト ID も 1 つの引数のまま渡る。"""
