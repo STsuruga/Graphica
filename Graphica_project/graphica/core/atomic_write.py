@@ -27,15 +27,18 @@ def write_text_atomically(path: str, text: str) -> None:
         if exists:
             shutil.copymode(target, temporary)
         _replace(temporary, target)
-    except BaseException as error:
-        try:
-            os.remove(temporary)
-        except OSError:
-            pass
-        if isinstance(error, OSError) and error.filename == temporary:
+    except OSError as error:
+        if error.filename == temporary:
             # 利用者が知らない一時ファイルの名前を、エラーの文に出さない
             error.filename, error.filename2 = path, None
         raise
+    finally:
+        # 置き換えた後は、もう無い
+        if os.path.exists(temporary):
+            try:
+                os.remove(temporary)
+            except OSError:
+                pass
 
 
 def _replace(source: str, target: str) -> None:
