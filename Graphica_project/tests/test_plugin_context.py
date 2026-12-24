@@ -5,6 +5,7 @@ import pytest
 import graphica.gui.main_window as main_window_module
 from graphica.core.dataset import Dataset
 from graphica.core.named_colors import NamedColorError
+from graphica.core.plugin_testing import FakePluginContext
 from graphica.core.plugin_types import PluginMenuAction
 from tests.test_main_window import _make_isolated_plotter_app
 
@@ -214,3 +215,70 @@ def test_set_active_color_palette_switches_the_auto_assign_colors(window):
     with pytest.raises(ValueError):
         ctx.set_active_color_palette("No such palette")
     assert ctx.active_color_cycle() == window.colors.active_color_cycle()
+
+
+# --- X 軸の向き (API 2.4) ---
+
+def _x_inverted(window, subplot=0):
+    return bool(window.canvas.all_axes[subplot].xaxis_inverted())
+
+
+def test_x_axis_direction_and_the_new_data_are_one_undo_step(window):
+    ctx = window.plugin_context("nmr")
+    before = window.undo_stack.count()
+    spectrum = Dataset(name="1H", df=pd.DataFrame({"ppm": [0.0, 5.0, 10.0], "i": [0.0, 1.0, 0.0]}),
+                       x_col_name="ppm", y_col_name="i")
+    with ctx.undo_group("スペクトルを追加"):
+        ctx.add_dataset(spectrum)
+        ctx.set_x_axis_inverted(True)
+    assert window.undo_stack.count() == before + 1
+    assert _x_inverted(window) and window.ui.x_invert_checkbox.isChecked()
+    count = len(window.project.datasets)
+
+    window.undo_stack.undo()
+    assert not _x_inverted(window) and not window.ui.x_invert_checkbox.isChecked()
+    assert len(window.project.datasets) == count - 1
+    window.undo_stack.redo()
+    assert _x_inverted(window) and window.project.datasets[-1] is spectrum
+
+
+def test_x_axis_direction_is_what_the_user_sees(window):
+    """手動の範囲で最小に大きい方を入れてあると、「軸を反転」がオフでも右ほど小さい。"""
+    settings = window.project.all_plot_settings[0]
+    settings.update({"x_autoscale": False, "x_min": 10, "x_max": 0, "x_invert": False})
+    window.redraw()
+    ctx = window.plugin_context("nmr")
+    before = window.undo_stack.count()
+    ctx.set_x_axis_inverted(True)
+    assert window.undo_stack.count() == before and _x_inverted(window)
+    ctx.set_x_axis_inverted(False)
+    assert not _x_inverted(window)
+
+
+def test_undoing_the_x_axis_direction_keeps_later_axis_settings(window):
+    ctx = window.plugin_context("nmr")
+    ctx.set_x_axis_inverted(True)
+    window.project.all_plot_settings[0]["x_label"] = "δ / ppm"
+    window.undo_stack.undo()
+    assert window.project.all_plot_settings[0]["x_label"] == "δ / ppm"
+
+
+def test_x_axis_direction_of_another_subplot(window):
+    window.subplot_cols_spinbox.setValue(2)
+    ctx = window.plugin_context("nmr")
+    ctx.set_x_axis_inverted(True, subplot=1)
+    assert (_x_inverted(window, 0), _x_inverted(window, 1)) == (False, True)
+    for missing in (2, -1, True):
+        with pytest.raises(ValueError):
+            ctx.set_x_axis_inverted(True, subplot=missing)
+
+
+def test_the_fake_context_records_the_x_axis_direction():
+    ctx = FakePluginContext(subplots=2)
+    with ctx.undo_group("追加"):
+        ctx.set_x_axis_inverted(True, subplot=1)
+        ctx.set_x_axis_inverted(True, subplot=1)
+    ctx.set_x_axis_inverted(False)
+    assert ctx.x_axis_inverted == [False, True] and ctx.undo_descriptions == ["追加"]
+    with pytest.raises(ValueError):
+        ctx.set_x_axis_inverted(True, subplot=2)
