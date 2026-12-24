@@ -337,3 +337,18 @@ def test_only_the_label_command_asks_for_decimals(qapp):
     dialog.label_decimals_spinbox.setValue(4)
     assert dialog.get_settings()["label_decimals"] == 4
     assert "label_decimals" not in PeakSettingsDialog().get_settings()
+
+
+def test_the_result_does_not_depend_on_the_direction_of_the_rows(tmp_path, monkeypatch):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    x = np.linspace(4000, 400, 3601)
+    df = pd.DataFrame({"x": x, "y": np.exp(-((x - 1700) / 20) ** 2 / 2)})
+    _add_and_select_dataset(window, Dataset(name="IR", df=df, x_col_name="x", y_col_name="y"))
+    _patch_peak_dialog(monkeypatch, {**_SETTINGS, "height": 0.5})
+
+    window.peaks.find_peaks()
+
+    row, = window.peaks.result_dialog.csv_data.to_dict("records")
+    assert row["X座標"] == pytest.approx(1700)
+    assert row["FWHM"] == pytest.approx(20 * 2.3548, rel=1e-3)
+    assert row["面積"] == pytest.approx(20 * 2.5066, rel=1e-3)

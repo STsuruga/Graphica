@@ -21,6 +21,7 @@ from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.i18n import tr
 from graphica.core.linear_least_squares import solve_linear_least_squares
 from graphica.core.robust_scale import CUTOFF_IN_SPREADS, noise_of, robust_covariance, spread_of
+from graphica.core.sweeps import rising_sweeps
 
 CURVE_FIT_MAX_ITERATIONS = 5000
 # 最初の値は厳しく(scipy の既定の 1.5e-8 では、細長い谷で解の手前で止まる)、止まらなければ既定に緩める
@@ -869,34 +870,50 @@ def _peak_detection_signal_and_kwargs(x_data: Any, y_data: Any, peak_type: str,
 
 
 def calculate_peaks(x_data: Any, y_data: Any, peak_type: str, settings: dict[str, Any]) -> tuple[np.ndarray, np.ndarray]:
-    y_data_to_find, kwargs = _peak_detection_signal_and_kwargs(x_data, y_data, peak_type, settings)
-
-    peak_indices, _ = find_peaks(y_data_to_find, **kwargs)
-
-    if len(peak_indices) == 0:
+    """ピーク/谷の (X, Y)。行の順。往復するデータは、行きと帰りを別々に探す。"""
+    found = []
+    for rows in rising_sweeps(x_data):
+        y_data_to_find, kwargs = _peak_detection_signal_and_kwargs(x_data[rows], y_data[rows], peak_type, settings)
+        found.append(rows[find_peaks(y_data_to_find, **kwargs)[0]])
+    if not any(len(rows) for rows in found):
         return np.array([]), np.array([])
+    peak_rows = np.sort(np.concatenate(found))
 
-    return x_data[peak_indices], y_data[peak_indices]
+    return x_data[peak_rows], y_data[peak_rows]
 
 
 def calculate_peak_quantification(x_data: Any, y_data: Any, peak_type: str, settings: dict[str, Any]) -> dict[str, Any]:
-    """ピーク/谷の位置に加え、FWHM・面積・重心を返す。
+    """ピーク/谷の位置に加え、FWHM・面積・重心を、行の順に返す。
+
+    行の並び(昇順・降順・ばらばら)によらず同じ値になる。往復するデータは、行きと帰りを別々に測る。
+    """
+    x_data = np.asarray(x_data, dtype=float)
+    y_data = np.asarray(y_data, dtype=float)
+    parts = []
+    for rows in rising_sweeps(x_data):
+        part = _quantify_rising_peaks(x_data[rows], y_data[rows], peak_type, settings)
+        parts.append({**part, 'row': rows[part['row']]})
+    if not parts:
+        return {key: np.array([]) for key in ('peak_x', 'peak_y', 'fwhm', 'area', 'centroid')}
+    result = {key: np.concatenate([part[key] for part in parts]) for key in parts[0]}
+    order = np.argsort(result.pop('row'))
+    return {key: values[order] for key, values in result.items()}
+
+
+def _quantify_rising_peaks(x_data: Any, y_data: Any, peak_type: str, settings: dict[str, Any]) -> dict[str, Any]:
+    """X の小さい順に並んだデータのピークを測る。'row' は頂点の行番号。
 
     谷は反転した信号の上で計算するので、面積は谷でも正の値(検出方向への突出量)になる。
     ローカル基線は peak_widths(rel_height=1.0) の左右の裾を結ぶ直線(裾の高さが違う
     非対称なピークでも面積と重心が定まる)。重心の重みは生の Y ではなく基線からの高さ
-    (大きなオフセットの上のピークで重心が引っ張られない)。x_data の並びがそのまま
-    ピークの前後関係になるので、ソートは呼び出し側で行う。
+    (大きなオフセットの上のピークで重心が引っ張られない)。
     """
-    x_data = np.asarray(x_data, dtype=float)
-    y_data = np.asarray(y_data, dtype=float)
-
     y_signal, kwargs = _peak_detection_signal_and_kwargs(x_data, y_data, peak_type, settings)
     peak_indices, _ = find_peaks(y_signal, **kwargs)
 
     empty = np.array([])
     if len(peak_indices) == 0:
-        return {'peak_x': empty, 'peak_y': empty, 'fwhm': empty, 'area': empty, 'centroid': empty}
+        return {'row': peak_indices, 'peak_x': empty, 'peak_y': empty, 'fwhm': empty, 'area': empty, 'centroid': empty}
 
     idx_axis = np.arange(len(x_data))
 
@@ -944,6 +961,7 @@ def calculate_peak_quantification(x_data: Any, y_data: Any, peak_type: str, sett
             centroid[i] = x_data[pk]
 
     return {
+        'row': peak_indices,
         'peak_x': x_data[peak_indices],
         'peak_y': y_data[peak_indices],
         'fwhm': fwhm,

@@ -8,7 +8,7 @@
   {
    "kind": "QMessageBox.warning",
    "title": "ピーク検出エラー",
-   "text": "エラーが発生しました:\nunsupported operand type(s) for -: 'str' and 'str'"
+   "text": "エラーが発生しました:\ncould not convert string to float: 'a'"
   }
  ],
  "after": {
