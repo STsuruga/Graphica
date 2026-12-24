@@ -167,6 +167,13 @@ def is_stuck_at_start(func: Callable[..., Any], x: Any, residuals: Any, start: A
     return False
 
 
+def reduced_chi_squared(fit_result: Mapping[str, Any]) -> float | None:
+    """χ²/自由度。重み付きでないとき・自由度が 0 のとき・前の版の結果は None。"""
+    if not fit_result.get('degrees_of_freedom') or fit_result.get('chi_squared') is None:
+        return None
+    return float(fit_result['chi_squared'] / fit_result['degrees_of_freedom'])
+
+
 def _named(codes: Sequence[str], code: str) -> str:
     """「code:a,b」の係数名を、読む形にしたもの。無ければ空。"""
     return next((entry.partition(':')[2].replace(',', ', ') for entry in codes if entry.startswith(code + ':')), '')

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLab
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from graphica.core.fit_models import fit_type_label
-from graphica.core.fit_quality import fit_problems
+from graphica.core.fit_quality import fit_problems, reduced_chi_squared
 from graphica.core.i18n import tr
 from graphica.gui import motion
 
@@ -78,6 +78,9 @@ def table_tsv(fit_result):
     r_squared = fit_result.get('r_squared')
     if _finite(r_squared):
         lines.append(f"R²\t{r_squared:.{COPY_SIGNIFICANT_DIGITS}g}")
+    if reduced_chi_squared(fit_result) is not None:
+        lines.append(f"χ²\t{fit_result['chi_squared']:.{COPY_SIGNIFICANT_DIGITS}g}")
+        lines.append(f"{tr('自由度')}\t{fit_result['degrees_of_freedom']}")
     return "\n".join(lines)
 
 
@@ -171,7 +174,11 @@ class FitResultView(QWidget):
         self.stack.setCurrentIndex(0)
         self.title_label.setText(fit_title(fit_result))
         points = len(fit_result.get('residuals') or [])
-        self.detail_label.setText(tr("{points} 点").format(points=points) if points else "")
+        details = [tr("{points} 点").format(points=points)] if points else []
+        reduced = reduced_chi_squared(fit_result)
+        if reduced is not None:
+            details.append(f"χ²/{tr('自由度')} {reduced:.3g}")
+        self.detail_label.setText(" · ".join(details))
         problems = fit_problems(fit_result)
         self.problem_label.setText("\n".join(f"⚠ {problem}" for problem in problems))
         self.problem_label.setVisible(bool(problems))

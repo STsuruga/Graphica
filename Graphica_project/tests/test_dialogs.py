@@ -228,13 +228,16 @@ def test_new_dataset_dialog_no_column_names_returns_empty_list():
 
 def test_fit_dialog_weighted_defaults_to_unchecked():
     dlg = FitDialog()
-    assert dlg.get_weighted() is False
+    assert dlg.get_weighting() is False
+    assert not dlg.sigma_kind_combo.isEnabled()
 
 
 def test_fit_dialog_weighted_reflects_checkbox():
     dlg = FitDialog()
     dlg.weighted_checkbox.setChecked(True)
-    assert dlg.get_weighted() is True
+    assert dlg.get_weighting() == 'absolute'
+    dlg.sigma_kind_combo.setCurrentIndex(1)
+    assert dlg.get_weighting() == 'relative'
 
 
 def test_fit_dialog_x_range_is_none_when_checkbox_unchecked():

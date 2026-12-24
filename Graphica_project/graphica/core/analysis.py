@@ -8,7 +8,7 @@ from scipy.interpolate import CubicSpline
 from scipy.ndimage import uniform_filter1d, median_filter, gaussian_filter1d
 from scipy.optimize import curve_fit
 from scipy.signal import find_peaks, peak_widths, savgol_filter, correlate, correlation_lags
-from scipy.special import wofz
+from scipy.special import ndtri, stdtrit, wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
@@ -16,6 +16,7 @@ from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK
                                        compare_with_mean, is_already_good, is_stuck_at_start, loss_values,
                                        params_at_limit, undecided_params)
 from graphica.core.fit_starts import formula_starts, linear_params
+from graphica.core.i18n import tr
 from graphica.core.linear_least_squares import solve_linear_least_squares
 
 CURVE_FIT_MAX_ITERATIONS = 5000
@@ -81,7 +82,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                                    bounds: dict[str, tuple[float, float]] | None, fit_type_label: str,
                                    loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
                                    scales: Any = None, stop_when_good: bool = False,
-                                   accept: Callable[[Any], bool] | None = None,
+                                   accept: Callable[[Any], bool] | None = None, absolute_sigma: bool = True,
                                    ) -> tuple[np.ndarray, np.ndarray, bool]:
     """初期値の上書き・固定・範囲拘束を適用し、starts のそれぞれから計算して、いちばん合う答えを返す。basis があり loss が既定なら、反復せずに直接解く。
 
@@ -129,12 +130,13 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     lower, upper = np.array([low for low, _ in limits], dtype=float), np.array([high for _, high in limits], dtype=float)
 
     # 0 の誤差は重みが無限大になり、直接は解けない
-    if basis is not None and (sigma is None or np.all(sigma != 0)):
+    if basis is not None:
         x_values, y_values = np.asarray_chkfinite(x_data, dtype=float), np.asarray_chkfinite(y_data, dtype=float)
         columns = basis(x_values)
         remaining = y_values - sum(value * columns[i] for i, value in fixed_values.items())
         popt_free, pcov_free = solve_linear_least_squares(
-            [columns[i] for i in free_indices], remaining, sigma, *((lower, upper) if bounds else (None, None)))
+            [columns[i] for i in free_indices], remaining, sigma,
+            lower if bounds else None, upper if bounds else None, absolute_sigma)
         if loss == 'linear':
             return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), False)
         for i, value in zip(free_indices, popt_free):
@@ -157,7 +159,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
     low, high = lower / free_scales, upper / free_scales
     curve_fit_kwargs: dict[str, Any] = {
         "sigma": None if sigma is None else sigma / y_size,
-        "absolute_sigma": sigma is not None,
+        "absolute_sigma": sigma is not None and absolute_sigma,
     }
     iteration_limit = "maxfev"
     if bounds:
@@ -193,8 +195,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         return total if np.isfinite(total) else np.inf
 
     # これより小さい差は丸めの誤差
-    rounding = float(np.sum(np.square(1e-13 * y_data / (1.0 if sigma is None else sigma)))) if sigma is None or np.all(
-        sigma != 0) else 0.0
+    rounding = float(np.sum(np.square(1e-13 * y_data / (1.0 if sigma is None else sigma))))
     best: Any = None
     first_error: Exception | None = None
     tried: list[np.ndarray] = []
@@ -320,6 +321,42 @@ def evaluate_saved_fit(fit_result: dict[str, Any], x: Any) -> Any:
         return None
 
 
+def _points_to_fit(x: Any, y: Any, sigma: Any, x_range: tuple[float, float] | None) -> tuple[Any, Any, Any]:
+    """範囲の中で、X と Y のある点だけにする。重みに使えない誤差があれば、黙って除かずに止める。"""
+    # NaN が残ると curve_fit は収束失敗ではない ValueError を出し、p0 の推定も落ちる
+    kept = ~(np.isnan(x) | np.isnan(y))
+    if x_range is not None:
+        kept &= (x >= x_range[0]) & (x <= x_range[1])
+    x, y = x[kept], y[kept]
+    if len(x) == 0:
+        raise ValueError("有効なデータ点がありません(すべて欠損値です)。フィッティングできません。")
+    if sigma is None:
+        return x, y, None
+    try:
+        sigma = np.asarray(sigma, dtype=float)[kept]
+    except (TypeError, ValueError):
+        raise ValueError(tr("Y誤差の列に、数値でない値があります。")) from None
+    bad = ~(np.isfinite(sigma) & (sigma > 0))
+    if bad.any():
+        places = ', '.join(f"{value:.6g}" for value in x[bad][:3]) + (', …' if bad.sum() > 3 else '')
+        raise ValueError(tr("Y誤差が 0・負・空の点が {count} 個あります(X = {places})。重みに使えないので、誤差を直すか、"
+                            "その点を除くか、Y誤差を重みとして使わないでください。").format(count=int(bad.sum()), places=places))
+    return x, y, sigma
+
+
+def _weighting_summary(residuals: Any, sigma: Any, absolute_sigma: bool, n_free: int) -> dict[str, Any]:
+    """重み付きフィットの χ² と自由度。重みを使っていなければ空。"""
+    if sigma is None:
+        return {}
+    return {
+        'sigma_kind': 'absolute' if absolute_sigma else 'relative',
+        'chi_squared': float(np.sum((residuals / sigma) ** 2)),
+        'degrees_of_freedom': len(residuals) - n_free,
+        # 予測帯の計算用。保存はしない
+        'sigma_used': sigma,
+    }
+
+
 def _formula_starts(model: Any, x_data: Any, y_data: Any, known: dict[str, float]) -> Iterator[Any]:
     """自由な式の2つめからの出発点。時間がかかるので、最初の答えで足りないときにだけ求める。"""
     if any(name not in known for name in model.param_names):
@@ -330,33 +367,15 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
                         x_range: tuple[float, float] | None = None, p0_overrides: dict[str, float] | None = None,
                         fixed_params: dict[str, float] | None = None,
                         bounds: dict[str, tuple[float, float]] | None = None, loss: str = 'linear',
-                        model_id: str | None = None) -> dict[str, Any]:
+                        model_id: str | None = None, absolute_sigma: bool = True) -> dict[str, Any]:
     """曲線フィット。popt / pcov / perr / x_fit・y_fit / r_squared / residuals などの dict を返す。
 
-    x_range は両端を含み、範囲外の点は p0 の推定にも使わない。sigma は absolute_sigma=True で渡す。
+    x_range は両端を含み、範囲外の点は p0 の推定にも使わない。sigma は Y の誤差で、absolute_sigma なら
+    その大きさから、そうでなければ点どうしの比だけを使って残差から、係数の誤差を決める(係数の値は同じ)。
     """
     x_data = np.asarray(x_data)
     y_data = np.asarray(y_data)
-    if sigma is not None:
-        sigma = np.asarray(sigma)
-    if x_range is not None:
-        x_min, x_max = x_range
-        range_mask = (x_data >= x_min) & (x_data <= x_max)
-        x_data, y_data = x_data[range_mask], y_data[range_mask]
-        if sigma is not None:
-            sigma = sigma[range_mask]
-
-    # NaN が残ると curve_fit は収束失敗ではない ValueError を出し、p0 の推定も落ちる
-    nan_mask = np.isnan(x_data) | np.isnan(y_data)
-    if sigma is not None:
-        nan_mask |= np.isnan(sigma)
-    if nan_mask.any():
-        x_data, y_data = x_data[~nan_mask], y_data[~nan_mask]
-        if sigma is not None:
-            sigma = sigma[~nan_mask]
-
-    if len(x_data) == 0:
-        raise ValueError("有効なデータ点がありません(すべて欠損値です)。フィッティングできません。")
+    x_data, y_data, sigma = _points_to_fit(x_data, y_data, sigma, x_range)
     if np.issubdtype(x_data.dtype, np.integer):
         # 整数のままだと、大きい X の3乗が桁あふれする
         x_data = x_data.astype(float)
@@ -380,7 +399,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
     popt, pcov, stuck = _run_curve_fit_with_overrides(
         fit_func, params_info, starts, x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type, loss=loss, basis=model.basis, scales=scales,
-        stop_when_good=model.formula is not None,
+        stop_when_good=model.formula is not None, absolute_sigma=absolute_sigma,
     )
 
     # 退化したフィットでは pcov の対角が負や inf になる。例外にせず nan / inf のまま返す
@@ -408,6 +427,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         'problems': _fit_problem_codes(
             fit_func, x_data, y_data, residuals, params_info, popt, perr, stuck, _linear_param_names(model),
             sigma, loss, bounds, fixed_params),
+        **_weighting_summary(residuals, sigma, absolute_sigma, len(params_info) - len(fixed_params or {})),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'loss': loss,
@@ -459,7 +479,8 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
                              baseline_type: str = 'constant', x_range: tuple[float, float] | None = None,
                              sigma: Any = None, p0_overrides: dict[str, float] | None = None,
                              fixed_params: dict[str, float] | None = None,
-                             bounds: dict[str, tuple[float, float]] | None = None) -> dict[str, Any]:
+                             bounds: dict[str, tuple[float, float]] | None = None,
+                             absolute_sigma: bool = True) -> dict[str, Any]:
     """同じ種類の N 成分とベースラインを同時にフィットする。
 
     initial_guesses は [{'center', 'height', 'width'(FWHM)}, ...]。戻り値は calculate_curve_fit() の
@@ -474,26 +495,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
 
     x_data = np.asarray(x_data, dtype=float)
     y_data = np.asarray(y_data, dtype=float)
-    if sigma is not None:
-        sigma = np.asarray(sigma, dtype=float)
-    if x_range is not None:
-        x_min, x_max = x_range
-        range_mask = (x_data >= x_min) & (x_data <= x_max)
-        x_data, y_data = x_data[range_mask], y_data[range_mask]
-        if sigma is not None:
-            sigma = sigma[range_mask]
-
-    # calculate_curve_fit() と同じ理由で NaN を除く
-    nan_mask = np.isnan(x_data) | np.isnan(y_data)
-    if sigma is not None:
-        nan_mask |= np.isnan(sigma)
-    if nan_mask.any():
-        x_data, y_data = x_data[~nan_mask], y_data[~nan_mask]
-        if sigma is not None:
-            sigma = sigma[~nan_mask]
-
-    if len(x_data) == 0:
-        raise ValueError("有効なデータ点がありません(すべて欠損値です)。フィッティングできません。")
+    x_data, y_data, sigma = _points_to_fit(x_data, y_data, sigma, x_range)
 
     component_info = _MULTI_PEAK_COMPONENT_TYPES[component_type]
     component_func = component_info['func']
@@ -583,6 +585,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
     popt, pcov, stuck = _run_curve_fit_with_overrides(
         fit_func, params_info, itertools.chain([p0], other_starts()), x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type_label, scales=scales, accept=keeps_the_places,
+        absolute_sigma=absolute_sigma,
     )
 
     perr = np.sqrt(np.diag(pcov))
@@ -616,6 +619,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         'problems': _fit_problem_codes(
             fit_func, x_data, y_data, residuals, params_info, popt, perr, stuck,
             [params_info[i] for i in linear_indices], sigma, 'linear', bounds, fixed_params),
+        **_weighting_summary(residuals, sigma, absolute_sigma, len(params_info) - len(fixed_params or {})),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'component_type': component_type,
@@ -629,12 +633,14 @@ def fit_curve_task(x_data: Any, y_data: Any, fit_type: str, custom_formula: str 
                    x_range: tuple[float, float] | None = None, p0_overrides: dict[str, float] | None = None,
                    fixed_params: dict[str, float] | None = None,
                    bounds: dict[str, tuple[float, float]] | None = None, loss: str = 'linear',
+                   absolute_sigma: bool = True,
                    report_progress: Callable[..., Any] | None = None,
                    is_cancelled: Callable[[], bool] | None = None) -> dict[str, Any]:
     """TaskRunner 用。curve_fit は進捗も中断もできないので、report_progress と is_cancelled は受け取るだけ。"""
     return calculate_curve_fit(
         x_data, y_data, fit_type, custom_formula=custom_formula, sigma=sigma, x_range=x_range,
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
+        absolute_sigma=absolute_sigma,
     )
 
 
@@ -1067,10 +1073,12 @@ def calculate_baseline_manual(x_data: Any, y_data: Any, anchor_x: Any,
 
 
 def calculate_confidence_band(x_eval: Any, fit_func: Callable[..., Any], popt: Any, pcov: Any, residuals: Any,
-                              confidence: float = 0.95, band_type: str = "confidence") -> dict[str, Any]:
+                              confidence: float = 0.95, band_type: str = "confidence", x_data: Any = None,
+                              sigma: Any = None, absolute_sigma: bool = True) -> dict[str, Any]:
     """非線形回帰の信頼帯・予測帯をデルタ法(線形化)で近似する。
 
-    各点で J(x) @ pcov @ J(x).T を分散とする。予測帯はさらに残差の平均二乗誤差を足す。
+    各点で J(x) @ pcov @ J(x).T を分散とする。予測帯はさらに1点のばらつきを足す。重み付きのフィットでは
+    x_data と sigma(フィットに使った点)を渡すと、ばらつきを近くの点の誤差から決める。
     固定パラメータは pcov の行と列が 0 なので不確かさに寄与しない。
     """
     if band_type not in ("confidence", "prediction"):
@@ -1083,38 +1091,46 @@ def calculate_confidence_band(x_eval: Any, fit_func: Callable[..., Any], popt: A
     pcov = np.asarray(pcov, dtype=float)
     residuals = np.asarray(residuals, dtype=float)
 
-    n_params = len(popt)
+    free = np.diag(pcov) != 0
+    n_params = int(free.sum())
     n_data = len(residuals)
     dof = n_data - n_params
-    if dof < 1:
+    quantile = 1.0 - (1.0 - confidence) / 2.0
+    if sigma is not None and absolute_sigma:
+        # ばらつきの大きさを残差から見積もっていないので、t 分布にはならない
+        t_value = ndtri(quantile)
+    elif dof < 1:
         raise ValueError(
             f"自由度(データ点数{n_data} - パラメータ数{n_params})が1未満のため、"
             "信頼帯・予測帯を計算できません。"
         )
-
-    from scipy.stats import t as _t_dist
-    t_value = _t_dist.ppf(1.0 - (1.0 - confidence) / 2.0, dof)
+    else:
+        t_value = stdtrit(dof, quantile)
 
     y_center = fit_func(x_eval, *popt)
-    jacobian = np.empty((len(x_eval), n_params))
-    for i in range(n_params):
-        # 刻みはパラメータの大きさに比例させる(極端な値でも数値誤差が出にくい)
-        step = max(abs(popt[i]), 1.0) * 1e-6
+    errors = np.sqrt(np.abs(np.diag(pcov)))
+    jacobian = np.zeros((len(x_eval), len(popt)))
+    for i in np.flatnonzero(free):
+        # 刻みは係数の大きさと誤差に比例させ、単位に左右されないようにする
+        step = max(1e-6 * abs(popt[i]), 1e-4 * errors[i] if np.isfinite(errors[i]) else 0.0) or 1e-6
         popt_plus, popt_minus = popt.copy(), popt.copy()
         popt_plus[i] += step
         popt_minus[i] -= step
-        jacobian[:, i] = (fit_func(x_eval, *popt_plus) - fit_func(x_eval, *popt_minus)) / (2 * step)
+        jacobian[:, i] = (fit_func(x_eval, *popt_plus) - fit_func(x_eval, *popt_minus)) / (popt_plus[i] - popt_minus[i])
 
     # diag(J @ pcov @ J.T) だけを求める
     var_yhat = np.einsum('ij,jk,ik->i', jacobian, pcov, jacobian)
     # 数値誤差でわずかに負になることがある
-    var_yhat = np.clip(var_yhat, 0.0, None)
+    variance = np.clip(var_yhat, 0.0, None)
 
     if band_type == "prediction":
-        mse = np.sum(residuals ** 2) / dof
-        variance = var_yhat + mse
-    else:
-        variance = var_yhat
+        if sigma is None:
+            variance = variance + np.sum(residuals ** 2) / dof
+        else:
+            scatter = 1.0 if absolute_sigma else np.sum((residuals / sigma) ** 2) / dof
+            places, index = np.unique(np.asarray(x_data, dtype=float), return_inverse=True)
+            squares = np.bincount(index, np.square(sigma)) / np.bincount(index)
+            variance = variance + scatter * np.interp(x_eval, places, squares)
 
     margin = t_value * np.sqrt(variance)
 

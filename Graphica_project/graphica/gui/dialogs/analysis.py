@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QFont
+from graphica.core.i18n import tr
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.gui.theme import apply_form_spacing
@@ -69,6 +70,20 @@ class FitDialog(QDialog):
             "対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
         )
         layout.addWidget(self.weighted_checkbox)
+
+        weighting_form = QFormLayout()
+        weighting_form.setContentsMargins(20, 0, 0, 0)
+        self.sigma_kind_combo = QComboBox()
+        self.sigma_kind_combo.addItem(tr("誤差の大きさをそのまま使う"), "absolute")
+        self.sigma_kind_combo.addItem(tr("点どうしの比だけを使う"), "relative")
+        self.sigma_kind_combo.setToolTip(tr(
+            "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"
+            "比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n"
+            "係数の値は、どちらでも同じです。"))
+        self.sigma_kind_combo.setEnabled(False)
+        self.weighted_checkbox.toggled.connect(self.sigma_kind_combo.setEnabled)
+        weighting_form.addRow(tr("Y誤差の使い方"), self.sigma_kind_combo)
+        layout.addLayout(weighting_form)
 
         loss_form = QFormLayout()
         self.loss_combo = QComboBox()
@@ -250,8 +265,9 @@ class FitDialog(QDialog):
             return "prediction"
         return None
 
-    def get_weighted(self):
-        return self.weighted_checkbox.isChecked()
+    def get_weighting(self):
+        """'absolute' / 'relative' / False(重みを付けない)。"""
+        return self.weighted_checkbox.isChecked() and self.sigma_kind_combo.currentData()
 
     def get_loss(self):
         """'linear' / 'soft_l1' / 'huber'。"""
@@ -275,7 +291,7 @@ class FitDialog(QDialog):
             fit_type = dialog.fit_type_combo.currentText()
             custom_formula = dialog.custom_formula_edit.text().strip() if is_custom_formula_type(fit_type) else None
             p0_overrides, fixed_params, bounds = dialog.get_param_settings()
-            return (fit_type, custom_formula, dialog.get_weighted(), dialog.get_x_range(),
+            return (fit_type, custom_formula, dialog.get_weighting(), dialog.get_x_range(),
                     p0_overrides, fixed_params, bounds, dialog.get_band_type(), dialog.get_loss())
         return None, None, False, None, {}, {}, {}, None, 'linear'
 

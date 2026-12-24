@@ -787,6 +787,26 @@ TRANSLATIONS = {
         "Use a wider data range or a formula with fewer coefficients.",
     "データよりずっと大きな値どうしが打ち消し合っています: {names}。この係数の値は、意味のある大きさではありません。":
         "Terms far larger than the data cancel each other: {names}. The size of these coefficients has no meaning.",
+    "Y誤差の列に、数値でない値があります。": "The Y error column contains values that are not numbers.",
+    "Y誤差が 0・負・空の点が {count} 個あります(X = {places})。重みに使えないので、誤差を直すか、その点を除くか、"
+    "Y誤差を重みとして使わないでください。":
+        "The Y error is zero, negative or empty at {count} point(s) (X = {places}), so it cannot be used as a weight. "
+        "Correct the errors, exclude those points, or fit without the Y errors.",
+    "Y誤差の使い方": "Use of the Y errors",
+    "誤差の大きさをそのまま使う": "Use their size as it is",
+    "点どうしの比だけを使う": "Use only their ratios",
+    "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n"
+    "比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n"
+    "係数の値は、どちらでも同じです。":
+        "Their size: when the errors are known, such as measured standard deviations. The errors of the coefficients "
+        "follow from the Y errors.\n"
+        "Their ratios: when the size is uncertain. The errors of the coefficients follow from the scatter of the residuals.\n"
+        "The values of the coefficients are the same either way.",
+    "Y誤差列を重みとして使用: 誤差の大きさをそのまま使う": "Weighted with the Y errors: their size is used as it is",
+    "Y誤差列を重みとして使用: 点どうしの比だけを使い、係数の誤差は残差から決める":
+        "Weighted with the Y errors: only their ratios are used, and the errors come from the residuals",
+    "χ² = {chi_squared}(自由度 {freedom})": "χ² = {chi_squared} (degrees of freedom {freedom})",
+    "自由度": "degrees of freedom",
     "データの点の数が係数の数と同じなので、誤差を見積もれません。":
         "There are only as many points as coefficients, so the errors cannot be estimated.",
     "係数を1つに決められません(誤差が無限大です)。データの範囲か式を見直してください。":

@@ -9,7 +9,7 @@ from graphica.core.analysis import (calculate_confidence_band, calculate_curve_f
                                     get_fit_model_id, multi_peak_fit_task)
 from graphica.core.dataset import Dataset
 from graphica.core.fit_models import fit_type_label
-from graphica.core.fit_quality import fit_problems
+from graphica.core.fit_quality import fit_problems, reduced_chi_squared
 from graphica.core.i18n import tr
 from graphica.core.provenance import build_provenance
 from graphica.gui.datasets.operations.runner import Operation
@@ -40,6 +40,7 @@ def build_fit_result_dict(fit_type, custom_formula, fit, weighted, x_range, sour
         'fixed_params': dict(fixed_params) if fixed_params else {},
         'bounds': {k: [float(v[0]), float(v[1])] for k, v in bounds.items()} if bounds else {},
         'loss': loss,
+        **{key: fit[key] for key in ('sigma_kind', 'chi_squared', 'degrees_of_freedom') if key in fit},
         **_problems_entry(fit),
     }
 
@@ -81,6 +82,7 @@ def add_band_columns_to_fit_df(fit_df, fit, band_type):
     try:
         band = calculate_confidence_band(
             fit['x_fit'], fit['fit_func'], fit['popt'], fit['pcov'], fit['residuals'], band_type=band_type,
+            x_data=fit['x_data_used'], sigma=fit.get('sigma_used'), absolute_sigma=fit.get('sigma_kind') != 'relative',
         )
     except ValueError:
         return None
@@ -115,14 +117,30 @@ def _finished_title(fit_result, title):
     return tr("フィット結果の確認が必要です") if fit_problems(fit_result) else title
 
 
-def _fit_summary_text(fit_type, custom_formula, param_names, params, param_errors, r_squared,
-                      weighted, x_range, fixed_params, bounds, loss):
-    fit_label = fit_type if custom_formula is None else f"{fit_type} {custom_formula}"
+def _weighting_lines(fit_result):
+    if not fit_result.get('weighted'):
+        return ""
+    kind = fit_result.get('sigma_kind')
+    if kind is None:
+        return "  (Y誤差列を重みとして使用)\n"
+    text = "  (" + (tr("Y誤差列を重みとして使用: 誤差の大きさをそのまま使う") if kind == 'absolute'
+                    else tr("Y誤差列を重みとして使用: 点どうしの比だけを使い、係数の誤差は残差から決める")) + ")\n"
+    chi_squared, freedom = fit_result['chi_squared'], fit_result['degrees_of_freedom']
+    reduced = reduced_chi_squared(fit_result)
+    text += "  " + tr("χ² = {chi_squared}(自由度 {freedom})").format(chi_squared=f"{chi_squared:.4g}", freedom=freedom)
+    return text + (f", χ²/{tr('自由度')} = {reduced:.3g}\n" if reduced is not None else "\n")
+
+
+def _fit_summary_text(fit_result, fit_label):
+    if fit_result.get('custom_formula') is not None:
+        fit_label = f"{fit_label} {fit_result['custom_formula']}"
+    fixed_params, bounds = fit_result.get('fixed_params'), fit_result.get('bounds')
+    x_range, loss = fit_result.get('x_range'), fit_result.get('loss', 'linear')
     text = f"[{fit_label}] のフィッティング結果:\n"
-    text += _param_lines(param_names, params, param_errors, fixed_params)
-    text += f"  R^2 = {r_squared: .5f}\n"
-    if weighted:
-        text += "  (Y誤差列を重みとして使用)\n"
+    text += _param_lines(fit_result.get('param_names', []), fit_result.get('params', []),
+                         fit_result.get('param_errors'), fixed_params)
+    text += f"  R^2 = {fit_result.get('r_squared', float('nan')): .5f}\n"
+    text += _weighting_lines(fit_result)
     if x_range is not None:
         text += f"  (フィット範囲: {x_range[0]: .4g} 〜 {x_range[1]: .4g})\n"
     if fixed_params:
@@ -142,12 +160,7 @@ def multi_peak_summary_text(component_label, n_components, param_names, params, 
 
 def format_fit_result_text(fit_result):
     """保存済みの fit_result だけから、フィット直後と同じ体裁の結果文を作る(再フィットしない)。"""
-    return problem_text(fit_result) + _fit_summary_text(
-        fit_type_label(fit_result), fit_result.get('custom_formula'),
-        fit_result.get('param_names', []), fit_result.get('params', []), fit_result.get('param_errors'),
-        fit_result.get('r_squared', float('nan')), fit_result.get('weighted'), fit_result.get('x_range'),
-        fit_result.get('fixed_params'), fit_result.get('bounds'), fit_result.get('loss', 'linear'),
-    )
+    return problem_text(fit_result) + _fit_summary_text(fit_result, fit_type_label(fit_result))
 
 
 def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
@@ -158,9 +171,7 @@ def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
         weighted=sigma is not None, x_range=x_range, source_dataset=source,
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
     )
-    text = problem_text(fit_result) + _fit_summary_text(
-        fit_type, custom_formula, fit['param_names'], fit['popt'], fit['perr'], fit['r_squared'],
-        sigma is not None, x_range, fixed_params, bounds, loss)
+    text = problem_text(fit_result) + _fit_summary_text(fit_result, fit_type)
     fit_df = pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']})
     applied_band_type = add_band_columns_to_fit_df(fit_df, fit, band_type)
     dataset = Dataset(
@@ -173,7 +184,7 @@ def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
     return dataset, text
 
 
-def batch_fit_worker(datasets, fit_type, custom_formula, use_weighted, x_range,
+def batch_fit_worker(datasets, fit_type, custom_formula, weighting, x_range,
                      p0_overrides, fixed_params, bounds, band_type, loss='linear',
                      report_progress=None, is_cancelled=None):
     """
@@ -187,11 +198,11 @@ def batch_fit_worker(datasets, fit_type, custom_formula, use_weighted, x_range,
             break
         if report_progress is not None:
             report_progress(i, total, dataset.name)
-        sigma = dataset.y_err_data if use_weighted else None
+        sigma = dataset.y_err_data if weighting else None
         try:
             fit = calculate_curve_fit(
                 dataset.x_data, dataset.y_data, fit_type, custom_formula=custom_formula,
-                sigma=sigma, x_range=x_range,
+                sigma=sigma, x_range=x_range, absolute_sigma=weighting != 'relative',
                 p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
             )
         except Exception as e:
@@ -256,15 +267,15 @@ def fit_current_dataset(op):
     numeric_x = op.as_numbers(source, "x")
     x_min = float(np.min(numeric_x)) if len(numeric_x) else None
     x_max = float(np.max(numeric_x)) if len(numeric_x) else None
-    (fit_type, custom_formula, use_weighted, x_range,
+    (fit_type, custom_formula, weighting, x_range,
      p0_overrides, fixed_params, bounds, band_type, loss) = FitDialog.get_fit_type(op.parent, x_min=x_min, x_max=x_max)
     if fit_type is None:
         op.stop()
-    sigma = source.y_err_data if use_weighted else None
+    sigma = source.y_err_data if weighting else None
 
     runner = TaskRunner(
         fit_curve_task, x_data, y_data, fit_type, custom_formula=custom_formula,
-        sigma=sigma, x_range=x_range,
+        sigma=sigma, x_range=x_range, absolute_sigma=weighting != 'relative',
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
     )
     runner.succeeded.connect(lambda fit: _on_fit_succeeded(
@@ -307,7 +318,7 @@ def batch_fit_selected(op):
     parent = op.parent
     selected = op.selected_datasets(at_least=2, message="2つ以上のデータセットを選択してください。")
     _ensure_idle(op, BATCH_FIT_RUNNER, "別のバッチフィット処理が実行中です。完了までお待ちください。")
-    (fit_type, custom_formula, use_weighted, x_range,
+    (fit_type, custom_formula, weighting, x_range,
      p0_overrides, fixed_params, bounds, band_type, loss) = FitDialog.get_fit_type(parent)
     if fit_type is None:
         op.stop()
@@ -319,7 +330,7 @@ def batch_fit_selected(op):
     progress.setValue(0)
 
     runner = TaskRunner(
-        batch_fit_worker, selected, fit_type, custom_formula, use_weighted, x_range,
+        batch_fit_worker, selected, fit_type, custom_formula, weighting, x_range,
         p0_overrides, fixed_params, bounds, band_type, loss,
     )
     runner.progress.connect(lambda done, total, message: progress.setValue(done))
