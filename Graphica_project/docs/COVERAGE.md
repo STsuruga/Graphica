@@ -12,27 +12,29 @@ CI が master への push ごとに更新する。このファイルの数字は
 
 | 指標 | 値 |
 |---|---|
-| 行カバレッジ | **94.7%** (22,160 / 23,051 行) |
-| 分岐カバレッジ | 89.1% (5,060 / 5,682) |
-| 対象ファイル数 | 173 |
+| 行カバレッジ | **94.8%** (24,045 / 25,002 行) |
+| 分岐カバレッジ | 89.1% (5,559 / 6,240) |
+| 対象ファイル数 | 191 |
 
 ## パッケージ別
 
 | パッケージ | ファイル | 行カバレッジ |
 |---|---:|---:|
 | `graphica` | 2 | 31.9% |
+| `graphica/ai` | 7 | 91.5% |
 | `graphica/assets` | 1 | 0.0% |
 | `graphica/assets/icons` | 1 | 0.0% |
-| `graphica/core` | 34 | 97.3% |
-| `graphica/gui` | 46 | 95.4% |
+| `graphica/core` | 38 | 97.4% |
+| `graphica/gui` | 48 | 95.8% |
+| `graphica/gui/ai_link` | 5 | 93.8% |
 | `graphica/gui/builders` | 9 | 98.6% |
 | `graphica/gui/datasets` | 12 | 97.6% |
-| `graphica/gui/datasets/operations` | 6 | 96.2% |
+| `graphica/gui/datasets/operations` | 6 | 97.4% |
 | `graphica/gui/dialogs` | 7 | 97.6% |
-| `graphica/gui/mixins` | 6 | 94.7% |
-| `graphica/gui/panels` | 3 | 92.7% |
+| `graphica/gui/mixins` | 6 | 94.6% |
+| `graphica/gui/panels` | 3 | 92.6% |
 | `graphica/gui/rendering` | 6 | 98.8% |
-| `graphica/gui/shell` | 14 | 96.8% |
+| `graphica/gui/shell` | 14 | 96.9% |
 | `graphica/gui/tools` | 11 | 92.9% |
 | `graphica/gui/widgets` | 8 | 95.6% |
 | `graphica/models` | 2 | 99.2% |
@@ -45,6 +47,7 @@ CI が master への push ごとに更新する。このファイルの数字は
 | モジュール | 行カバレッジ | 行数 |
 |---|---:|---:|
 | `graphica\__main__.py` | 27.4% | 72 |
+| `graphica\ai\bridge.py` | 51.8% | 63 |
 
 ## 数字の読み方
 
