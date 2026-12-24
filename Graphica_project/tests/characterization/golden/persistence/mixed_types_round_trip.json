@@ -124,6 +124,12 @@
     "source_dataset_names": [
      "mixed"
     ],
+    "source_fingerprints": [
+     {
+      "x": "1:6f51b1788e334f23",
+      "y": "1:0884276fb97ac608"
+     }
+    ],
     "timestamp": "2026-01-01T00:00:00+00:00"
    },
    "use_secondary_y": false,
@@ -302,7 +308,7 @@
  ],
  "undo_count": 0,
  "file": {
-  "sha256": "a09e216747ab85b3c7841221a0d6ab78732aef965ade524b5e16a94649ae1e14",
+  "sha256": "1da6a23c5c81b00d41cee69e435655007829fa573a578cab1fc256e18bcfcdfd",
   "content": {
    "format_version": 1,
    "datasets": [
@@ -363,6 +369,12 @@
       ],
       "source_dataset_names": [
        "mixed"
+      ],
+      "source_fingerprints": [
+       {
+        "x": "1:6f51b1788e334f23",
+        "y": "1:0884276fb97ac608"
+       }
       ],
       "timestamp": "2026-01-01T00:00:00+00:00"
      },

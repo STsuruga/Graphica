@@ -469,6 +469,12 @@
      "source_dataset_names": [
       "重複"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:3c6c87947d118fbb",
+       "y": "1:402a98f3fc728584"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,

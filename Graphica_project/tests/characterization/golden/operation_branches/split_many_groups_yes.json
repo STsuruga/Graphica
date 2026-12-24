@@ -750,6 +750,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -882,6 +889,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -1016,6 +1030,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -1148,6 +1169,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -1282,6 +1310,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -1414,6 +1449,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -1548,6 +1590,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -1680,6 +1729,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -1814,6 +1870,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -1946,6 +2009,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -2080,6 +2150,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -2212,6 +2289,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -2346,6 +2430,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -2478,6 +2569,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -2612,6 +2710,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -2744,6 +2849,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -2878,6 +2990,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -3010,6 +3129,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -3144,6 +3270,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -3276,6 +3409,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -3410,6 +3550,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -3542,6 +3689,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -3676,6 +3830,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -3808,6 +3969,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -3942,6 +4110,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -4074,6 +4249,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -4208,6 +4390,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -4340,6 +4529,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
@@ -4474,6 +4670,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -4607,6 +4810,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -4739,6 +4949,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:2f76fab467b7b5e3",
+       "y": "1:993b142805ffab43",
+       "column:grp": "1:baed2f94e2dc926d"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },

@@ -488,6 +488,13 @@
      "source_dataset_names": [
       "群"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:45b9a0f362107257",
+       "y": "1:fc195c91cb308280",
+       "column:grp": "1:032ec20744888b0e"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -620,6 +627,13 @@
      ],
      "source_dataset_names": [
       "群"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:45b9a0f362107257",
+       "y": "1:fc195c91cb308280",
+       "column:grp": "1:032ec20744888b0e"
+      }
      ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },

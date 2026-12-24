@@ -794,6 +794,8 @@ TRANSLATIONS = {
     "要確認": "Check",
     "結果を確認してください。": "Please check this result.",
     "フィット結果の確認が必要です": "Check the fit result",
+    "計算した後に、元のデータが変わりました: {names}": "The source data changed after this was calculated: {names}",
+    "計算した後に変わりました": "changed after this was calculated",
     "X が往復するデータの行きと帰りを、1本の曲線にまとめて当てはめています。値が違うので、行きだけ・帰りだけのデータに分けてから当てはめてください。":
         "One curve was fitted to both directions of a cyclic sweep, and the two directions differ. "
         "Split the data into one direction each before fitting.",

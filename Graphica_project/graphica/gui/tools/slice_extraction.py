@@ -207,7 +207,7 @@ class SliceExtractionTool:
         slice_dataset = Dataset(
             name=f"Slice ({source_dataset.name})",
             df=df, x_col_name='x', y_col_name='y',
-            provenance=build_provenance('2d_slice', params, [source_dataset]),
+            provenance=build_provenance('2d_slice', params, [source_dataset], columns=('x', 'y', 'z')),
         )
 
         original_item = self._app._get_dataset_tree_item(source_dataset)

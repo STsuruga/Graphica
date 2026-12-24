@@ -438,6 +438,11 @@
      "source_dataset_names": [
       "文字のX"
      ],
+     "source_fingerprints": [
+      {
+       "column:value": "1:e83844b9c4f1da86"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,

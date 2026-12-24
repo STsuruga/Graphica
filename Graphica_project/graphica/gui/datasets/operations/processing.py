@@ -10,6 +10,7 @@ import pandas as pd
 from PySide6.QtWidgets import QMessageBox
 
 from graphica.gui import notify
+from graphica.core.data_fingerprint import named_column
 from graphica.core.provenance import build_provenance
 from graphica.core.analysis import (calculate_savgol,
                            calculate_baseline_als, calculate_baseline_polynomial,
@@ -110,6 +111,7 @@ def arithmetic(op):
         y_err_col_name='y_err' if propagate_errors else None,
         provenance=build_provenance(
             'arithmetic', {'operation_symbol': operation, 'error_propagated': propagate_errors}, [ds_a, ds_b],
+            columns=('x', 'y', 'y_err') if propagate_errors else ('x', 'y'),
         ),
     ))
 
@@ -307,6 +309,7 @@ def baseline_correction(op):
             op.add(Dataset(
                 name=f"{output_name}_baseline", df=pd.DataFrame({'x': x_sorted, 'y': baseline}),
                 x_col_name='x', y_col_name='y',
+                provenance=build_provenance(f'baseline_{method}', dict(params, output='baseline'), [original_dataset]),
             ))
     op.status(f"「{output_name}」を追加しました", 3000)
 
@@ -447,6 +450,7 @@ def split_by_column(op):
                 color=color_cycle[i % len(color_cycle)],
                 provenance=build_provenance(
                     'split_by_column', {'split_column': split_col, 'group_value': label}, [original_dataset],
+                    columns=('x', 'y', named_column(split_col)),
                 ),
             )
             host.add_dataset_with_undo(new_dataset, target_folder, description=f"「{new_dataset.name}」の追加")
@@ -535,7 +539,8 @@ def histogram_or_kde(op):
     op.add_and_report(Dataset(
         name=settings['output_name'], df=result_df, x_col_name='x', y_col_name='y',
         plot_type=plot_type,
-        provenance=build_provenance(settings['mode'], params, [original_dataset]),
+        provenance=build_provenance(settings['mode'], params, [original_dataset],
+                                    columns=(named_column(settings['column']),)),
     ))
 
 

@@ -135,7 +135,7 @@ class FitResultView(QWidget):
             QGuiApplication.clipboard().setText(text)
             motion.toast(self, tr("コピーしました"))
 
-    def set_result(self, fit_result):
+    def set_result(self, fit_result, changed_text=""):
         """表にできる結果なら表を、そうでなければ文章(フィットが無ければ案内)を出す。"""
         self._fit_result = fit_result
         rows = fit_table_rows(fit_result)
@@ -150,7 +150,7 @@ class FitResultView(QWidget):
         if reduced is not None:
             details.append(f"χ²/{tr('自由度')} {reduced:.3g}")
         self.detail_label.setText(" · ".join(details))
-        problems = fit_problems(fit_result)
+        problems = ([changed_text] if changed_text else []) + fit_problems(fit_result)
         self.problem_label.setText("\n".join(f"⚠ {problem}" for problem in problems))
         self.problem_label.setVisible(bool(problems))
         rows = rows + component_rows(fit_result)

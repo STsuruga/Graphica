@@ -551,6 +551,12 @@
      "source_dataset_names": [
       "A"
      ],
+     "source_fingerprints": [
+      {
+       "x": "1:9c8d5b8930a9e6c2",
+       "y": "1:013c0ed7d65a5bd0"
+      }
+     ],
      "timestamp": "2026-01-01T00:00:00+00:00"
     },
     "use_secondary_y": false,
@@ -693,7 +699,25 @@
     "source_read_settings": null,
     "source_content": null,
     "nan_policy": "gap",
-    "provenance": null,
+    "provenance": {
+     "operation": "baseline_rubberband",
+     "params": {
+      "output": "baseline"
+     },
+     "source_dataset_ids": [
+      "00000000000000000000000000000001"
+     ],
+     "source_dataset_names": [
+      "A"
+     ],
+     "source_fingerprints": [
+      {
+       "x": "1:9c8d5b8930a9e6c2",
+       "y": "1:013c0ed7d65a5bd0"
+      }
+     ],
+     "timestamp": "2026-01-01T00:00:00+00:00"
+    },
     "use_secondary_y": false,
     "subplot_target": 0,
     "data_kind": "1d",

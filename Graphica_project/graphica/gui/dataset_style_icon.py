@@ -10,6 +10,7 @@ from graphica.core.marker_style import MARKER_EDGE_COLOR, MARKER_FILL_COLOR, MAR
 from graphica.gui.icon_utils import icon as _icon_from_svg
 
 _STYLE_ICON_SIZE = (28, 14)
+_WARNING_COLOR = QColor("#D97706")
 
 # 列0はアイコンと名前、列1は表示/非表示の目
 DATASET_TREE_NAME_COLUMN = 0
@@ -114,8 +115,27 @@ def _marker_brush_and_pen(dataset, color):
     return QBrush(color), pen
 
 
-def make_dataset_style_icon(dataset):
-    """色・線種・線幅・マーカー・透明度を映した小さな画像。選ばなくても一覧で見分けられるように。"""
+def _draw_warning(painter, width, height):
+    """右端に、感嘆符の入った三角。線の見本と重なるので、三角の周りを透明に抜いてから描く。"""
+    left, right, top, bottom = width - 13.0, width - 1.0, 1.5, height - 1.5
+    middle = (left + right) / 2
+    triangle = QPainterPath(QPointF(middle, top))
+    triangle.lineTo(right, bottom)
+    triangle.lineTo(left, bottom)
+    triangle.closeSubpath()
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
+    painter.fillRect(int(left) - 2, 0, width, height, Qt.GlobalColor.transparent)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+    painter.setPen(QPen(_WARNING_COLOR, 1.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    painter.setBrush(QBrush(_WARNING_COLOR))
+    painter.drawPath(triangle)
+    painter.setPen(QPen(QColor("#FFFFFF"), 1.5))
+    painter.drawLine(QPointF(middle, top + 3.5), QPointF(middle, bottom - 4))
+    painter.drawPoint(QPointF(middle, bottom - 1.5))
+
+
+def make_dataset_style_icon(dataset, warning=False):
+    """色・線種・線幅・マーカー・透明度を映した小さな画像。選ばなくても一覧で見分けられるように。warning で注意の印を重ねる。"""
     width, height = _STYLE_ICON_SIZE
     pixmap = QPixmap(width, height)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -141,6 +161,8 @@ def make_dataset_style_icon(dataset):
         brush, pen = _marker_brush_and_pen(dataset, color)
         _draw_marker(painter, dataset.marker, QPointF(width / 2, y), 8, brush, pen)
 
+    if warning:
+        _draw_warning(painter, width, height)
     painter.end()
 
     # Selected モードにも同じ画像を入れる(入れないと Fusion が選択時の画像を作り、塗りつぶした四角になる)
