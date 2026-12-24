@@ -303,6 +303,7 @@ def histogram_or_kde(op):
     histogram = settings['mode'] == 'histogram'
     params = {key: settings[key] for key in (('column', 'bins', 'density') if histogram else ('column', 'n_points'))}
     op.add_and_report(Dataset(settings['output_name'], plot_type='Bar' if histogram else 'Line',
+                              bar_width_from_spacing=histogram,
                               **op.derive(settings['mode'], params, [original_dataset])))
 
 
