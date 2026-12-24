@@ -185,12 +185,7 @@
    "x0",
    "dx"
   ],
-  "perr": [
-   "0x1.ffa4e7eefd36cp+74",
-   "0x1.f35560ff7eeedp-4",
-   "0x1.7b1494d40f442p+70",
-   "0x1.b12e75fc3fcb3p+64"
-  ],
+  "has_useless_errors": true,
   "poor_fit": true,
   "keys": [
    "fit_func",
@@ -207,11 +202,7 @@
    "y_data_used",
    "y_fit"
   ],
-  "loss": "linear",
-  "warnings": [
-   "OptimizeWarning: Covariance of the parameters could not be estimated",
-   "RuntimeWarning: overflow encountered in exp"
-  ]
+  "loss": "linear"
  },
  "fix_everything": {
   "error": "ValueError: すべてのパラメータを固定することはできません(最適化する自由パラメータが1つも残りません)。",

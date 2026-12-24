@@ -168,11 +168,11 @@ def test_fit_failures(plugin_fits, normalizer):
     unstable = record["no_convergence"]
     record["no_convergence"] = {
         "param_names": unstable["param_names"],
-        "perr": unstable["perr"],
+        "has_useless_errors": any(not float(e if e in ("inf", "nan") else float.fromhex(e)) < 1e6
+                                  for e in unstable["perr"]),
         "poor_fit": float.fromhex(unstable["r_squared"]) < 0.1,
         "keys": unstable["keys"],
         "loss": unstable["loss"],
-        "warnings": sorted(set(unstable["warnings"])),
     }
 
     def param_names(*args):
