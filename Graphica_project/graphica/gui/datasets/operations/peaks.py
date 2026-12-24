@@ -6,6 +6,7 @@ import pandas as pd
 
 from graphica.core.analysis import assign_peak_label_levels, calculate_peak_quantification, calculate_peaks
 from graphica.core.dataset import Dataset
+from graphica.core.i18n import tr
 from graphica.gui.datasets.operations.runner import Operation
 from graphica.gui.dialogs import PeakSettingsDialog, ResultDialog
 
@@ -13,6 +14,11 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_PEAK_TYPE = "上に凸 (Peaks)"
 PEAK_RESULT_WINDOW = "peaks"
+OVERLAP_NOTE = (
+    "* 隣のピークと重なっています。面積は、隣との谷で縦に区切った値です。\n"
+    "  幅は実際より狭く出ることがあります。1本ずつ正しく分けるには、\n"
+    "  「多峰フィット」を使ってください(初期値はピーク検出から入れられます)。\n"
+)
 
 
 def _ask_settings(op, dataset, **options):
@@ -43,7 +49,7 @@ def find_peaks(op):
     quant = _detect(op, lambda: calculate_peak_quantification(source.x_data, source.y_data, peak_type, settings))
 
     peak_x, peak_y = quant['peak_x'], quant['peak_y']
-    fwhm, area, centroid = quant['fwhm'], quant['area'], quant['centroid']
+    fwhm, area, centroid, overlapped = quant['fwhm'], quant['area'], quant['centroid'], quant['overlapped']
     if len(peak_x) == 0:
         op.stop_with_information(f"指定された条件で {peak_type} は見つかりませんでした。")
 
@@ -64,12 +70,15 @@ def find_peaks(op):
         "  X座標\t\tY座標\t\tFWHM\t\t面積\t\t重心X\n" + "-" * 70 + "\n"
     )
     for i in order:
-        text += (f"  {peak_x[i]:.4g}\t\t{peak_y[i]:.4g}\t\t{fwhm[i]:.4g}"
+        text += (f"{'*' if overlapped[i] else ' '} {peak_x[i]:.4g}\t\t{peak_y[i]:.4g}\t\t{fwhm[i]:.4g}"
                  f"\t\t{area[i]:.4g}\t\t{centroid[i]:.4g}\n")
     table = pd.DataFrame({
         'X座標': peak_x[order], 'Y座標': peak_y[order], 'FWHM': fwhm[order],
         '面積': area[order], '重心X': centroid[order],
     })
+    if overlapped.any():
+        text += "\n" + tr(OVERLAP_NOTE)
+        table[tr("重なり")] = np.where(overlapped[order], "*", "")
     op.show_result_window(PEAK_RESULT_WINDOW, lambda: ResultDialog("ピーク検出完了", text, op.parent, csv_data=table))
 
 
