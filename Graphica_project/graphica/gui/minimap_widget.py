@@ -11,7 +11,9 @@ from matplotlib.widgets import SpanSelector
 from PySide6.QtCore import Signal
 
 from graphica.core.analysis import calculate_lttb_downsample
+from graphica.core.axis_settings import axis_inverted
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE
+from graphica.core.plugin_api import get_plugin_api
 from graphica.gui import theme
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,26 @@ def minimap_colors(dark_mode):
     """(図の地, 軸の地, 線と選択範囲) の色。地はカードの面、軸の地は一段くぼんだ面、線と選択範囲はテーマカラー。"""
     tokens = theme.tokens_for(dark_mode, theme.current_theme_color())
     return tokens['surface'], tokens['surface_2'], tokens['accent']
+
+
+def overview_x_inverted(datasets, all_plot_settings):
+    """全体図の X を大きい方から並べるか。全部のサブプロットのデータを重ねるので、描いているサブプロットがすべて反転のときだけ。"""
+    targets = {ds.subplot_target for ds in datasets if _is_drawn(ds)}
+    settings = [all_plot_settings[i] for i in targets if i < len(all_plot_settings)]
+    return bool(settings) and all(axis_inverted(s, 'x') for s in settings)
+
+
+def _is_drawn(ds):
+    """隠した系列はメインと同じく出さない。2D マップの x/y は測定点の列で、線にすると意味が無いので出さない。"""
+    return getattr(ds, 'visible', True) and getattr(ds, 'data_kind', '1d') != '2d_grid'
+
+
+def _drawn_as_points(plot_type):
+    """点で描く種類か。プラグインの種類はピークの一覧などで、線にすると無い線が見えるので点にする。"""
+    if plot_type in MINIMAP_POINT_PLOT_TYPES:
+        return True
+    api = get_plugin_api()
+    return api is not None and api.get_plot_type(plot_type) is not None
 
 
 class MinimapWidget(FigureCanvas):
@@ -106,7 +128,13 @@ class MinimapWidget(FigureCanvas):
         return x[idx], y[idx]
 
 
-    def refresh(self, datasets, dark_mode=False):
+    def set_x_inverted(self, inverted):
+        """向きだけを変える(データは描き直さない)。"""
+        if self.ax.xaxis_inverted() != inverted:
+            self.ax.xaxis.set_inverted(inverted)
+            self.draw_idle()
+
+    def refresh(self, datasets, dark_mode=False, x_inverted=False):
         """各データセットの X/Y を薄い線か点で重ねるだけの簡単な全体図にする。"""
         self.dark_mode = dark_mode
         self.ax.cla()
@@ -116,11 +144,7 @@ class MinimapWidget(FigureCanvas):
         line_color = minimap_colors(dark_mode)[2]
         has_data = False
         for ds in datasets:
-            # メインと同じく隠した系列は出さない
-            if not getattr(ds, 'visible', True):
-                continue
-            # 2D マップの x/y は測定点の列なので、線にすると意味が無い。描かない
-            if getattr(ds, 'data_kind', '1d') == '2d_grid':
+            if not _is_drawn(ds):
                 continue
             try:
                 x = ds.x_data
@@ -132,7 +156,7 @@ class MinimapWidget(FigureCanvas):
                 continue
             try:
                 x, y = self._downsample_for_overview(x, y)
-                if getattr(ds, 'plot_type', 'Line') in MINIMAP_POINT_PLOT_TYPES:
+                if _drawn_as_points(getattr(ds, 'plot_type', 'Line')):
                     # 点の種類は点で描く(線にするとピーク検出の結果がピーク同士を結ぶ線になる)
                     self.ax.plot(x, y, linestyle='None', marker='o', markersize=1.8,
                                  color=line_color, alpha=0.8)
@@ -146,6 +170,7 @@ class MinimapWidget(FigureCanvas):
         if has_data:
             self.ax.relim()
             self.ax.autoscale_view()
+        self.ax.xaxis.set_inverted(x_inverted)
 
         self._create_span_selector()
         self.draw_idle()
