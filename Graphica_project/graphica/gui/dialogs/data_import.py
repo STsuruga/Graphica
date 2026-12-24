@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 from PySide6.QtCore import Qt, Signal
-from graphica.core import date_reading
+from graphica.core import date_reading, number_reading
 from graphica.core.dataset import column_key
 from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
@@ -33,6 +33,10 @@ logger = logging.getLogger(__name__)
 
 # 列名の入力欄の最小の幅(px)。数値の列は見出しが狭い
 COLUMN_NAME_EDITOR_MIN_WIDTH = 120
+
+
+def _is_text_column(df, name):
+    return name in df.columns and df[name].dtype == object and any(isinstance(value, str) for value in df[name])
 
 
 def _mixes_text_and_other_values(column):
@@ -126,6 +130,8 @@ class ColumnPreviewDialog(QDialog):
         # 自動で読んだ日付の列のうち、月と日の順番がはっきりしないもの {元の列名: DateReading}
         self._unclear_dates = {}
         self._type_notes = []
+        # 列名ごとの、文字の列だという注意
+        self._text_column_notes = {}
         self._date_order_chosen = False
         # 左端にある、見出しの無い列の数。X/Y の初めの選択では飛ばす
         self._leading_unnamed_columns = 0
@@ -276,12 +282,16 @@ class ColumnPreviewDialog(QDialog):
             pasted_form.addRow("ヘッダー行", self.pasted_header_row_spinbox)
             self._add_unnamed_columns_row(pasted_form)
             layout.addLayout(pasted_form)
+            self.check_types_button = QPushButton("列の型を確認...")
+            self.check_types_button.clicked.connect(self._on_check_column_types)
+            layout.addWidget(self.check_types_button)
         else:
             self.pasted_header_row_spinbox = None
 
-        date_form = QFormLayout()
-        self._add_date_order_row(date_form)
-        layout.addLayout(date_form)
+        choice_form = QFormLayout()
+        self._add_date_order_row(choice_form)
+        self._add_number_style_row(choice_form)
+        layout.addLayout(choice_form)
 
         self.info_label = QLabel()
         self.info_label.setWordWrap(True)
@@ -307,6 +317,7 @@ class ColumnPreviewDialog(QDialog):
         form.addRow("X軸の列", self.x_col_combo)
         form.addRow("Y軸の列", self.y_col_combo)
         layout.addLayout(form)
+        self.y_col_combo.currentIndexChanged.connect(self._show_notes)
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                     QDialogButtonBox.StandardButton.Cancel)
@@ -323,6 +334,7 @@ class ColumnPreviewDialog(QDialog):
         else:
             if pasted_text is not None:
                 self._check_pasted_alignment()
+            self._apply_type_overrides()
             self._rebuild_preview_table()
 
     def _add_unnamed_columns_row(self, form):
@@ -349,6 +361,23 @@ class ColumnPreviewDialog(QDialog):
         form.addRow(self.date_order_label, self.date_order_combo)
         self.date_order_label.hide()
         self.date_order_combo.hide()
+
+    def _add_number_style_row(self, form):
+        """「1,234」や「0,50」のように、数値が文字のまま読まれた列があるときだけ見せる欄。"""
+        self.number_style_label = QLabel("数値の書き方")
+        self.number_style_combo = QComboBox()
+        self.number_style_combo.addItem(tr("文字のまま"), None)
+        self.number_style_combo.addItem(tr("1,234.5(コンマは桁区切り)"), number_reading.COMMA_THOUSANDS)
+        self.number_style_combo.addItem(tr("1.234,5(コンマは小数点)"), number_reading.COMMA_DECIMAL)
+        self.number_style_combo.setToolTip("「1,234」や「0,50」のコンマが、桁区切りか小数点かを選びます")
+        self.number_style_combo.activated.connect(self._on_number_style_chosen)
+        form.addRow(self.number_style_label, self.number_style_combo)
+        self.number_style_label.hide()
+        self.number_style_combo.hide()
+
+    def _on_number_style_chosen(self, _index):
+        self._apply_type_overrides()
+        self._rebuild_preview_table()
 
     def _on_date_order_chosen(self, _index):
         self._date_order_chosen = True
@@ -561,18 +590,29 @@ class ColumnPreviewDialog(QDialog):
         df = self._read_df.copy(deep=False)
         df.columns = names
         self._type_notes = []
+        self._text_column_notes = {}
         unclear = {}
+        style = self.number_style_combo.currentData()
+        has_styled_numbers = changed = False
         for index, (name, original) in enumerate(zip(names, self._read_columns)):
             override = self.type_overrides.get(name)
+            values = self._read_df.iloc[:, index]
+            found = number_reading.inspect(values) if original not in self._unclear_dates else None
+            has_styled_numbers |= found is not None and bool(found.styles)
             if override is None:
                 if original in self._unclear_dates:
                     unclear[name] = self._unclear_dates[original]
+                elif found is not None:
+                    if found.kind == number_reading.STYLED and style in found.styles:
+                        df.isetitem(index, number_reading.as_numbers(values, style))
+                        changed = True
+                    else:
+                        self._text_column_notes[name] = number_reading.note(name, found)
                 continue
-            values = self._read_df.iloc[:, index]
             texts, dates = self._date_columns.get(original, (values, values))
             try:
                 if override == "数値":
-                    converted = pd.to_numeric(texts, errors='coerce')
+                    converted = number_reading.as_numbers(texts, style)
                 elif override == "文字列":
                     converted = texts.astype(str)
                 elif pd.api.types.is_datetime64_any_dtype(dates):
@@ -587,10 +627,13 @@ class ColumnPreviewDialog(QDialog):
                 logger.warning("列「%s」の型変換(%s)に失敗しました: %s", name, override, e)
                 continue
             df.isetitem(index, converted)
+            changed = True
             if override != "文字列":
                 self._note_unreadable_values(name, override, texts, converted)
-        self.current_df = df
+        self.current_df = df if changed or names != self._read_columns else self._read_df
         self._note_unclear_dates(unclear)
+        self.number_style_label.setVisible(has_styled_numbers)
+        self.number_style_combo.setVisible(has_styled_numbers)
 
     def _note_unreadable_values(self, name, kind, texts, converted):
         lost = texts[texts.notna() & (texts.astype(str).str.strip() != "") & converted.isna()]
@@ -627,9 +670,6 @@ class ColumnPreviewDialog(QDialog):
             lines.append(tr("1行目がすべて数値なので、見出しの行が無いデータとして読み込みました。\n"
                             "1行目を列名にするときは、「ヘッダー行」を 1 にしてください。"))
         self.info_label.setText("\n".join(lines))
-        notes = self._alignment_notes + self._type_notes
-        self.alignment_label.setText("\n".join(notes))
-        self.alignment_label.setVisible(bool(notes))
 
         preview_row_count = min(len(df), 20)
         self.table.clear()
@@ -663,6 +703,15 @@ class ColumnPreviewDialog(QDialog):
             self.y_col_combo.setCurrentIndex(first + 1)
         self.x_col_combo.blockSignals(False)
         self.y_col_combo.blockSignals(False)
+        self._show_notes()
+
+    def _show_notes(self, *_args):
+        notes = [*self._alignment_notes, *self._type_notes, *self._text_column_notes.values()]
+        y_col = self.y_col_combo.currentText()
+        if y_col not in self._text_column_notes and _is_text_column(self.current_df, y_col):
+            notes.append(tr("Y軸の「{column}」は文字の列なので、値ではなく項目として並びます。").format(column=y_col))
+        self.alignment_label.setText("\n".join(notes))
+        self.alignment_label.setVisible(bool(notes))
 
     def _start_editing_column_name(self, index):
         self._finish_editing_column_name(True)
@@ -749,6 +798,8 @@ class ColumnPreviewDialog(QDialog):
                 settings["unnamed_columns"] = self.unnamed_columns_combo.currentData()
         if not self.date_order_combo.isHidden() and self.date_order_combo.currentData() != date_reading.MONTH_FIRST:
             settings["date_order"] = self.date_order_combo.currentData()
+        if not self.number_style_combo.isHidden() and self.number_style_combo.currentData() is not None:
+            settings["number_style"] = self.number_style_combo.currentData()
         names = {original: column_key(name)
                  for original, name in zip(self._read_columns, self.current_df.columns)
                  if column_key(name) != original}

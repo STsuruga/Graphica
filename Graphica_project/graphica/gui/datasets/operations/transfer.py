@@ -8,6 +8,7 @@ import uuid
 import pandas as pd
 from PySide6.QtWidgets import QApplication
 
+from graphica.core import number_reading
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
@@ -172,6 +173,7 @@ def read_source_table(dataset, settings):
     if dataset.source_sheet:
         df = read_excel_sheet(dataset.source_file, sheet_name=dataset.source_sheet,
                               header_row=settings.get("header_row"))
+        df = number_reading.convert_columns(df, settings.get("number_style"))
         rename_columns(df, settings.get("column_names"))
     else:
         df = read_data_file(dataset.source_file, settings)

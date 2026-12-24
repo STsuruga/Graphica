@@ -7,7 +7,7 @@ import re
 
 import pandas as pd
 
-from graphica.core import date_reading
+from graphica.core import date_reading, number_reading
 from graphica.core.dataset import column_key
 from graphica.gui import column_alignment
 
@@ -82,7 +82,7 @@ def detect_header_row(read):
     first_row = list(head.iloc[0])
     while first_row and first_row[-1] == "":  # 行末の区切り文字
         first_row.pop()
-    if not first_row or not all(_is_number_text(value) for value in first_row):
+    if not first_row or not all(_is_number_text(value) or number_reading.is_number_text(value) for value in first_row):
         return 1
     return NO_HEADER_ROW
 
@@ -238,10 +238,28 @@ def detect_csv_encoding(file_path):
     )
 
 
+def _is_decimal_comma_row(fields):
+    """「0,50」のような、小数点がコンマの数値だけの行。"""
+    return any(',' in field for field in fields) and all(
+        number_reading.is_number_text(field) for field in fields if field.strip())
+
+
+def _separates_decimal_commas(lines, delimiter):
+    """「0,50;1,25」のような行では、Sniffer がコンマを区切りとみなすことがある。"""
+    rows = [line.split(delimiter) for line in lines if line.strip()]
+    split = [fields for fields in rows if len(fields) > 1]
+    decimal = sum(_is_decimal_comma_row(fields) for fields in split)
+    # 見出しと、欠測などの行が混ざっていてもよい
+    return decimal >= 1 and len(split) * 2 > len(rows) and decimal * 2 >= len(split)
+
+
 def _sniff_delimiter_from_text(sample_text):
     """カンマ・タブ・セミコロン・空白のどれかを推測する。判定できなければカンマ。"""
     if not sample_text.strip():
         return ','
+    for delimiter in '\t;':
+        if _separates_decimal_commas(sample_text.splitlines(), delimiter):
+            return delimiter
     try:
         dialect = csv.Sniffer().sniff(sample_text, delimiters=',\t; ')
         return dialect.delimiter
@@ -296,7 +314,8 @@ def _split_numeric_row(line, delimiter):
         return None
     try:
         for field in fields:
-            float(field)
+            if not number_reading.is_number_text(field):
+                float(field)
     except ValueError:
         return None
     return fields
@@ -350,7 +369,9 @@ def read_numeric_table(file_path, encoding):
 
 
 def has_numeric_column(df):
-    return any(pd.api.types.is_numeric_dtype(df[column]) for column in df.columns)
+    """「1,234」や「0,50」のように、文字のまま読まれた数値だけの列も数える。"""
+    return any(pd.api.types.is_numeric_dtype(df[column]) for column in df.columns) or any(
+        number_reading.is_number_column(df[column]) for column in df.columns)
 
 
 # 年(4 桁の数字)を含む値だけを日付とみなす。"12:30" のような時刻だけの文字は、読んだ日の日付が補われてしまう
@@ -445,6 +466,7 @@ def read_data_file(file_path, settings=None):
                 last_error = e
                 continue
             df = parse_date_columns(df, settings.get("date_order", date_reading.MONTH_FIRST))
+            df = number_reading.convert_columns(df, settings.get("number_style"))
             return rename_columns(df, settings.get("column_names"))
         raise ValueError(
             f"テキストファイルの文字コードを判定できませんでした "
@@ -452,6 +474,7 @@ def read_data_file(file_path, settings=None):
         )
     elif is_excel_file(file_path):
         df = read_excel_sheet(file_path, header_row=settings.get("header_row"))
+        df = number_reading.convert_columns(df, settings.get("number_style"))
         return rename_columns(df, settings.get("column_names"))
     else:
         raise ValueError(f"未対応のファイル形式です: {ext}")

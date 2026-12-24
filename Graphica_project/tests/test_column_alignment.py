@@ -148,6 +148,6 @@ def test_pasted_text():
 
 def test_an_even_table_has_no_note(tmp_path):
     dialog = _preview(_write(tmp_path, 'x,"y, z"\n1,"a, b"\n2,"c\nd"\n'))
-    assert dialog.alignment_label.isHidden()
+    assert dialog.alignment_label.text() == "Y軸の「y, z」は文字の列なので、値ではなく項目として並びます。"
     assert dialog.unnamed_columns_combo.isHidden()
     assert dialog.get_dataframe()["y, z"].tolist() == ["a, b", "c\nd"]
