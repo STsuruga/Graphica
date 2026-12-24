@@ -18,7 +18,7 @@ from graphica.core.atomic_write import write_csv_atomically
 from graphica.core.cell_value import parse_cell_text
 from graphica.core.commands import (EditCellCommand, AddRowCommand, DeleteRowsCommand,
                            AddColumnCommand, DeleteColumnCommand, SetMaskedRowsCommand,
-                           RenameColumnCommand)
+                           RenameColumnCommand, SetColumnsCommand)
 from graphica.core.i18n import tr
 from graphica.core.safe_eval import safe_eval_column_formula
 from graphica.gui.dialogs import (ColumnCalculatorDialog, ReplicateErrorDialog, ColumnStringOpsDialog,
@@ -444,8 +444,6 @@ class DataEditorDialog(QDialog):
 
 
     def _on_calculate_column(self):
-        """列の計算。Undo できない。"""
-
         dialog = ColumnCalculatorDialog(self.dataset.df.columns.tolist(), self)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
@@ -456,15 +454,9 @@ class DataEditorDialog(QDialog):
                 return
 
             try:
-                self.dataset.df[output_col] = safe_eval_column_formula(self.dataset.df, formula)
-                self.dataset.invalidate_visible_df_cache()
-
+                self.undo_stack.push(SetColumnsCommand(
+                    self.dataset, {output_col: safe_eval_column_formula(self.dataset.df, formula)}, "列の計算"))
                 logger.info("計算完了: %s = %s", output_col, formula)
-                
-                self._reset_view()
-                
-                self.dataChanged.emit() 
-                
             except Exception as e:
                 logger.exception("計算エラー")
                 notify.critical(self, "計算エラー", 
@@ -472,7 +464,7 @@ class DataEditorDialog(QDialog):
                                      "列名 (A, B など) や関数 (log(A) など) が正しいか確認してください。")
     
     def _on_calculate_replicate_error(self):
-        """反復測定の列から行ごとの平均と誤差(SD / SEM / 95%CI)を2つの列として足す。Undo できない。"""
+        """反復測定の列から行ごとの平均と誤差(SD / SEM / 95%CI)を2つの列として足す。"""
         dialog = ReplicateErrorDialog(self.dataset.df.columns.tolist(), self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
@@ -512,24 +504,19 @@ class DataEditorDialog(QDialog):
                 t_crit = pd.Series(scipy_stats.t.ppf(0.975, dof), index=dof.index)
                 error = t_crit * std / np.sqrt(n)
 
-            self.dataset.df[mean_col_name] = mean
-            self.dataset.df[error_col_name] = error
-            self.dataset.invalidate_visible_df_cache()
-
+            self.undo_stack.push(SetColumnsCommand(
+                self.dataset, {mean_col_name: mean, error_col_name: error}, "反復測定の誤差の計算"))
             logger.info(
                 "誤差自動計算完了: %s, %s (元列: %s, 統計量: %s)",
                 mean_col_name, error_col_name, selected_cols, stat_type
             )
-
-            self._reset_view()
-            self.dataChanged.emit()
 
         except Exception as e:
             logger.exception("誤差自動計算エラー")
             notify.critical(self, "計算エラー", f"誤差の計算に失敗しました:\n{e}")
 
     def _on_column_string_ops(self):
-        """列の分割・結合・数値の抽出。結果は新しい列に入れる(既存の列は上書きしない)。Undo できない。"""
+        """列の分割・結合・数値の抽出。結果は新しい列に入れる(既存の列は上書きしない)。"""
         dialog = ColumnStringOpsDialog(self.dataset.df.columns.tolist(), self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
@@ -554,9 +541,8 @@ class DataEditorDialog(QDialog):
                 while name in self.dataset.df.columns or name in new_names:
                     name = f"{name}_2"
                 new_names.append(name)
-            for name, col_idx in zip(new_names, split_result.columns):
-                self.dataset.df[name] = split_result[col_idx]
-            self.dataset.invalidate_visible_df_cache()
+            self.undo_stack.push(SetColumnsCommand(self.dataset, {
+                name: split_result[col_idx] for name, col_idx in zip(new_names, split_result.columns)}, "列の分割"))
             logger.info("列の分割完了: %s -> %s (区切り文字: %r)", source_col, new_names, delimiter)
 
         elif mode == ColumnStringOpsDialog.MODE_MERGE:
@@ -578,8 +564,7 @@ class DataEditorDialog(QDialog):
                 logger.exception("列の結合エラー")
                 notify.critical(self, "列の結合エラー", f"結合に失敗しました:\n{e}")
                 return
-            self.dataset.df[output_col] = merged
-            self.dataset.invalidate_visible_df_cache()
+            self.undo_stack.push(SetColumnsCommand(self.dataset, {output_col: merged}, "列の結合"))
             logger.info("列の結合完了: %s -> %s (区切り文字: %r)", selected_cols, output_col, separator)
 
         else:
@@ -600,12 +585,8 @@ class DataEditorDialog(QDialog):
                 logger.exception("数値抽出エラー")
                 notify.critical(self, "数値抽出エラー", f"正規表現が不正です:\n{e}")
                 return
-            self.dataset.df[output_col] = values
-            self.dataset.invalidate_visible_df_cache()
+            self.undo_stack.push(SetColumnsCommand(self.dataset, {output_col: values}, "数値の抽出"))
             logger.info("数値抽出完了: %s -> %s (パターン: %r)", source_col, output_col, pattern)
-
-        self._reset_view()
-        self.dataChanged.emit()
 
     def _on_toggle_column_visibility(self):
         """チェックを外した列を隠す(表示だけ)。"""

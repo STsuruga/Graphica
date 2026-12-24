@@ -38,8 +38,10 @@
   },
   "current": "A",
   "undo": {
-   "texts": [],
-   "index": 0
+   "texts": [
+    "バッチ列計算"
+   ],
+   "index": 1
   },
   "status": "",
   "datasets": [
@@ -370,5 +372,72 @@
   ],
   "windows": []
  },
- "clipboard": ""
+ "clipboard": "",
+ "after_undo_all": {
+  "draw_order": [
+   "A",
+   "文字のX"
+  ],
+  "tree": [
+   {
+    "text": "A",
+    "checked": "Unchecked",
+    "hidden": false,
+    "selected": true
+   },
+   {
+    "text": "文字のX",
+    "checked": "Unchecked",
+    "hidden": false,
+    "selected": true
+   }
+  ],
+  "group_tree": {
+   "": [
+    "A",
+    "文字のX"
+   ]
+  },
+  "current": "A",
+  "undo": {
+   "texts": [
+    "バッチ列計算"
+   ],
+   "index": 0
+  }
+ },
+ "after_redo_all": {
+  "draw_order": [
+   "A",
+   "文字のX"
+  ],
+  "tree": [
+   {
+    "text": "A",
+    "checked": "Unchecked",
+    "hidden": false,
+    "selected": true
+   },
+   {
+    "text": "文字のX",
+    "checked": "Unchecked",
+    "hidden": false,
+    "selected": true
+   }
+  ],
+  "group_tree": {
+   "": [
+    "A",
+    "文字のX"
+   ]
+  },
+  "current": "A",
+  "undo": {
+   "texts": [
+    "バッチ列計算"
+   ],
+   "index": 1
+  }
+ },
+ "undo_modals": []
 }

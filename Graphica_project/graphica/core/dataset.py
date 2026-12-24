@@ -346,7 +346,7 @@ class Dataset:
         return col_name in (self.x_col_name, self.y_col_name, self.x_err_col_name, self.y_err_col_name)
 
     def replace_column(self, col_name: str, column_data: pd.Series) -> None:
-        """列の値を型ごと入れ替える(列の型が変わった編集の取り消し用)。"""
+        """列の値を型ごと入れ替える。無い列なら末尾に足す。"""
         self.df[col_name] = column_data
         self.invalidate_visible_df_cache()
 

@@ -414,7 +414,7 @@ def detect_outliers(op):
 
 
 def batch_column_calculate(op):
-    """選んだデータセットすべてに同じ計算式で列を足す。データエディタの列計算と同じく Undo の対象ではない。"""
+    """選んだデータセットすべてに同じ計算式で列を足す。1回の「元に戻す」で全部戻る。"""
     selected = op.selected_datasets(at_least=2, message="2つ以上のデータセットを選択してください。")
 
     # 式の候補には、選んだデータセットすべてにある列だけを出す
@@ -427,19 +427,19 @@ def batch_column_calculate(op):
     if not output_col or not formula:
         op.stop_with_warning("出力列または計算式が空です。", title="入力エラー")
 
-    succeeded, failed = [], []
+    commands, failed = [], []
     for dataset in selected:
         try:
-            dataset.df[output_col] = safe_eval_column_formula(dataset.df, formula)
-            dataset.invalidate_visible_df_cache()
-            succeeded.append(dataset.name)
+            commands.append(op.host.columns_command(
+                dataset, {output_col: safe_eval_column_formula(dataset.df, formula)}, op.title))
         except Exception as e:
             failed.append(f"{dataset.name}: {e}")
+    if commands:
+        with op.host.batched_undo_group(op.title):
+            for command in commands:
+                op.host.undo_stack.push(command)
 
-    op.host.refresh_ui_state()
-    op.host.redraw()
-
-    message = f"{len(succeeded)}件のデータセットに適用しました。"
+    message = f"{len(commands)}件のデータセットに適用しました。"
     if failed:
         message += "\n\n失敗:\n" + "\n".join(failed)
     op.information(message)
