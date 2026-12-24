@@ -37,7 +37,6 @@ def _quantify(x, y, **settings):
 
 # --- ピークの幅・面積・重心 (V-31) ---
 
-@_broken("V-31")
 @pytest.mark.parametrize("order", ["descending", "shuffled"])
 def test_peak_values_do_not_depend_on_the_order_of_the_rows(order):
     x = np.linspace(0, 10, 1001)
@@ -49,7 +48,6 @@ def test_peak_values_do_not_depend_on_the_order_of_the_rows(order):
     np.testing.assert_allclose(result["centroid"], [5], rtol=1e-3)
 
 
-@_broken("V-31")
 def test_peaks_of_a_sweep_that_comes_back_are_measured_on_both_ways():
     y = np.concatenate([_gauss(SWEEP[OUT], 0.2, 1, 0.1), _gauss(SWEEP[BACK], -0.1, 2, 0.1)])
     result = _quantify(SWEEP, y, prominence=0.3)

@@ -254,7 +254,6 @@ def test_a_format_template_keeps_the_data_visible_and_the_labels(make_window, mo
 
 # --- 行の並びや X の単位を変えても、結果は対応する値になる ---
 
-@_broken("V-31")
 def test_peak_quantification_does_not_depend_on_the_row_order():
     settings = {"height": 0.5, "distance_x": 0.01, "prominence": None}
     ascending = calculate_peak_quantification(X, _peak(5), "上に凸 (Peaks)", settings)
