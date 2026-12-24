@@ -13,11 +13,14 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-12-24): v2.9.0 を公開した(macOS 版は後から足す)
+## 現在地(2026-12-24): v2.9.0 を公開した
 
 - ユーザーが、信頼性の見直しの第1弾を第2弾より先に公開すると決めた。中身は第1弾(PR #184〜#193)と「用紙に置いて確認」(PR #182)。
-- PyPI と GitHub Releases(Windows のインストーラーと zip)に公開済み。Mac の CI が順番待ちなので、`Graphica-macos.zip` は通りしだい足す
-  (リリースノートの「macOS 版は準備中」も消す)。今後も Mac が詰まったら Windows 版を先に出す(`RELEASE_CHECKLIST.md`)。
+- PyPI と GitHub Releases(Windows のインストーラーと zip、macOS の zip)に公開済み。Windows 版を先に出し、macOS 版は後から足した
+  (`RELEASE_CHECKLIST.md`)。
+- **開発中のマージも、Mac が順番待ちなだけなら Windows の合格で進む(ユーザー決定)。** `test-windows` の3件と `install-check` が通り、Mac が
+  まだ走っていないだけのときに限る。Mac は master で区切りごとに確かめ、本物の不合格が出たら次の項目より先に直す。Mac 版の公開は
+  Mac のテストが通ってから。
 - **AI 連携は保留中なので隠して出した**(`gui/ai_link/__init__.py` の `AVAILABLE = False`)。再開の手順は `docs/dev/AI_INTEGRATION_PLAN.md`。
 
 ## 並行(2026-12-24): 信頼性の見直し。第1弾は済み(v2.9.0 に入る)、次は第2弾
