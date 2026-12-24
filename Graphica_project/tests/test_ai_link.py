@@ -149,11 +149,22 @@ def test_one_request_is_one_undo_step(window, tab):
     assert axis(tab, "title") == "題" and ds.color == "#ff0000"
 
 
-def test_undo_keeps_what_the_user_changed_by_hand_afterwards(window, tab):
+def test_undo_takes_back_the_users_later_change_before_the_ais(window, tab):
     change(window, tab, {"title": "AI の題"})
     tab.ui.x_label_text_edit.setText("手で書いた")
     tab.undo_stack.undo()
-    assert (axis(tab, "title"), axis(tab, "x_label")) == ("", "手で書いた")
+    assert (axis(tab, "title"), axis(tab, "x_label")) == ("AI の題", "")
+    tab.undo_stack.undo()
+    assert (axis(tab, "title"), axis(tab, "x_label")) == ("", "")
+
+
+def test_undo_touches_only_what_the_ai_changed(window, tab):
+    """読み込みのときに自動で入る軸ラベルのように、Undo に入らない変更は残る。"""
+    change(window, tab, {"title": "AI の題"})
+    with tab.panels["axis_settings"].without_undo():
+        tab.ui.x_label_text_edit.setText("自動で入った")
+    tab.undo_stack.undo()
+    assert (axis(tab, "title"), axis(tab, "x_label")) == ("", "自動で入った")
 
 
 def test_nothing_changes_when_one_value_is_bad(window, tab):
@@ -194,13 +205,15 @@ def test_choosing_a_legend_place_drops_the_dragged_position(window, tab):
     assert axis(tab, "legend_position") == [0.1, 0.2]
 
 
-def test_undo_after_the_subplot_is_gone_does_not_fail(window, tab):
+def test_undo_after_the_subplot_was_removed(window, tab):
     tab.subplot_cols_spinbox.setValue(2)
     ok(window, tools.CHANGE_LOOK, tab_id=tab.document_id, graphs=[{"graph": 2, "settings": {"title": "右"}}])
     assert tab.project.all_plot_settings[1]["title"] == "右"
     tab.subplot_cols_spinbox.setValue(1)
     tab.undo_stack.undo()
-    assert len(tab.project.all_plot_settings) == 1
+    assert tab.project.all_plot_settings[1]["title"] == "右"
+    tab.undo_stack.undo()
+    assert tab.project.all_plot_settings[1]["title"] == ""
 
 
 def test_ai_can_undo_only_its_own_latest_change(window, tab):
