@@ -23,18 +23,23 @@ OVERLAP_NOTE = (
 )
 
 
+def _x_for_calculation(dataset):
+    """(計算に使う X, 日時の X なら ElapsedTime)。"""
+    elapsed = elapsed_time(dataset.x_data)
+    return (dataset.x_data if elapsed is None else elapsed.values), elapsed
+
+
 def _ask_settings(op, dataset, **options):
-    """点数の確認と設定ダイアログ。(設定, 計算に使う X, 日時の X なら ElapsedTime) を返す。"""
+    """点数の確認と設定ダイアログ。"""
     if len(dataset.x_data) < 3:
         op.stop_with_warning("データ点数が少なすぎます (最低3点必要)。")
-    elapsed = elapsed_time(dataset.x_data)
-    x = dataset.x_data if elapsed is None else elapsed.values
+    x_data, elapsed = _x_for_calculation(dataset)
     if elapsed is not None:
         options["time_unit"] = elapsed.unit_name
-    settings = PeakSettingsDialog.get_peak_settings(op.parent, data=(x, dataset.y_data), **options)
+    settings = PeakSettingsDialog.get_peak_settings(op.parent, data=(x_data, dataset.y_data), **options)
     if settings is None:
         op.stop()
-    return settings, x, elapsed
+    return settings
 
 
 def _detect(op, compute):
@@ -49,7 +54,8 @@ def _detect(op, compute):
 def find_peaks(op):
     """現在のデータセットのピーク(または谷)を探し、位置のデータセットと定量結果の表を出す。"""
     source = op.current_dataset()
-    settings, x_data, elapsed = _ask_settings(op, source)
+    settings = _ask_settings(op, source)
+    x_data, elapsed = _x_for_calculation(source)
     peak_type = settings.get("peak_type", _DEFAULT_PEAK_TYPE)
 
     quant = _detect(op, lambda: calculate_peak_quantification(x_data, source.y_data, peak_type, settings))
@@ -101,7 +107,8 @@ def add_peak_labels(op):
     ずらす幅は軸の高さに対する比率なので、スケールの違うデータでも見た目の間隔がそろう。
     """
     dataset = op.current_dataset()
-    settings, x_data, elapsed = _ask_settings(op, dataset, for_labels=True)
+    settings = _ask_settings(op, dataset, for_labels=True)
+    x_data, elapsed = _x_for_calculation(dataset)
     peak_type = settings.get("peak_type", _DEFAULT_PEAK_TYPE)
 
     peak_x, peak_y = _detect(op, lambda: calculate_peaks(x_data, dataset.y_data, peak_type, settings))
