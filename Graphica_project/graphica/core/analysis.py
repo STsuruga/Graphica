@@ -11,6 +11,7 @@ from scipy.special import wofz
 from scipy.stats import gaussian_kde
 
 from graphica.core.fit_models import RESERVED_FIT_TYPE_NAMES, fit_model_id, resolve_fit_model, resolve_fit_param_names
+from graphica.core.fit_quality import STUCK_AT_START, WORSE_THAN_MEAN, is_stuck_at_start, is_worse_than_mean
 from graphica.core.linear_least_squares import solve_linear_least_squares
 
 CURVE_FIT_MAX_ITERATIONS = 5000
@@ -54,10 +55,10 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
                                    sigma: Any, p0_overrides: dict[str, float] | None, fixed_params: dict[str, float] | None,
                                    bounds: dict[str, tuple[float, float]] | None, fit_type_label: str,
                                    loss: str = 'linear', basis: Callable[[Any], list[Any]] | None = None,
-                                   ) -> tuple[np.ndarray, np.ndarray]:
+                                   ) -> tuple[np.ndarray, np.ndarray, bool]:
     """p0 の上書き・固定・範囲拘束を適用してフィットする。basis があり loss が既定なら、反復せずに直接解く。
 
-    popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。
+    popt と pcov は固定パラメータも含めたフルサイズで返す(固定分の pcov は 0)。最後の値は、出発点から動けずに止まったか。
     """
     if loss not in _ROBUST_LOSS_FUNCTIONS:
         raise ValueError(f"未知の損失関数です(loss): '{loss}' (使用可能: {_ROBUST_LOSS_FUNCTIONS})")
@@ -105,7 +106,7 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
         upper = [bounds.get(params_info[i], (-np.inf, np.inf))[1] for i in free_indices] if bounds else None
         popt_free, pcov_free = solve_linear_least_squares(
             [columns[i] for i in free_indices], remaining, sigma, lower, upper)
-        return _with_fixed_params(popt_free, pcov_free, free_indices, fixed_values)
+        return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), False)
 
     if fixed_indices:
         # curve_fit には自由パラメータだけを渡し、固定値は関数の中で元の位置に挿し込む
@@ -165,7 +166,19 @@ def _run_curve_fit_with_overrides(fit_func: Callable[..., Any], params_info: lis
             f"このモデルに適していない可能性があります。詳細: {e}"
         ) from e
 
-    return _with_fixed_params(popt_free, pcov_free, free_indices, fixed_values)
+    at_limit = None
+    if bounds:
+        low, high = np.asarray(lower, dtype=float), np.asarray(upper, dtype=float)
+        width = 2e-6 * np.where(np.isfinite(high - low), high - low, np.abs(popt_free))
+        at_limit = (popt_free - low <= width) | (high - popt_free <= width)
+    stuck = is_stuck_at_start(fit_func_for_curve_fit, x_data, y_data - fit_func_for_curve_fit(x_data, *popt_free),
+                              p0_for_curve_fit, popt_free, sigma, loss, at_limit)
+    return (*_with_fixed_params(popt_free, pcov_free, free_indices, fixed_values), stuck)
+
+
+def _fit_problem_codes(y_data: Any, residuals: Any, sigma: Any, loss: str, stuck: bool) -> list[str]:
+    codes = [WORSE_THAN_MEAN] if is_worse_than_mean(y_data, residuals, sigma, loss) else []
+    return codes + ([STUCK_AT_START] if stuck else [])
 
 
 def _with_fixed_params(popt_free: Any, pcov_free: Any, free_indices: list[int],
@@ -243,7 +256,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
     fit_func, params_info = model.func, model.param_names
     p0 = model.initial_guess(x_data, y_data)
 
-    popt, pcov = _run_curve_fit_with_overrides(
+    popt, pcov, stuck = _run_curve_fit_with_overrides(
         fit_func, params_info, p0, x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type, loss=loss, basis=model.basis,
     )
@@ -270,6 +283,7 @@ def calculate_curve_fit(x_data: Any, y_data: Any, fit_type: str, custom_formula:
         'y_fit': y_fit,
         'r_squared': r_squared,
         'residuals': residuals,
+        'problems': _fit_problem_codes(y_data, residuals, sigma, loss, stuck),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'loss': loss,
@@ -404,7 +418,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         return total
 
     fit_type_label = f"多峰分離({component_info['label']} x{n_components})"
-    popt, pcov = _run_curve_fit_with_overrides(
+    popt, pcov, stuck = _run_curve_fit_with_overrides(
         fit_func, params_info, p0, x_data, y_data, sigma,
         p0_overrides, fixed_params, bounds, fit_type_label,
     )
@@ -437,6 +451,7 @@ def calculate_multi_peak_fit(x_data: Any, y_data: Any, component_type: str, init
         'y_fit': y_fit,
         'r_squared': r_squared,
         'residuals': residuals,
+        'problems': _fit_problem_codes(y_data, residuals, sigma, 'linear', stuck),
         'x_data_used': x_data,
         'y_data_used': y_data,
         'component_type': component_type,

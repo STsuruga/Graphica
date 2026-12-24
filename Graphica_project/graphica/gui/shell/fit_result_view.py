@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView, QLab
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from graphica.core.fit_models import fit_type_label
+from graphica.core.fit_quality import fit_problems
 from graphica.core.i18n import tr
 from graphica.gui import motion
 
@@ -101,6 +102,11 @@ class FitResultView(QWidget):
         title_row.addWidget(self.title_label)
         title_row.addWidget(self.detail_label, 1)
 
+        self.problem_label = QLabel()
+        self.problem_label.setObjectName("fit_problems")
+        self.problem_label.setWordWrap(True)
+        self.problem_label.hide()
+
         self.table = QTableWidget(0, len(TABLE_COLUMNS))
         self.table.setObjectName("fit_result_table")
         self.table.setHorizontalHeaderLabels([tr(column) for column in TABLE_COLUMNS])
@@ -138,6 +144,7 @@ class FitResultView(QWidget):
         table_layout.setContentsMargins(14, 8, 14, 8)
         table_layout.setSpacing(6)
         table_layout.addLayout(title_row)
+        table_layout.addWidget(self.problem_label)
         table_layout.addWidget(self.table, 1)
         table_layout.addLayout(buttons)
 
@@ -165,6 +172,9 @@ class FitResultView(QWidget):
         self.title_label.setText(fit_title(fit_result))
         points = len(fit_result.get('residuals') or [])
         self.detail_label.setText(tr("{points} 点").format(points=points) if points else "")
+        problems = fit_problems(fit_result)
+        self.problem_label.setText("\n".join(f"⚠ {problem}" for problem in problems))
+        self.problem_label.setVisible(bool(problems))
         self.table.setRowCount(len(rows))
         for row, (name, value, error, fixed) in enumerate(rows):
             value_text, error_text = format_value_and_error(value, None if fixed else error)

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QSizePolicy,
     QSplitter, QSplitterHandle, QStackedWidget, QTableView, QToolButton, QVBoxLayout, QWidget)
 
+from graphica.core.fit_quality import fit_problems
 from graphica.core.i18n import tr
 from graphica.gui import motion, theme
 from graphica.gui.builders.common import _svg_icon
@@ -379,7 +380,9 @@ def refresh_bottom_panel(app, dataset):
         app.fit_info_textedit.setPlainText(fit_text)
     app.fit_result_view.set_result(fit_result)
     r_squared = fit_result.get('r_squared') if fit_result else None
-    if isinstance(r_squared, (int, float)) and r_squared == r_squared:
+    if fit_result and fit_problems(fit_result):
+        app.bottom_panel.set_badge("fit", tr("要確認"), ok=False)
+    elif isinstance(r_squared, (int, float)) and r_squared == r_squared:
         app.bottom_panel.set_badge("fit", f"R² {r_squared:.3f}")
     else:
         app.bottom_panel.set_badge("fit", "")

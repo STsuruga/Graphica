@@ -770,6 +770,18 @@ TRANSLATIONS = {
     "固定": "Fixed",
     "多峰分離 ({kind} × {count})": "Multi-peak ({kind} × {count})",
     "表をコピー": "Copy table",
+    "要確認": "Check",
+    "結果を確認してください。": "Please check this result.",
+    "フィット結果の確認が必要です": "Check the fit result",
+    "結果の確認が必要:": "Results to check:",
+    "平均値の横線を引くよりも、データに合っていません。初期値か式を見直してください。":
+        "This fits the data worse than a horizontal line at the mean. Review the initial values or the formula.",
+    "計算が初期値からほとんど動かずに止まりました。この値は答えではありません。初期値を変えてみてください。":
+        "The calculation stopped almost where it started. These values are not a solution. Try other initial values.",
+    "データの点の数が係数の数と同じなので、誤差を見積もれません。":
+        "There are only as many points as coefficients, so the errors cannot be estimated.",
+    "係数を1つに決められません(誤差が無限大です)。データの範囲か式を見直してください。":
+        "The coefficients cannot be determined (infinite errors). Review the data range or the formula.",
     "タブ区切りでコピー(Excel にそのまま貼れます)": "Copy as tab-separated text (pastes straight into Excel)",
     "値だけコピー": "Copy values",
     "パラメータの値だけを、タブ区切りの1行で": "Only the parameter values, on one tab-separated line",

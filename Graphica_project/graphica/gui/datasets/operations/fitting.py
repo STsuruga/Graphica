@@ -9,6 +9,8 @@ from graphica.core.analysis import (calculate_confidence_band, calculate_curve_f
                                     get_fit_model_id, multi_peak_fit_task)
 from graphica.core.dataset import Dataset
 from graphica.core.fit_models import fit_type_label
+from graphica.core.fit_quality import fit_problems
+from graphica.core.i18n import tr
 from graphica.core.provenance import build_provenance
 from graphica.gui.datasets.operations.runner import Operation
 from graphica.gui.dialogs import FitDialog, MultiPeakFitDialog, ResultDialog
@@ -38,7 +40,13 @@ def build_fit_result_dict(fit_type, custom_formula, fit, weighted, x_range, sour
         'fixed_params': dict(fixed_params) if fixed_params else {},
         'bounds': {k: [float(v[0]), float(v[1])] for k, v in bounds.items()} if bounds else {},
         'loss': loss,
+        **_problems_entry(fit),
     }
+
+
+def _problems_entry(fit):
+    """問題が無ければキーごと入れない(今までのファイルと同じ中身のままにする)。"""
+    return {'problems': list(fit['problems'])} if fit.get('problems') else {}
 
 
 def build_multi_peak_fit_result_dict(fit, source_dataset):
@@ -59,6 +67,7 @@ def build_multi_peak_fit_result_dict(fit, source_dataset):
         'residual_x': [float(v) for v in fit['x_data_used']],
         'source_dataset_id': source_dataset.dataset_id,
         'source_dataset_name': source_dataset.name,
+        **_problems_entry(fit),
     }
 
 
@@ -94,6 +103,18 @@ def _param_lines(param_names, params, errors, fixed_params=None):
     return text
 
 
+def problem_text(fit_result):
+    """結果の文の先頭に置く「確認してください」と理由。問題が無ければ空。"""
+    problems = fit_problems(fit_result)
+    if not problems:
+        return ""
+    return "⚠ " + tr("結果を確認してください。") + "\n" + "".join(f"  ・{problem}\n" for problem in problems) + "\n"
+
+
+def _finished_title(fit_result, title):
+    return tr("フィット結果の確認が必要です") if fit_problems(fit_result) else title
+
+
 def _fit_summary_text(fit_type, custom_formula, param_names, params, param_errors, r_squared,
                       weighted, x_range, fixed_params, bounds, loss):
     fit_label = fit_type if custom_formula is None else f"{fit_type} {custom_formula}"
@@ -121,7 +142,7 @@ def multi_peak_summary_text(component_label, n_components, param_names, params, 
 
 def format_fit_result_text(fit_result):
     """保存済みの fit_result だけから、フィット直後と同じ体裁の結果文を作る(再フィットしない)。"""
-    return _fit_summary_text(
+    return problem_text(fit_result) + _fit_summary_text(
         fit_type_label(fit_result), fit_result.get('custom_formula'),
         fit_result.get('param_names', []), fit_result.get('params', []), fit_result.get('param_errors'),
         fit_result.get('r_squared', float('nan')), fit_result.get('weighted'), fit_result.get('x_range'),
@@ -137,8 +158,9 @@ def _fit_dataset(source, fit, fit_type, custom_formula, sigma, x_range,
         weighted=sigma is not None, x_range=x_range, source_dataset=source,
         p0_overrides=p0_overrides, fixed_params=fixed_params, bounds=bounds, loss=loss,
     )
-    text = _fit_summary_text(fit_type, custom_formula, fit['param_names'], fit['popt'], fit['perr'], fit['r_squared'],
-                             sigma is not None, x_range, fixed_params, bounds, loss)
+    text = problem_text(fit_result) + _fit_summary_text(
+        fit_type, custom_formula, fit['param_names'], fit['popt'], fit['perr'], fit['r_squared'],
+        sigma is not None, x_range, fixed_params, bounds, loss)
     fit_df = pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']})
     applied_band_type = add_band_columns_to_fit_df(fit_df, fit, band_type)
     dataset = Dataset(
@@ -275,7 +297,7 @@ def _on_fit_succeeded(op, source, fit_type, custom_formula, sigma, x_range,
         '値': list(fit['popt']) + [fit['r_squared']],
     })
     # 残差は NaN の除外とフィット範囲の適用後の点なので、x もそれに合わせる
-    _show_result(op, "フィッティング完了", text, csv_data, fit['x_data_used'], fit['residuals'])
+    _show_result(op, _finished_title(dataset.fit_result, "フィッティング完了"), text, csv_data, fit['x_data_used'], fit['residuals'])
 
 
 # --- 一括フィット ---
@@ -322,6 +344,8 @@ def _on_batch_succeeded(op, results, target_folder, progress):
     """キャンセルされたときは、終わった分だけが results に入っている。"""
     _finish_batch_runner(op, progress)
     added = [r['fit_dataset'] for r in results if r['fit_dataset'] is not None]
+    doubtful = [f"{r['source_name']}: {' '.join(fit_problems(r['fit_dataset'].fit_result))}" for r in results
+                if r['fit_dataset'] is not None and fit_problems(r['fit_dataset'].fit_result)]
     succeeded = [r['source_name'] for r in results if r['fit_dataset'] is not None]
     failed = [f"{r['source_name']}: {r['error']}" for r in results
               if r['fit_dataset'] is None and r['error'] is not None]
@@ -329,7 +353,9 @@ def _on_batch_succeeded(op, results, target_folder, progress):
         op.host.add_datasets_to_folder(added, target_folder, op.title)
     if not succeeded and not failed:
         return
-    message = f"{len(succeeded)}件のフィットに成功しました。"
+    message = f"{len(succeeded) - len(doubtful)}件のフィットに成功しました。"
+    if doubtful:
+        message += "\n\n" + tr("結果の確認が必要:") + "\n" + "\n".join(doubtful)
     if failed:
         message += "\n\n失敗:\n" + "\n".join(failed)
     notify.information(op.parent, op.title, message)
@@ -375,9 +401,10 @@ def _on_multi_peak_fit_succeeded(op, source, fit):
     _finish_multi_peak_runner(op)
     popt, param_names, r_squared = fit['popt'], fit['param_names'], fit['r_squared']
     component_label = dict(MultiPeakFitDialog.COMPONENT_TYPES).get(fit['component_type'], fit['component_type'])
-    text = multi_peak_summary_text(component_label, fit['n_components'], param_names, popt, fit['perr'], r_squared)
-
     fit_result = build_multi_peak_fit_result_dict(fit, source_dataset=source)
+    text = problem_text(fit_result) + multi_peak_summary_text(
+        component_label, fit['n_components'], param_names, popt, fit['perr'], r_squared)
+
     op.host.add_derived_dataset(Dataset(
         name=f"MultiPeakFit ({source.name})",
         df=pd.DataFrame({'x_fit': fit['x_fit'], 'y_fit': fit['y_fit']}),
@@ -388,7 +415,7 @@ def _on_multi_peak_fit_succeeded(op, source, fit):
         provenance=build_provenance('multi_peak_fit', fit_result, [source]),
     ), source, op.title)
     csv_data = pd.DataFrame({'パラメータ': list(param_names) + ['R^2'], '値': list(popt) + [r_squared]})
-    _show_result(op, "多峰分離フィット完了", text, csv_data, fit['x_data_used'], fit['residuals'])
+    _show_result(op, _finished_title(fit_result, "多峰分離フィット完了"), text, csv_data, fit['x_data_used'], fit['residuals'])
 
 
 # --- 保存済みのフィット結果 ---
