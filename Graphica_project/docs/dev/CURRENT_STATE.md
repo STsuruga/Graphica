@@ -71,6 +71,10 @@
 - **列の計算を元に戻す**(V-63): `SetColumnsCommand`。列を書き込む操作はすべてこれを通す(df に直接書かない)。
 - **テンプレートは見た目だけ**(V-65): 測定ごとに違う設定は `project_io_mixin.TEMPLATE_CONTENT_AXIS_SETTING_KEYS`。保存する中身は
   変えず、当てるときに分ける。軸の設定を足すときは、この表に入れるかを決める。
+- **軸の設定も Undo に入る**(V-64 の1つめ): `AxisSettingsPanel.record_axis_changes()`。
+- **サブプロットの数と並びも Undo に入る**(V-64 の2つめ): `gui/subplot_layout.py`。減らした分の設定はファイルに保存しない。
+- **テンプレートの適用も Undo に入る**(V-64 の3つめ): 軸の設定とデータセットの見た目を1つの Undo にまとめる
+  (`record_axis_changes(..., dataset_changes=)`)。新しいタブに自動で当たる既定のテンプレートは入れない。
 
 ## 段階5(2026-12-24): 読み間違いを知らせる(V-51〜V-55)
 

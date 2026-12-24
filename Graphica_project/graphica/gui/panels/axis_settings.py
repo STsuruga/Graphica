@@ -2,6 +2,8 @@
 import copy
 import functools
 import logging
+from contextlib import contextmanager
+
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QDialog, QFontDialog, QMessageBox
@@ -9,6 +11,7 @@ from PySide6.QtWidgets import QDialog, QFontDialog, QMessageBox
 from graphica.core.i18n import tr
 from graphica.gui import notify
 from graphica.core.axis_settings import AXIS_SETTING_DEFAULTS, axis_setting
+from graphica.core.commands import EditAxisSettingsCommand
 from graphica.gui import log_axis_notes, theme
 from graphica.gui.axis_bindings import CARRIED_AXIS_KEYS
 from graphica.gui.builders.axis_format_sections import refresh_axis_format_widgets
@@ -17,6 +20,9 @@ from graphica.gui.rendering.appearance import waterfall_x_shift
 from graphica.gui.dialogs import LegendOrderDialog, LabelEditDialog
 
 logger = logging.getLogger(__name__)
+
+# 注釈は専用のコマンドが Undo に積む
+OWN_UNDO_AXIS_KEYS = ('annotations',)
 
 
 # Windows の「Arial Narrow」は matplotlib には family="Arial", stretch="condensed" として登録されていて、
@@ -113,54 +119,32 @@ class AxisSettingsPanel:
 
     def __init__(self, app):
         self._app = app
+        self._records_undo = True
 
     def _on_layout_changed(self):
-            if getattr(self._app.project, 'layout_mode', 'grid') == 'free':
-                return
+        if getattr(self._app.project, 'layout_mode', 'grid') == 'free':
+            return
+        layout = self._app.subplot_layout
+        before = layout.shape()
+        self._app.project.layout_rows = self._app.subplot_rows_spinbox.value()
+        self._app.project.layout_cols = self._app.subplot_cols_spinbox.value()
+        taken = self.refit_to_grid()
+        layout.record(before, "行数・列数の変更", taken)
+        self._app._update_plot()
 
-            # 欄の値を変える間、変更の通知が連鎖しないように
-            self._block_all_signals(True)
-            self.fit_axis_settings_to_grid()
-            self._update_subplot_combos()
-            self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
-
-            self._block_all_signals(False)
-
-            self._app._update_plot()
-
-    def fit_axis_settings_to_grid(self):
-        """軸の設定の数を行数×列数に合わせる。減った分に描いていたデータセットは、最後のサブプロットに移す。"""
-        rows = self._app.subplot_rows_spinbox.value()
-        cols = self._app.subplot_cols_spinbox.value()
-        total_plots = rows * cols
-
-        current_plot_count = len(self._app.project.all_plot_settings)
-
-        if total_plots > current_plot_count:
-            # 増えた分は今の軸の設定をもとにする
-            default_settings = self._gather_settings_from_ui()
-            for _ in range(total_plots - current_plot_count):
-                new_settings = default_settings.copy()
-                # 注釈は引き継がない。浅いコピーなので、空のリストにしないと全部が同じリストを共有する
-                new_settings['annotations'] = []
-                new_settings['legend_order'] = []
-                self._app.project.all_plot_settings.append(new_settings)
-
-        elif total_plots < current_plot_count:
-            self._app.project.all_plot_settings = self._app.project.all_plot_settings[:total_plots]
-
-            # 無くなったサブプロットを描画先にしていたデータセットは、どこにも描かれず
-            # エクスポートにも入らないのに気づけないので、最後のサブプロットに移す
-            for dataset in self._app.project.datasets:
-                if dataset.subplot_target >= total_plots:
-                    dataset.subplot_target = total_plots - 1
-
-        if self._app.project.active_axis_index >= total_plots:
-            self._app.project.active_axis_index = 0
+    def refit_to_grid(self):
+        """サブプロットを行数×列数に合わせて、欄に出し直す。減らした分を返す。"""
+        taken = self._app.subplot_layout.fit_to_grid()
+        # 描画先の欄の選択肢と選択も合わせる
+        self._app.property_panel.update_ui_state()
+        self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[self._app.project.active_axis_index])
+        return taken
 
     def _on_share_axis_changed(self):
+        before = self._app.subplot_layout.shape()
         self._app.project.share_x_axis = self._app.share_x_checkbox.isChecked()
         self._app.project.share_y_axis = self._app.share_y_checkbox.isChecked()
+        self._app.subplot_layout.record(before, "軸の共有の変更")
         self._app._update_plot()
 
     def _on_active_axis_changed(self, index):
@@ -178,11 +162,53 @@ class AxisSettingsPanel:
             log_axis_notes.update_log_axis_notes(self._app)
 
     def _on_axis_setting_changed(self):
-            current_settings = self._gather_settings_from_ui()
+        self._store_axis_settings()
 
-            self._app.project.all_plot_settings[self._app.project.active_axis_index] = current_settings
+    def _store_axis_settings(self, before=None, follows=None):
+        """欄の値を今の軸の設定に入れて描き直し、変わった分を Undo に積む。before は変える前の設定(省くと今入っているもの)。"""
+        settings_list = self._app.project.all_plot_settings
+        index = self._app.project.active_axis_index
+        if before is None:
+            before = settings_list[index]
+        settings_list[index] = self._gather_settings_from_ui()
+        self.record_axis_changes({index: before}, follows=follows)
+        self._app._update_plot_appearance()
 
-            self._app._update_plot_appearance()
+    @contextmanager
+    def without_undo(self):
+        """利用者の操作ではない変更(読み込んだデータに合わせた軸ラベルなど)を Undo に積まない。"""
+        previous, self._records_undo = self._records_undo, False
+        try:
+            yield
+        finally:
+            self._records_undo = previous
+
+    def record_axis_changes(self, before, description="軸の設定の変更", follows=None, dataset_changes=()):
+        """before({軸の番号: 変える前の設定})と今の設定の違いを、1回分の Undo として積む。違いが無ければ積まない。
+        dataset_changes は、一緒に変えたデータセットの (データセット, 元の値, 新しい値)。"""
+        if not self._records_undo:
+            return
+        changes = []
+        for index, old in before.items():
+            new = self._app.project.all_plot_settings[index]
+            keys = [key for key in AXIS_SETTING_DEFAULTS
+                    if key not in OWN_UNDO_AXIS_KEYS and axis_setting(old, key) != axis_setting(new, key)]
+            if keys:
+                changes.append((index, {key: axis_setting(old, key) for key in keys},
+                                {key: axis_setting(new, key) for key in keys}))
+        if not changes and not dataset_changes:
+            return
+        datasets = [dataset for dataset, _old, _new in dataset_changes]
+        indices = [index for index, _old, _new in changes]
+        moved = any('free_rect' in new for _index, _old, new in changes)
+
+        def show():
+            self._app.refresh_after_look_change(datasets, indices)
+            if moved:
+                self._app.redraw()
+                self._app._sync_free_layout_position_controls()
+        self._app.undo_stack.push(EditAxisSettingsCommand(self._app.project, changes, show, description, follows,
+                                                          list(dataset_changes)))
 
     def _update_subplot_combos(self):
             total_plots = len(self._app.project.all_plot_settings)
@@ -253,7 +279,7 @@ class AxisSettingsPanel:
                 self._app.ui.x_min_spinbox, self._app.ui.x_max_spinbox, axis.get_xlim() if axis is not None else None)
 
         # 欄の値を書き換えたので、描き直すだけでなく設定も集め直す
-        self._on_axis_setting_changed()
+        self._store_axis_settings(follows='x_autoscale')
 
     def _on_y_autoscale_changed(self):
         is_autoscale = self._refresh_y_autoscale_enabled_state()
@@ -263,10 +289,10 @@ class AxisSettingsPanel:
             self._seed_min_max_spinboxes(
                 self._app.ui.y_min_spinbox, self._app.ui.y_max_spinbox, axis.get_ylim() if axis is not None else None)
 
-        self._on_axis_setting_changed()
+        self._store_axis_settings(follows='y_autoscale')
 
     def apply_format_to_all_subplots(self):
-        """今のサブプロットのラベル/書式(AXIS_FORMAT_KEYS)を、ほかの全サブプロットに写す。軸の設定は Undo できないので確かめる。"""
+        """今のサブプロットのラベル/書式(AXIS_FORMAT_KEYS)を、ほかの全サブプロットに写す。"""
         settings_list = self._app.project.all_plot_settings
         active = self._app.project.active_axis_index
         others = [index for index in range(len(settings_list)) if index != active]
@@ -275,16 +301,18 @@ class AxisSettingsPanel:
         answer = notify.question(
             self._app, tr("書式を全サブプロットに適用"),
             tr("プロット {number} の書式(フォント・目盛・グリッド・外枠・カラーバー)を、"
-               "ほかの {count} 個のサブプロットに写します。元に戻せません。").format(number=active + 1, count=len(others)),
+               "ほかの {count} 個のサブプロットに写します。").format(number=active + 1, count=len(others)),
             QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel)
         if answer != QMessageBox.StandardButton.Ok:
             return
+        before = {index: dict(settings) for index, settings in enumerate(settings_list)}
         current = self._gather_settings_from_ui()
         settings_list[active] = current
         for index in others:
             for key in AXIS_FORMAT_KEYS:
                 if key in current:
                     settings_list[index][key] = copy.deepcopy(current[key])
+        self.record_axis_changes(before, "書式を全サブプロットに適用")
         self._app._update_plot_appearance()
         self._app.statusBar().showMessage(
             tr("書式を {count} 個のサブプロットに適用しました").format(count=len(others)), 3000)
@@ -543,10 +571,10 @@ class AxisSettingsPanel:
 
     def _on_legend_loc_changed(self, *_args):
         """ドラッグした位置(legend_position)が残っていると選んだ位置が効かないので消す。"""
-        axis_index = self._app.project.active_axis_index
-        if axis_index < len(self._app.project.all_plot_settings):
-            self._app.project.all_plot_settings[axis_index].pop('legend_position', None)
-        self._on_axis_setting_changed()
+        settings = self._app.project.all_plot_settings[self._app.project.active_axis_index]
+        before = dict(settings)
+        settings.pop('legend_position', None)
+        self._store_axis_settings(before)
 
     def _on_legend_drag_release(self, _event):
         """凡例のドラッグは matplotlib 側の button_release_event で確定し、こちらが先に呼ばれうるので、処理の後で読む。"""
@@ -554,8 +582,8 @@ class AxisSettingsPanel:
 
     def _store_dragged_legend_positions(self):
         """凡例がドラッグで置かれていれば、その位置を legend_position に保存する(しないと次の描画で戻る)。どれか変えたら True。"""
-        changed = False
         settings_list = self._app.project.all_plot_settings
+        before = {}
         secondary_axes = getattr(self._app.canvas, 'all_secondary_axes', [])
         for index, ax in enumerate(getattr(self._app.canvas, 'all_axes', [])):
             if index >= len(settings_list):
@@ -568,9 +596,10 @@ class AxisSettingsPanel:
                 continue
             position = [round(float(loc[0]), 4), round(float(loc[1]), 4)]
             if axis_setting(settings_list[index], 'legend_position') != position:
+                before[index] = dict(settings_list[index])
                 settings_list[index]['legend_position'] = position
-                changed = True
-        return changed
+        self.record_axis_changes(before, "凡例の移動")
+        return bool(before)
 
     def _on_edit_legend_order(self):
         """今の軸の凡例の並びをダイアログで決め、legend_order に保存する。"""
@@ -590,7 +619,9 @@ class AxisSettingsPanel:
         dialog = LegendOrderDialog(_order_labels(labels, current_order), self._app)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
+        before = dict(self._app.project.all_plot_settings[axis_index])
         self._app.project.all_plot_settings[axis_index]['legend_order'] = dialog.get_order()
+        self.record_axis_changes({axis_index: before}, "凡例の順序の変更")
         self._app._update_plot()
 
     def _font_props_to_dict(self, qfont: QFont) -> dict:

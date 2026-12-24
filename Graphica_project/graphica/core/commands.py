@@ -1,5 +1,6 @@
 import copy
 import logging
+import time
 from typing import TYPE_CHECKING, Any, Callable
 
 import pandas as pd
@@ -183,7 +184,7 @@ class SetDatasetPropertiesCommand(QUndoCommand):
 
 class ChangeLookCommand(QUndoCommand):
     """複数の軸の設定とデータセットの属性を1回分で変える。渡されたキーだけを書き換え、ほかの設定には触れない
-    (軸の設定は画面からの変更が Undo に入らないので、丸ごと戻すと利用者の変更まで消える)。"""
+    (軸の設定にはほかの操作の値も入っているので、丸ごと戻すとそれまで消える)。"""
     def __init__(self, project: "ProjectModel", axis_changes: list[tuple[int, dict[str, Any], dict[str, Any]]],
                  dataset_changes: "list[tuple[Dataset, dict[str, Any], dict[str, Any]]]",
                  on_applied: Callable[[], Any], description: str) -> None:
@@ -209,6 +210,69 @@ class ChangeLookCommand(QUndoCommand):
 
     def undo(self) -> None:
         self._apply(0)
+
+
+class EditAxisSettingsCommand(ChangeLookCommand):
+    """画面の欄・ドラッグ・テンプレートで変えた軸の設定(と、一緒に変わったデータセットの属性)。値は積む前に入っているので、最初の redo は何もしない。
+
+    同じ欄を続けて変えた分(スピンボックスの連打)と、1つの操作から続けて起きた変更は、1回分にまとめる。
+    """
+    MERGE_SECONDS = 1.0
+    COMMAND_ID = 1
+
+    def __init__(self, project: "ProjectModel", axis_changes: list[tuple[int, dict[str, Any], dict[str, Any]]],
+                 on_applied: Callable[[], Any], description: str, follows: str | None = None,
+                 dataset_changes: "list[tuple[Dataset, dict[str, Any], dict[str, Any]]] | None" = None) -> None:
+        """follows は、このキーを変えた直前のコマンドの続きのとき、そのキーの名前。"""
+        super().__init__(project, copy.deepcopy(axis_changes), dataset_changes or [], on_applied, description)
+        self.follows = follows
+        self.changed_at = time.monotonic()
+        self._pushed = False
+
+    def redo(self) -> None:
+        if self._pushed:
+            super().redo()
+        self._pushed = True
+
+    def id(self) -> int:
+        return self.COMMAND_ID
+
+    def mergeWith(self, other: QUndoCommand) -> bool:
+        if not isinstance(other, EditAxisSettingsCommand) or len(self.axis_changes) != 1 or len(other.axis_changes) != 1:
+            return False
+        if self.dataset_changes or other.dataset_changes:
+            return False
+        (index, old, new), (other_index, other_old, other_new) = self.axis_changes[0], other.axis_changes[0]
+        same_fields = set(other_new) <= set(new) and other.changed_at - self.changed_at < self.MERGE_SECONDS
+        if index != other_index or not (same_fields or other.follows in new):
+            return False
+        old = {**other_old, **old}
+        new = {**new, **other_new}
+        self.axis_changes = [(index, old, new)]
+        self.changed_at = other.changed_at
+        if old == new:
+            self.setObsolete(True)
+        return True
+
+
+class ChangeSubplotLayoutCommand(QUndoCommand):
+    """サブプロットの数と並びを変える。変更は積む前に済んでいるので、最初の redo は何もしない。"""
+    def __init__(self, switch: Callable[[Any, Any], Any], old: Any, new: Any, kept: Any, description: str) -> None:
+        """switch(配置, 取っておいたもの) は配置を切り替え、そのとき減らしたものを返す(GUI 側の仕事)。"""
+        super().__init__(description)
+        self.switch = switch
+        self.old = old
+        self.new = new
+        self.kept = kept
+        self._pushed = False
+
+    def redo(self) -> None:
+        if self._pushed:
+            self.kept = self.switch(self.new, self.kept)
+        self._pushed = True
+
+    def undo(self) -> None:
+        self.kept = self.switch(self.old, self.kept)
 
 
 class SetMaskedRowsCommand(QUndoCommand):
