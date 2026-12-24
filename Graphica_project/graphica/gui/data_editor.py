@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
+from graphica.core.atomic_write import write_csv_atomically
 from graphica.core.commands import (EditCellCommand, AddRowCommand, DeleteRowsCommand,
                            AddColumnCommand, DeleteColumnCommand, SetMaskedRowsCommand,
                            RenameColumnCommand)
@@ -749,8 +750,7 @@ class DataEditorDialog(QDialog):
             return
 
         try:
-            # utf-8-sig でないと Excel で開いたとき日本語が化ける
-            self.dataset.df.to_csv(file_path, index=False, encoding='utf-8-sig')
+            write_csv_atomically(file_path, self.dataset.df)
             
             notify.information(self, "保存完了", f"データをCSVファイルとして保存しました:\n{file_path}")
             
