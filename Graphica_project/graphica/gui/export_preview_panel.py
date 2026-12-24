@@ -6,8 +6,9 @@ import copy
 import io
 import os
 import logging
+from typing import NamedTuple
 
-from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData
+from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                                QLabel, QComboBox, QCheckBox, QDoubleSpinBox, QSpinBox,
@@ -19,8 +20,11 @@ from graphica.gui import dialog_dirs
 from graphica.gui.canvas import MplCanvas
 from graphica.core.plugin_api import get_plugin_api, get_registered_exporters
 from graphica.core.plugin_types import PluginExecutionError
-from graphica.gui.export_settings import project_has_raster_gradient_fill, save_figure
-from graphica.gui.export_size import ExportSizeFields, confirm_output_size, preview_dpi, preview_too_large_text
+from graphica.gui.export_settings import (
+    is_scalable_format, project_has_raster_gradient_fill, save_figure, settle_layout)
+from graphica.gui.export_size import (
+    MIN_PREVIEW_DPI, ExportSizeFields, confirm_output_size, convert_length, preview_dpi, preview_too_large_text)
+from graphica.gui.export_text_sizes import figure_text_sizes
 from graphica.gui.builders.property_sections import build_section
 from graphica.gui.widgets import ComboMirror, SegmentedControl
 
@@ -41,7 +45,11 @@ EXPORT_UNITS = (
     ("ピクセル (px)", "px"), ("インチ (in)", "in"), ("センチメートル (cm)", "cm"), ("ミリメートル (mm)", "mm"),
 )
 MILLIMETRE_UNIT = "ミリメートル (mm)"
+INCH_UNIT = "インチ (in)"
 COPY_FORMAT_SEGMENTS_WIDTH = 96
+# 単位を換算したときの丸めで出る倍率のずれは、等倍とみなす
+TEXT_SCALE_TOLERANCE = 0.003
+NO_PREVIEW_TEXT = "プレビューを生成できませんでした\n(データセットがないか、設定を確認してください)"
 
 
 def _with_hidden_owner(view, owner):
@@ -56,11 +64,26 @@ def _with_hidden_owner(view, owner):
     return field
 
 
+class RenderedPreview(NamedTuple):
+    """描いた絵と、図の中の文字の大きさ(縮める前の pt)。描けなければ pixmap は None で、理由が message に入る。"""
+    pixmap: QPixmap | None
+    text_sizes: dict
+    message: str
+
+
 class ExportPreviewPanel(QWidget):
+    # 図か書き出しの設定が変わり、描いた絵が古くなった(タブが隠れていても出す)
+    preview_outdated = Signal()
+
     def __init__(self, main_window, parent=None):
         super().__init__(parent)
         self.main_window = main_window
         self._current_pixmap = None
+        self.page_preview_window = None
+        # 「文字も一緒に縮める」をオンにしたときの図の大きさ(インチ)。オフなら None
+        self._scale_reference = None
+        self._resizing_by_mouse = False
+        self._last_text_sizes = {}
 
         layout = QVBoxLayout(self)
         # 左はほかのタブと同じ 16px。右は下のボタンの行が入るよう少し狭い
@@ -111,6 +134,21 @@ class ExportPreviewPanel(QWidget):
         # 単位のコンボの描き直しより先に換算が済むよう、ほかの通知をつなぐ前に作る
         self._size_fields = ExportSizeFields(
             self.width_spinbox, self.height_spinbox, self.unit_combo, self.dpi_spinbox, self.output_size_label)
+
+        self.scale_text_checkbox = QCheckBox(tr("文字も一緒に縮める"))
+        self.scale_text_checkbox.setToolTip(tr(
+            "オンにしてから幅や高さを変えると、グラフ全体を絵のように伸び縮みさせます(文字と線も同じ割合で変わり、縦横の比は"
+            "保たれます)。オフのときは、大きさを変えても文字と線は設定した大きさのままです。"))
+        form.addRow(self.scale_text_checkbox)
+        self.text_scale_label = QLabel()
+        self.text_scale_label.setProperty("hint", True)
+        self.text_scale_label.setWordWrap(True)
+        self.text_scale_label.hide()
+        form.addRow(self.text_scale_label)
+        self.page_preview_button = QPushButton(tr("用紙に置いて確認..."))
+        self.page_preview_button.setToolTip(tr("A4 やスライドの上にグラフを置き、マウスで大きさを決めます。"))
+        self.page_preview_button.clicked.connect(self.open_page_preview)
+        form.addRow(self.page_preview_button)
 
         form = self._options_section['form']
         self.transparent_checkbox = QCheckBox("背景を透過")
@@ -186,6 +224,15 @@ class ExportPreviewPanel(QWidget):
         self.unit_mirror = ComboMirror(self.unit_segments, self.unit_combo)
         self.size_preset_combo.currentIndexChanged.connect(self._on_size_preset_changed)
 
+        # 比をそろえてから描き直すよう、描き直しより先につなぐ
+        self.scale_text_checkbox.toggled.connect(self._on_scale_text_toggled)
+        self.width_spinbox.valueChanged.connect(self._height_follows_width)
+        self.height_spinbox.valueChanged.connect(self._width_follows_height)
+        for signal in (self.width_spinbox.valueChanged, self.height_spinbox.valueChanged,
+                       self.unit_combo.currentIndexChanged, self.dpi_spinbox.valueChanged):
+            signal.connect(self._update_text_scale_label)
+
+        self.scale_text_checkbox.toggled.connect(self.refresh_preview)
         self.width_spinbox.valueChanged.connect(self.refresh_preview)
         self.height_spinbox.valueChanged.connect(self.refresh_preview)
         self.unit_combo.currentIndexChanged.connect(self.refresh_preview)
@@ -209,6 +256,71 @@ class ExportPreviewPanel(QWidget):
         self.unit_combo.setCurrentIndex(self.unit_combo.findData(MILLIMETRE_UNIT))
         self.width_spinbox.setValue(width_mm)
 
+    # --- 大きさと、文字も一緒に縮める倍率 ---
+
+    def output_size_inches(self):
+        return self._size_fields.size_in_inches()
+
+    def set_output_size_inches(self, width_in, height_in, by_mouse=False):
+        """幅と高さの欄に入れる(単位の桁に丸まる)。文字も一緒に縮めるときは幅だけを使い、高さは比から決まる。
+
+        by_mouse=True の間は描き直さないので、終わったら refresh_preview() を呼ぶこと。
+        """
+        unit, dpi = self.unit_combo.currentData(), self.dpi_spinbox.value()
+        self._resizing_by_mouse = by_mouse
+        try:
+            self.width_spinbox.setValue(convert_length(width_in, INCH_UNIT, unit, dpi))
+            if self._scale_reference is None:
+                self.height_spinbox.setValue(convert_length(height_in, INCH_UNIT, unit, dpi))
+        finally:
+            self._resizing_by_mouse = False
+
+    def scale_reference_inches(self):
+        """文字も一緒に縮めるときの、100% の大きさ。オフなら None。"""
+        return self._scale_reference
+
+    def text_scale(self):
+        """文字と線に掛かる倍率(文字も一緒に縮めないなら 1)。"""
+        if self._scale_reference is None:
+            return 1.0
+        scale = self.output_size_inches()[0] / self._scale_reference[0]
+        return 1.0 if abs(scale - 1) < TEXT_SCALE_TOLERANCE else scale
+
+    def _on_scale_text_toggled(self, checked):
+        self._scale_reference = self.output_size_inches() if checked else None
+        self._update_text_scale_label()
+
+    def _height_follows_width(self, value):
+        if self._scale_reference is not None:
+            self._set_quietly(self.height_spinbox, value * self._scale_reference[1] / self._scale_reference[0])
+
+    def _width_follows_height(self, value):
+        if self._scale_reference is not None:
+            self._set_quietly(self.width_spinbox, value * self._scale_reference[0] / self._scale_reference[1])
+
+    def _set_quietly(self, spinbox, value):
+        """互いに追いかけ合わないよう、通知を止めて入れる。"""
+        was_blocked = spinbox.blockSignals(True)
+        try:
+            spinbox.setValue(value)
+        finally:
+            spinbox.blockSignals(was_blocked)
+        self._size_fields.update_pixel_label()
+
+    def _update_text_scale_label(self, *_args):
+        self.text_scale_label.setVisible(self._scale_reference is not None)
+        self.text_scale_label.setText(tr("文字と線は {percent}% の大きさで書き出します").format(
+            percent=f"{self.text_scale() * 100:.0f}"))
+
+    def open_page_preview(self):
+        from graphica.gui.page_preview import PagePreviewWindow
+
+        if self.page_preview_window is None:
+            self.page_preview_window = PagePreviewWindow(self, self.main_window)
+        self.page_preview_window.show()
+        self.page_preview_window.raise_()
+        self.page_preview_window.activateWindow()
+
     def get_options(self):
         """書き出しの設定(_calculate_size_in_inches で使える)。"""
         return {
@@ -225,6 +337,9 @@ class ExportPreviewPanel(QWidget):
 
     def refresh_preview(self):
         """少し待ってまとめて描く。隠れている間は描かない(表示したときに refresh_preview が呼ばれる)。"""
+        if self._resizing_by_mouse:
+            return
+        self.preview_outdated.emit()
         if not self.isVisible():
             return
         self._refresh_timer.start()
@@ -236,31 +351,39 @@ class ExportPreviewPanel(QWidget):
             self._render_preview()
 
     def _render_preview(self):
-        options = self.get_options()
-        width_in, height_in = self.main_window._calculate_size_in_inches(options)
-        if width_in <= 0 or height_in <= 0:
+        rendered = self.render_preview_for(self.preview_label.width(), self.preview_label.height())
+        if rendered is None:
             return
-
-        # 書き出しの解像度のまま描いてから縮めると、大きな図や高い解像度で固まる。欄に合う解像度で描く
-        dpi = preview_dpi(width_in, height_in, options["dpi"],
-                          self.preview_label.width(), self.preview_label.height())
-        if dpi is None:
-            self._current_pixmap = None
+        self._current_pixmap = rendered.pixmap
+        if rendered.pixmap is None:
             self.preview_label.setPixmap(QPixmap())
-            self.preview_label.setText(preview_too_large_text(width_in, height_in, options["dpi"]))
-            return
-        pixmap = self._render_full_figure_pixmap(width_in, height_in, dpi)
-        self._current_pixmap = pixmap
-        if pixmap is None or pixmap.isNull():
-            self.preview_label.setPixmap(QPixmap())
-            self.preview_label.setText("プレビューを生成できませんでした\n(データセットがないか、設定を確認してください)")
+            self.preview_label.setText(rendered.message)
             return
         self.preview_label.setText("")
         self.preview_label.setPixmap(
-            pixmap.scaled(self.preview_label.size(),
-                          Qt.AspectRatioMode.KeepAspectRatio,
-                          Qt.TransformationMode.SmoothTransformation)
+            rendered.pixmap.scaled(self.preview_label.size(),
+                                   Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
         )
+
+    def render_preview_for(self, target_width_px, target_height_px):
+        """今の設定の図を、見せる大きさ(画素)に合う解像度で描く。大きさが 0 なら None。"""
+        options = self.get_options()
+        width_in, height_in = self.main_window._calculate_size_in_inches(options)
+        if width_in <= 0 or height_in <= 0:
+            return None
+        scale = self.text_scale()
+        figure_size = (width_in / scale, height_in / scale)
+        # 書き出しの解像度のまま描いてから縮めると、大きな図や高い解像度で固まる。欄に合う解像度で描く
+        dpi = preview_dpi(*figure_size, options["dpi"] if scale == 1 else max(options["dpi"] * scale, MIN_PREVIEW_DPI),
+                          target_width_px, target_height_px)
+        if dpi is None:
+            return RenderedPreview(None, {}, preview_too_large_text(width_in, height_in, options["dpi"]))
+        self._last_text_sizes = {}
+        pixmap = self._render_full_figure_pixmap(*figure_size, dpi)
+        if pixmap is None or pixmap.isNull():
+            return RenderedPreview(None, {}, tr(NO_PREVIEW_TEXT))
+        return RenderedPreview(pixmap, self._last_text_sizes, "")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -302,7 +425,16 @@ class ExportPreviewPanel(QWidget):
             panel_labels_enabled=mw.project.panel_labels_enabled,
             full_resolution=full_resolution,
         )
+        if self._scale_reference is not None:
+            # 等倍で書き出した図と同じ配置にして、倍率が変わっても動かないようにする
+            settle_layout(temp_canvas.fig, self.dpi_spinbox.value())
         return temp_canvas
+
+    def _make_temp_canvas_for_output(self, width_in, height_in, dpi, scale, full_resolution):
+        """書き出す大きさ(インチ)の 1/scale の図。save_figure() に同じ scale を渡すと、書き出す大きさになる。"""
+        if scale != 1:
+            width_in, height_in, dpi = width_in / scale, height_in / scale, max(dpi * scale, MIN_PREVIEW_DPI)
+        return self._make_temp_canvas_for_full_figure(width_in, height_in, dpi, full_resolution=full_resolution)
 
     def _render_full_figure_pixmap(self, width_in, height_in, dpi):
         """画面のプレビュー用。常に不透明で描く(透過は保存とコピーのときだけ選べる)。"""
@@ -317,6 +449,7 @@ class ExportPreviewPanel(QWidget):
                 pixmap = QPixmap()
                 pixmap.loadFromData(buf.read())
                 buf.close()
+                self._last_text_sizes = figure_text_sizes(temp_canvas.fig)
                 return pixmap
             finally:
                 temp_canvas.deleteLater()
@@ -325,16 +458,16 @@ class ExportPreviewPanel(QWidget):
             return None
 
     def _render_full_figure_bytes(self, width_in, height_in, dpi, fmt, transparent, svg_text_as_path=False,
-                                   full_resolution=False, crop_outside_frame=False):
-        """'png' か 'svg' で書いたバイト列(保存とコピーで共有)。"""
+                                   full_resolution=False, crop_outside_frame=False, scale=1.0):
+        """'png' か 'svg' で書いたバイト列。width_in と height_in は書き出す大きさ。"""
         try:
-            temp_canvas = self._make_temp_canvas_for_full_figure(width_in, height_in, dpi, full_resolution=full_resolution)
+            temp_canvas = self._make_temp_canvas_for_output(width_in, height_in, dpi, scale, full_resolution)
             if temp_canvas is None:
                 return None
             try:
                 buf = io.BytesIO()
                 save_figure(temp_canvas.fig, buf, fmt, dpi=dpi, transparent=transparent,
-                            svg_text_as_path=svg_text_as_path, crop_outside_frame=crop_outside_frame)
+                            svg_text_as_path=svg_text_as_path, crop_outside_frame=crop_outside_frame, scale=scale)
                 buf.seek(0)
                 data = buf.read()
                 buf.close()
@@ -358,11 +491,12 @@ class ExportPreviewPanel(QWidget):
         if not confirm_output_size(self, width_in, height_in, options["dpi"]):
             return
 
+        scale = self.text_scale()
         if self.copy_format_combo.currentText() == "SVG":
             svg_bytes = self._render_full_figure_bytes(
                 width_in, height_in, options["dpi"], fmt='svg', transparent=options["transparent"],
                 svg_text_as_path=options["svg_text_as_path"], full_resolution=options["full_resolution"],
-                crop_outside_frame=options["crop_outside_frame"]
+                crop_outside_frame=options["crop_outside_frame"], scale=scale
             )
             if svg_bytes is None:
                 notify.warning(self, "コピーエラー", "コピーする画像がありません。")
@@ -373,7 +507,7 @@ class ExportPreviewPanel(QWidget):
             # その PNG は透過にしない(macOS のクリップボードはアルファを引き継がず、貼ると真っ黒になる)
             png_fallback_bytes = self._render_full_figure_bytes(
                 width_in, height_in, options["dpi"], fmt='png', transparent=False,
-                full_resolution=options["full_resolution"]
+                full_resolution=options["full_resolution"], scale=scale
             )
             if png_fallback_bytes is not None:
                 fallback_pixmap = QPixmap()
@@ -387,7 +521,7 @@ class ExportPreviewPanel(QWidget):
             # 上と同じ理由で透過にしない
             png_bytes = self._render_full_figure_bytes(
                 width_in, height_in, options["dpi"], fmt='png', transparent=False,
-                full_resolution=options["full_resolution"]
+                full_resolution=options["full_resolution"], scale=scale
             )
             if png_bytes is None:
                 notify.warning(self, "コピーエラー", "コピーする画像がありません。")
@@ -435,6 +569,15 @@ class ExportPreviewPanel(QWidget):
             return
 
         file_ext = os.path.splitext(file_path)[1].lower()
+        api = get_plugin_api()
+        exporter = api.get_exporter_for_extension(file_ext) if api is not None else None
+        scale = self.text_scale()
+        if scale != 1 and (exporter is not None or not is_scalable_format(file_ext)):
+            notify.warning(
+                mw, tr("この形式では縮められません"),
+                tr("「文字も一緒に縮める」で大きさを変えた図は、PNG・PDF・SVG にだけ書き出せます。\n"
+                   "形式を変えるか、「文字も一緒に縮める」をオフにしてください。"))
+            return
         # グラデーションの塗りはベクター形式でもラスタで埋め込まれる。書き出しは続け、知らせるだけ
         if file_ext in ('.svg', '.pdf') and project_has_raster_gradient_fill(mw.project):
             notify.warning(
@@ -445,15 +588,12 @@ class ExportPreviewPanel(QWidget):
                 "エクスポートは続行します。"
             )
 
-        temp_canvas = self._make_temp_canvas_for_full_figure(
-            width_in, height_in, options["dpi"], full_resolution=options["full_resolution"]
-        )
+        temp_canvas = self._make_temp_canvas_for_output(
+            width_in, height_in, options["dpi"], scale, options["full_resolution"])
         if temp_canvas is None:
             notify.warning(self, "保存エラー", "有効なプロットがありません。")
             return
         try:
-            api = get_plugin_api()
-            exporter = api.get_exporter_for_extension(file_ext) if api is not None else None
             if exporter is not None:
                 try:
                     exporter.writer(temp_canvas.fig, file_path)
@@ -464,7 +604,7 @@ class ExportPreviewPanel(QWidget):
                 save_figure(temp_canvas.fig, file_path, file_ext, dpi=options["dpi"],
                             transparent=options["transparent"],
                             svg_text_as_path=options.get("svg_text_as_path", False),
-                            crop_outside_frame=options.get("crop_outside_frame", False))
+                            crop_outside_frame=options.get("crop_outside_frame", False), scale=scale)
             mw.statusBar().showMessage(f"保存しました: {file_path}", 3000)
             motion.toast(mw, tr("書き出しました"))
         except Exception as e:
