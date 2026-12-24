@@ -3562,7 +3562,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(double)": 2
+                               "valueChanged(double)": 4
                               },
                               "children": [
                                {
@@ -3590,7 +3590,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(double)": 2
+                               "valueChanged(double)": 4
                               },
                               "children": [
                                {
@@ -3692,7 +3692,7 @@
                                 "visible": false,
                                 "enabled": true,
                                 "receivers": {
-                                 "currentIndexChanged(int)": 4
+                                 "currentIndexChanged(int)": 5
                                 },
                                 "children": [
                                  {
@@ -3735,7 +3735,7 @@
                               "visible": false,
                               "enabled": true,
                               "receivers": {
-                               "valueChanged(int)": 2
+                               "valueChanged(int)": 3
                               },
                               "children": [
                                {
@@ -3756,6 +3756,34 @@
                               "text": "画像にすると 約 800 × 600 px",
                               "visible": false,
                               "enabled": true
+                             },
+                             {
+                              "class": "QCheckBox",
+                              "text": "文字も一緒に縮める",
+                              "checked": false,
+                              "visible": false,
+                              "enabled": true,
+                              "tooltip": "オンにしてから幅や高さを変えると、グラフ全体を絵のように伸び縮みさせます(文字と線も同じ割合で変わり、縦横の比は保たれます)。オフのときは、大きさを変えても文字と線は設定した大きさのままです。",
+                              "receivers": {
+                               "toggled(bool)": 3
+                              }
+                             },
+                             {
+                              "class": "QLabel",
+                              "text": "",
+                              "visible": false,
+                              "enabled": true
+                             },
+                             {
+                              "class": "QPushButton",
+                              "text": "用紙に置いて確認...",
+                              "visible": false,
+                              "enabled": true,
+                              "tooltip": "A4 やスライドの上にグラフを置き、マウスで大きさを決めます。",
+                              "receivers": {
+                               "clicked(bool)": 1,
+                               "clicked()": 1
+                              }
                              }
                             ]
                            }
