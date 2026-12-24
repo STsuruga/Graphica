@@ -34,6 +34,8 @@ AXIS_SETTING_DEFAULTS = {
     'x_secondary_axis_target_unit': X_AXIS_UNIT_NONE,
 
     'y_autoscale': True,
+    # 自動の範囲の上下に余白をあけるか(第2Y軸も同じ)。新しい図の欄は最初からオン(axis_panel)
+    'y_autoscale_margin': False,
     'y_min': 0,
     'y_max': 1,
     'y_log': False,
