@@ -4,16 +4,19 @@
 """
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QLabel, QPushButton,
+                               QSizePolicy, QHBoxLayout, QVBoxLayout, QWidget)
 
 from graphica.core.i18n import tr
 from graphica.gui import theme
-from graphica.gui.export_size import unit_key
+from graphica.gui.export_size import convert_length, unit_key
 from graphica.gui.export_text_sizes import TEXT_KINDS
-from graphica.gui.widgets import SegmentedControl
+from graphica.gui.widgets import ComboMirror, SegmentedControl
 
 MM_PER_INCH = 25.4
+MILLIMETRE_UNIT = "ミリメートル (mm)"
+# 単位を替えたときの丸めは、大きさの変更とみなさない
+SAME_SIZE_INCHES = 0.02
 # (名前, 短い辺, 長い辺, スライドか)。B4 と B5 は日本で一般的な JIS
 PAGE_SIZES = (
     ("A3", 297.0, 420.0, False),
@@ -259,6 +262,10 @@ class PagePreviewWindow(QWidget):
         self._panel = panel
         self._text_sizes = {}
         self._hidden_with_tab = False
+        # 比を固定するときの幅÷高さと、それで決めた大きさ(インチ)。欄の値は丸まるので、比はそこから測り直さない
+        self._ratio = 1.0
+        self._ratio_size = None
+        self._keep_aspect_choice = True
         self.setWindowTitle(tr("用紙に置いて確認"))
         self.resize(980, 720)
 
@@ -288,26 +295,38 @@ class PagePreviewWindow(QWidget):
 
         layout.addSpacing(10)
         layout.addWidget(_heading(tr("グラフの大きさ")))
-        self.size_label = QLabel()
-        font = self.size_label.font()
-        font.setPointSizeF(font.pointSizeF() + 4)
-        self.size_label.setFont(font)
-        layout.addWidget(self.size_label)
-        self.share_label = _hint()
-        layout.addWidget(self.share_label)
-        buttons = QHBoxLayout()
-        buttons.setSpacing(6)
-        self.full_width_button = QPushButton(tr("幅いっぱい"))
-        self.full_width_button.setToolTip(tr("用紙の幅に合わせます。縦横の比を保つと用紙からはみ出すときは、高さに合わせます。"))
-        self.half_width_button = QPushButton(tr("幅の半分"))
-        self.center_button = QPushButton(tr("中央に置く"))
-        for button in (self.full_width_button, self.half_width_button, self.center_button):
-            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            buttons.addWidget(button)
-        layout.addLayout(buttons)
-        self.keep_aspect_checkbox = theme.make_toggle_switch(QCheckBox(tr("縦横の比を保つ")))
+        fields = QGridLayout()
+        fields.setHorizontalSpacing(12)
+        fields.setVerticalSpacing(6)
+        fields.setColumnStretch(1, 1)
+        self.width_spinbox, self.height_spinbox = QDoubleSpinBox(), QDoubleSpinBox()
+        for row, (name, spinbox) in enumerate(((tr("幅"), self.width_spinbox), (tr("高さ"), self.height_spinbox))):
+            # 打っている途中の値(120 の 1 や 12)では大きさを変えない
+            spinbox.setKeyboardTracking(False)
+            fields.addWidget(QLabel(name), row, 0)
+            fields.addWidget(spinbox, row, 1)
+        layout.addLayout(fields)
+        self.unit_segments = SegmentedControl()
+        for index in range(panel.unit_segments.count()):
+            unit = panel.unit_segments.itemData(index)
+            self.unit_segments.addItem(unit_key(unit), unit, tr(unit))
+        self.unit_mirror = ComboMirror(self.unit_segments, panel.unit_combo)
+        layout.addWidget(self.unit_segments)
+        self.keep_aspect_checkbox = theme.make_toggle_switch(QCheckBox(tr("縦横比を固定")))
         self.keep_aspect_checkbox.setChecked(True)
         layout.addWidget(self.keep_aspect_checkbox)
+        self.share_label = _hint()
+        layout.addWidget(self.share_label)
+        buttons = QGridLayout()
+        buttons.setSpacing(6)
+        self.full_width_button = QPushButton(tr("幅いっぱい"))
+        self.full_width_button.setToolTip(tr("用紙の幅に合わせます。縦横比を固定していて用紙からはみ出すときは、高さに合わせます。"))
+        self.half_width_button = QPushButton(tr("幅の半分"))
+        self.center_button = QPushButton(tr("中央に置く"))
+        buttons.addWidget(self.full_width_button, 0, 0)
+        buttons.addWidget(self.half_width_button, 0, 1)
+        buttons.addWidget(self.center_button, 1, 0, 1, 2)
+        layout.addLayout(buttons)
 
         layout.addSpacing(10)
         layout.addWidget(_heading(tr("文字の大きさ")))
@@ -342,7 +361,9 @@ class PagePreviewWindow(QWidget):
         self.full_width_button.clicked.connect(lambda: self._set_width_share(1.0))
         self.half_width_button.clicked.connect(lambda: self._set_width_share(0.5))
         self.center_button.clicked.connect(self.view.center_graph)
-        self.keep_aspect_checkbox.toggled.connect(self._sync)
+        self.keep_aspect_checkbox.toggled.connect(self._on_keep_aspect_toggled)
+        self.width_spinbox.valueChanged.connect(lambda _value: self._on_field_edited(self.width_spinbox))
+        self.height_spinbox.valueChanged.connect(lambda _value: self._on_field_edited(self.height_spinbox))
         self.scale_text_checkbox.toggled.connect(panel.scale_text_checkbox.setChecked)
         self.view.resize_requested.connect(self._on_resize_requested)
         self.view.resize_finished.connect(panel.refresh_preview)
@@ -377,19 +398,45 @@ class PagePreviewWindow(QWidget):
 
     # --- 大きさ ---
 
+    def _apply_size(self, width_mm, height_mm, by_mouse=False):
+        """比を固定しているときは幅だけを使う。"""
+        if self.view.keep_aspect:
+            height_mm = width_mm / self._ratio
+        # 幅だけが入った途中の大きさも _sync() に届くので、比はここで戻す
+        ratio, self._ratio_size = self._ratio, None
+        self._panel.set_output_size_inches(width_mm / MM_PER_INCH, height_mm / MM_PER_INCH, by_mouse=by_mouse)
+        if self.view.keep_aspect:
+            self._ratio, self._ratio_size = ratio, self._panel.output_size_inches()
+        self._sync()
+
     def _on_resize_requested(self, width_mm, height_mm):
-        self._panel.set_output_size_inches(width_mm / MM_PER_INCH, height_mm / MM_PER_INCH, by_mouse=True)
+        self._apply_size(width_mm, height_mm, by_mouse=True)
+
+    def _on_field_edited(self, spinbox):
+        panel = self._panel
+        if panel.scale_text_checkbox.isChecked():
+            # もう一方はタブの欄が追いかける
+            (panel.width_spinbox if spinbox is self.width_spinbox else panel.height_spinbox).setValue(spinbox.value())
+            return
+        width, height = (
+            convert_length(box.value(), panel.unit_combo.currentData(), MILLIMETRE_UNIT, panel.dpi_spinbox.value())
+            for box in (self.width_spinbox, self.height_spinbox))
+        if self.view.keep_aspect and spinbox is self.height_spinbox:
+            width = height * self._ratio
+        self._apply_size(width, height)
+
+    def _on_keep_aspect_toggled(self, checked):
+        # 「文字も一緒に縮める」の間は固定したままなので、選んだ値として覚えない
+        if self.keep_aspect_checkbox.isEnabled():
+            self._keep_aspect_choice = checked
         self._sync()
 
     def _set_width_share(self, share):
         page_width, page_height = self.view.page
-        graph = self.view.graph
-        width, height = page_width * share, graph.height()
+        width, height = page_width * share, self.view.graph.height()
         if self.view.keep_aspect:
-            height = width * graph.height() / graph.width()
-            if height > page_height:
-                width, height = width * page_height / height, page_height
-        self._panel.set_output_size_inches(width / MM_PER_INCH, height / MM_PER_INCH)
+            width = min(width, page_height * self._ratio)
+        self._apply_size(width, height)
         self.view.center_graph()
 
     def _on_outdated(self):
@@ -403,20 +450,30 @@ class PagePreviewWindow(QWidget):
         self.scale_text_checkbox.setChecked(scaling)
         # 絵のように縮めるときは比を変えられない
         self.keep_aspect_checkbox.setEnabled(not scaling)
-        self.view.keep_aspect = scaling or self.keep_aspect_checkbox.isChecked()
-        self.view.set_graph_size(*(side * MM_PER_INCH for side in panel.output_size_inches()))
+        blocked = self.keep_aspect_checkbox.blockSignals(True)
+        self.keep_aspect_checkbox.setChecked(scaling or self._keep_aspect_choice)
+        self.keep_aspect_checkbox.blockSignals(blocked)
+        self.view.keep_aspect = self.keep_aspect_checkbox.isChecked()
+        size = panel.output_size_inches()
+        if self._ratio_size is None or max(abs(a - b) for a, b in zip(size, self._ratio_size)) > SAME_SIZE_INCHES:
+            self._ratio = size[0] / size[1]
+            self._ratio_size = None
+        for mine, original in ((self.width_spinbox, panel.width_spinbox), (self.height_spinbox, panel.height_spinbox)):
+            blocked = mine.blockSignals(True)
+            mine.setDecimals(original.decimals())
+            mine.setRange(original.minimum(), original.maximum())
+            mine.setValue(original.value())
+            mine.blockSignals(blocked)
+        self.view.set_graph_size(*(side * MM_PER_INCH for side in size))
         self._show_size()
         self._show_text_sizes()
 
     def _show_size(self):
         graph = self.view.graph
-        self.size_label.setText(f"{graph.width():.1f} × {graph.height():.1f} mm")
-        lines = [tr("用紙の幅の {percent}%").format(percent=f"{graph.width() / self.view.page[0] * 100:.0f}")]
-        panel = self._panel
-        unit = unit_key(panel.unit_combo.currentData())
-        if unit != 'mm':
-            lines.append(f"{panel.width_spinbox.text()} × {panel.height_spinbox.text()} {unit}")
-        self.share_label.setText(" · ".join(lines))
+        parts = [tr("用紙の幅の {percent}%").format(percent=f"{graph.width() / self.view.page[0] * 100:.0f}")]
+        if unit_key(self._panel.unit_combo.currentData()) != 'mm':
+            parts.insert(0, f"{graph.width():.1f} × {graph.height():.1f} mm")
+        self.share_label.setText(" · ".join(parts))
 
     def _show_text_sizes(self):
         scale = self._panel.text_scale()

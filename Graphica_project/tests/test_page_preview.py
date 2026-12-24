@@ -125,7 +125,8 @@ def test_moving_the_graph_changes_no_size_and_keeps_its_center_on_the_page(panel
 def test_typing_in_the_tab_resizes_the_graph_on_the_page(panel, page):
     _set_size(panel, 90, 70)
     assert (page.view.graph.width(), page.view.graph.height()) == pytest.approx((90, 70))
-    assert "90.0 × 70.0" in page.size_label.text() and "43%" in page.share_label.text()
+    assert (page.width_spinbox.value(), page.height_spinbox.value()) == (90, 70)
+    assert page.share_label.text() == "用紙の幅の 43%"
 
 
 def test_width_buttons(panel, page):
@@ -299,3 +300,76 @@ def test_every_text_of_the_window_has_an_english_translation(panel, page):
     japanese = {text for text in texts if re.search("[ぁ-んァ-ヶ一-龥]", text)}
     filled = {"用紙の幅の 57%"}   # 数字を埋めた後の文字
     assert japanese - filled <= set(TRANSLATIONS)
+
+
+# --- 窓の数値の欄 ---
+
+def test_typing_in_the_window_keeps_the_ratio_only_while_it_is_locked(panel, page):
+    page.width_spinbox.setValue(90)
+    assert _size(panel) == (90, 60)
+    page.height_spinbox.setValue(40)
+    assert _size(panel) == (60, 40)
+    page.keep_aspect_checkbox.click()
+    page.height_spinbox.setValue(70)
+    assert _size(panel) == (60, 70)
+    page.keep_aspect_checkbox.click()
+    page.width_spinbox.setValue(120)
+    assert _size(panel) == (120, 140)
+
+
+def test_the_locked_ratio_does_not_drift_by_rounding(panel, page):
+    panel.unit_combo.setCurrentIndex(panel.unit_combo.findData("ピクセル (px)"))
+    before = _size(panel)
+    for width in (7, 11, 3, before[0]):
+        page.width_spinbox.setValue(width)
+    assert _size(panel) == before
+
+
+def test_a_typed_height_is_kept_while_the_text_is_scaled(panel, page):
+    _set_size(panel, 40, 120)
+    page.scale_text_checkbox.click()
+    page.height_spinbox.setValue(100)
+    assert _size(panel) == pytest.approx((33.3, 100))
+
+
+def test_half_typed_numbers_do_not_resize_the_graph(panel, page):
+    page.width_spinbox.selectAll()
+    QTest.keyClicks(page.width_spinbox, "95")
+    assert _size(panel) == (120, 80)
+    QTest.keyClick(page.width_spinbox, Qt.Key.Key_Return)
+    assert _size(panel) == pytest.approx((95, 63.3))
+
+
+def test_the_unit_is_shared_with_the_tab(panel, page):
+    page.unit_segments.setCurrentIndex(page.unit_segments.findData("センチメートル (cm)"))
+    assert panel.unit_combo.currentData() == "センチメートル (cm)"
+    assert (page.width_spinbox.value(), page.height_spinbox.value()) == (12, 8) == _size(panel)
+    assert "120.0 × 80.0 mm" in page.share_label.text()
+
+
+def test_scaling_the_text_locks_the_ratio_and_gives_the_choice_back(page):
+    page.keep_aspect_checkbox.click()
+    page.scale_text_checkbox.click()
+    assert page.keep_aspect_checkbox.isChecked() and not page.keep_aspect_checkbox.isEnabled()
+    page.scale_text_checkbox.click()
+    assert not page.keep_aspect_checkbox.isChecked() and page.keep_aspect_checkbox.isEnabled()
+
+
+def test_no_button_text_is_cut_off_with_a_larger_font(page):
+    from PySide6.QtWidgets import QPushButton
+
+    font = page.font()
+    font.setPointSizeF(11)
+    page.setFont(font)
+    QApplication.processEvents()
+    for button in page.findChildren(QPushButton):
+        assert button.width() >= button.sizeHint().width(), button.text()
+
+
+def test_the_legend_is_settled_only_while_the_text_is_scaled(panel):
+    def location():
+        return panel._make_temp_canvas_for_full_figure(4, 3, 50).fig.axes[0].get_legend()._loc
+
+    assert location() == 0
+    panel.scale_text_checkbox.setChecked(True)
+    assert isinstance(location(), tuple)
