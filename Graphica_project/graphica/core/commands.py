@@ -22,12 +22,21 @@ class EditCellCommand(QUndoCommand):
         self.col_name = col_name
         self.old_value = old_value
         self.new_value = new_value
+        # 列の型が変わる編集(整数の列に小数など)では、値だけ戻しても型と桁の多い整数が元に戻らない
+        self._old_column: Any = None
 
     def redo(self) -> None:
+        column = self.dataset.df[self.col_name]
+        old_column = None if column.dtype == object else column.copy()
         self.dataset.set_cell(self.row_idx, self.col_name, self.new_value)
+        changed = old_column is not None and self.dataset.df[self.col_name].dtype != old_column.dtype
+        self._old_column = old_column if changed else None
 
     def undo(self) -> None:
-        self.dataset.set_cell(self.row_idx, self.col_name, self.old_value)
+        if self._old_column is not None:
+            self.dataset.replace_column(self.col_name, self._old_column)
+        else:
+            self.dataset.set_cell(self.row_idx, self.col_name, self.old_value)
 
 
 class AddRowCommand(QUndoCommand):

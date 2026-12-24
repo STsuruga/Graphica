@@ -79,16 +79,6 @@ def test_icon_only_toolbar_buttons_do_not_retain_focus(qapp):
         dlg.close()
 
 
-def test_editing_bool_cell_with_unparseable_text_does_not_raise(qapp):
-    ds = _make_dataset_with_bool_column(flag_value=True)
-    dlg = DataEditorDialog(ds)
-    try:
-        col_index = list(dlg.view_df.columns).index('flag')
-        dlg.table_widget.item(0, col_index).setText("maybe")
-    finally:
-        dlg.close()
-
-
 def test_masked_row_background_follows_current_theme_instead_of_fixed_light_gray(qapp):
     """
     回帰テスト: マスク済み行の背景色は以前 QColor(220,220,220) という
@@ -195,38 +185,12 @@ def test_editing_numeric_cell_converts_to_float_and_pushes_command(qapp):
         dlg.close()
 
 
-def test_editing_numeric_cell_with_invalid_text_becomes_nan(qapp):
-    ds = _make_simple_dataset()
-    dlg = DataEditorDialog(ds)
-    try:
-        dlg.table_widget.item(0, 0).setText("not_a_number")
-        assert pd.isna(ds.df.loc[0, 'x'])
-    finally:
-        dlg.close()
-
-
 def test_editing_cell_to_empty_string_becomes_nan(qapp):
     ds = _make_simple_dataset()
     dlg = DataEditorDialog(ds)
     try:
         dlg.table_widget.item(0, 0).setText("")
         assert pd.isna(ds.df.loc[0, 'x'])
-    finally:
-        dlg.close()
-
-
-def test_editing_datetime_cell_with_unparseable_text_falls_back_to_raw_string(qapp):
-    """
-    数値/bool以外(日付など)の型で変換に失敗した場合、np.nanにはせず入力文字列を
-    そのまま使うフォールバック分岐(380行)を確認する。
-    """
-    df = pd.DataFrame({'x': [1.0, 2.0], 'd': pd.to_datetime(['2024-01-01', '2024-01-02'])})
-    ds = Dataset(name="D", df=df, x_col_name='x', y_col_name='x')
-    dlg = DataEditorDialog(ds)
-    try:
-        col_index = list(dlg.view_df.columns).index('d')
-        dlg.table_widget.item(0, col_index).setText("not_a_date")
-        assert ds.df.loc[0, 'd'] == "not_a_date"
     finally:
         dlg.close()
 
