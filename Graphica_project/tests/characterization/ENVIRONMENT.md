@@ -18,7 +18,7 @@
   `NPY_DISABLE_CPU_FEATURES`。
 - 許容差: 相対 1e-9(`NUMERIC_REL_TOL`)。配列の要素は、その配列の最大の大きさに対する絶対差としても使う。
   範囲制約つき・頑健な損失のフィット(`fit_models/options`)は、`least_squares` が ftol=xtol=1e-8 で止まるため
-  1e-6(`OPTIMIZER_REL_TOL`)。
+  1e-6(`OPTIMIZER_REL_TOL`)。組み込みのモデル(`fit_models/builtin`)は、2成分指数の共分散が動きやすいので 1e-5。多峰分離の操作(`operations/multi_peak_fit`)は 1e-4。
 - 浮動小数の配列は、ハッシュのほかに等間隔の 16 点・最小・最大・合計・NaN の数を記録し、別の機械ではこちらで比べる。
 - 手元で `OPENBLAS_CORETYPE` を Sandybridge・Prescott・Nehalem にすると CI と同じ種類の差が出る(Haswell・Zen は
   この機械と同じ)。測った最大の差は `fit_models/options` で 1.2e-8、ほかは 1e-16 以下。

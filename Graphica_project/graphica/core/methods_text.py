@@ -2,10 +2,14 @@
 from typing import TYPE_CHECKING, Any
 
 from graphica.core.fit_models import fit_type_label
+from graphica.core.fit_report import describe_fit_conditions
 
 if TYPE_CHECKING:
     from graphica.core.dataset import Dataset
     from graphica.models.project import ProjectModel
+
+
+_FIT_OPERATIONS = ('curve_fit', 'batch_curve_fit', 'multi_peak_fit', 'multi_peak_component')
 
 
 def describe_operation(provenance: dict[str, Any] | None) -> str:
@@ -64,6 +68,11 @@ def describe_operation(provenance: dict[str, Any] | None) -> str:
         return f"カーブフィット({fit_type}{r2_text})"
     if operation == 'multi_peak_fit':
         return f"多峰分離フィット({params.get('component_type', '不明')} x{params.get('n_components', '?')})"
+    if operation == 'multi_peak_component':
+        component = params.get('component')
+        part = "ベースライン" if component == 'baseline' else f"ピーク{component}"
+        return (f"多峰分離フィット({params.get('component_type', '不明')} x{params.get('n_components', '?')})"
+                f"の{part}の計算")
     if operation == '2d_slice':
         start, end = params.get('start'), params.get('end')
         axis_labels: dict[Any, str] = {'x': 'X軸方向', 'y': 'Y軸方向', 'distance': '斜め方向'}
@@ -112,4 +121,7 @@ def generate_methods_text(dataset: "Dataset", project: "ProjectModel") -> str:
     else:
         origin_text = ""
 
-    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。"
+    # 履歴パネルの項目は1行なので、条件と係数は「方法」の文にだけ付ける
+    details = "".join(describe_fit_conditions(prov.get('params') or {}) for prov in chain
+                      if prov.get('operation') in _FIT_OPERATIONS)
+    return f"{origin_text}{body}を実施した(出力データセット: 「{dataset.name}」)。{details}"
