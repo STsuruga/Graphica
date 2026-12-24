@@ -198,6 +198,10 @@ TRANSLATIONS = {
     "インセット(拡大図)を追加...": "Add Inset (Zoom)...",
     "インセット(拡大図)を追加": "Add Inset (Zoom)",
     "ピーク位置に自動ラベルを追加...": "Label Peaks Automatically...",
+    "ラベルの小数の桁数": "Label decimals",
+    "自動(有効数字4桁)": "Automatic (4 significant digits)",
+    "ラベルの X 値の、小数点以下の桁数。HRMS の m/z なら 4 など。":
+        "Number of decimals of the X value in the labels, e.g. 4 for HRMS m/z.",
     "ピーク位置に自動ラベルを追加": "Label Peaks Automatically",
     "ヒストグラム / KDE...": "Histogram / KDE...",
     "ヒストグラム / KDE": "Histogram / KDE",

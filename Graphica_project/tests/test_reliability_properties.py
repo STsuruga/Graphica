@@ -207,14 +207,13 @@ def test_every_axis_shows_at_least_two_numbers(make_window, log_settings):
 
 # --- ピークのラベルは、描かれた自分の線の頂点の近くにある ---
 
-@_broken("V-34")
 def test_a_peak_label_sits_next_to_its_own_trace_in_a_stack(make_window, monkeypatch):
     window = make_window()
     traces = [_add(window, X, _peak(3 + 2 * i), name=f"S{i}", waterfall_enabled=True, waterfall_offset_y=2.0)
               for i in range(3)]
     window.redraw()
     monkeypatch.setattr(type(window.dataset_host), "current_dataset", lambda self: traces[2])
-    monkeypatch.setattr(peak_operations, "_ask_settings", lambda op, dataset: {
+    monkeypatch.setattr(peak_operations, "_ask_settings", lambda op, dataset, **options: {
         "peak_type": "上に凸 (Peaks)", "height": 0.5, "distance_x": 1.0, "prominence": None})
 
     window.peaks.add_peak_labels()

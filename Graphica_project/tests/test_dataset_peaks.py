@@ -1,6 +1,7 @@
 """gui/datasets/peaks.py(ピーク検出と自動ラベル)のテスト。"""
 import numpy as np
 import pandas as pd
+import pytest
 
 import graphica.gui.datasets.operations.peaks as peaks_module
 from graphica.core.dataset import Dataset
@@ -275,3 +276,64 @@ def test_add_smart_peak_labels_is_undoable_as_single_macro(tmp_path, monkeypatch
 
     window.undo_stack.undo()
     assert window.project.all_plot_settings[ds.subplot_target].get('annotations', []) == []
+
+
+# --- ラベルは、描かれた自分の線の頂点のすぐ上 (V-34) ---
+
+_SETTINGS = {"peak_type": "上に凸 (Peaks)", "height": 0.5, "distance_x": 0.5, "prominence": None}
+_X = np.linspace(100.0, 101.0, 501)
+
+
+def _label_over_its_apex(tmp_path, monkeypatch, height=1.0, axis=None, settings=None, **attributes):
+    """頂点が x=100.5・y=height のデータにラベルを付け、(ラベルの文字, 頂点から上への画面での離れ具合) を返す。"""
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    y = height * np.exp(-(_X - 100.5) ** 2 / 0.001)
+    for name in ("手前", "自分"):
+        # 第2Y軸のときは、左の軸の目盛を大きく変えておく
+        scale = 0.01 if name == "手前" and "use_secondary_y" in attributes else 1
+        ds = Dataset(name=name, df=pd.DataFrame({"x": _X, "y": (y + 1e-3 * height) * scale}), x_col_name="x", y_col_name="y")
+        for key, value in (attributes if name == "自分" or "waterfall_enabled" in attributes else {}).items():
+            setattr(ds, key, value)
+        _add_and_select_dataset(window, ds)
+    window.project.all_plot_settings[0].update(axis or {})
+    window.redraw()
+    _patch_peak_dialog(monkeypatch, {**_SETTINGS, "height": 0.5 * height, **(settings or {})})
+
+    window.peaks.add_peak_labels()
+
+    label, = window.project.all_plot_settings[0]["annotations"]
+    canvas = window.canvas
+    ax = canvas.all_axes[0]
+    own = canvas.all_secondary_axes[0] if ds.use_secondary_y else ax
+    apex = own.transData.transform(canvas.data_to_display(ds, 100.5, height * 1.001))
+    x, y = ax.transData.transform(label["xy"])
+    assert abs(x - apex[0]) < 1
+    return label["text"], (y - apex[1]) / ax.bbox.height
+
+
+@pytest.mark.parametrize("case", [
+    {},
+    {"waterfall_enabled": True, "waterfall_offset_x": 0.1, "waterfall_offset_y": 2.0},
+    {"waterfall_enabled": True, "waterfall_offset_y": 2.0, "waterfall_depth_shrink_enabled": True},
+    {"use_secondary_y": True, "height": 1000.0},
+    {"axis": {"y_log": True}, "height": 1000.0},
+    {"axis": {"y_invert": True}},
+], ids=["plain", "stack", "shrunk stack", "second y axis", "log y", "inverted y"])
+def test_a_peak_label_is_just_above_the_drawn_apex(tmp_path, monkeypatch, case):
+    text, rise = _label_over_its_apex(tmp_path, monkeypatch, **case)
+    assert text == "100.5"
+    assert 0.02 < rise < 0.1
+
+
+@pytest.mark.parametrize("digits, expected", [(None, "100.5"), (2, "100.50"), (4, "100.5000")])
+def test_the_number_of_decimals_of_a_peak_label_can_be_chosen(tmp_path, monkeypatch, digits, expected):
+    text, _rise = _label_over_its_apex(tmp_path, monkeypatch, settings={"label_decimals": digits})
+    assert text == expected
+
+
+def test_only_the_label_command_asks_for_decimals(qapp):
+    dialog = PeakSettingsDialog(for_labels=True)
+    assert dialog.get_settings()["label_decimals"] is None
+    dialog.label_decimals_spinbox.setValue(4)
+    assert dialog.get_settings()["label_decimals"] == 4
+    assert "label_decimals" not in PeakSettingsDialog().get_settings()

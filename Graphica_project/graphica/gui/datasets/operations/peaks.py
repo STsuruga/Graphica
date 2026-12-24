@@ -15,11 +15,11 @@ _DEFAULT_PEAK_TYPE = "上に凸 (Peaks)"
 PEAK_RESULT_WINDOW = "peaks"
 
 
-def _ask_settings(op, dataset):
+def _ask_settings(op, dataset, **options):
     """点数の確認と設定ダイアログ。"""
     if len(dataset.x_data) < 3:
         op.stop_with_warning("データ点数が少なすぎます (最低3点必要)。")
-    settings = PeakSettingsDialog.get_peak_settings(op.parent)
+    settings = PeakSettingsDialog.get_peak_settings(op.parent, **options)
     if settings is None:
         op.stop()
     return settings
@@ -75,11 +75,11 @@ def find_peaks(op):
 
 def add_peak_labels(op):
     """
-    検出した各ピークの位置に X 値のラベルを付ける。近いピークは段を分けて縦にずらし、重ならないようにする。
-    ずらす幅は軸の Y 表示幅に対する比率なので、スケールの違うデータでも見た目の間隔がそろう。
+    描かれている各ピークのすぐ上に X 値のラベルを付ける。近いピークは段を分けて縦にずらし、重ならないようにする。
+    ずらす幅は軸の高さに対する比率なので、スケールの違うデータでも見た目の間隔がそろう。
     """
     dataset = op.current_dataset()
-    settings = _ask_settings(op, dataset)
+    settings = _ask_settings(op, dataset, for_labels=True)
     peak_type = settings.get("peak_type", _DEFAULT_PEAK_TYPE)
 
     peak_x, peak_y = _detect(op, lambda: calculate_peaks(dataset.x_data, dataset.y_data, peak_type, settings))
@@ -89,17 +89,16 @@ def add_peak_labels(op):
     order = np.argsort(peak_x)
     peak_x, peak_y = peak_x[order], peak_y[order]
     axis_index = dataset.subplot_target
-    y_span = op.host.axis_y_span(axis_index)
-    if y_span is None:
-        y_span = 1.0
     x_span = float(np.max(peak_x) - np.min(peak_x)) if len(peak_x) > 1 else 0.0
     levels = assign_peak_label_levels(peak_x, x_span)
+    decimals = settings.get("label_decimals")
+    number_format = ".4g" if decimals is None else f".{decimals}f"
 
     with op.host.undo_macro(f"{op.title}追加 ({len(peak_x)}件)", enabled=len(peak_x) > 1):
         for x, y, level in zip(peak_x, peak_y, levels):
             op.host.add_annotation(axis_index, {
-                'type': 'text', 'text': f"{x:.4g}",
-                'xy': (float(x), float(y + y_span * (0.06 + 0.05 * level))), 'color': '#000000',
+                'type': 'text', 'text': f"{x:{number_format}}",
+                'xy': op.host.point_above(dataset, x, y, 0.06 + 0.05 * level), 'color': '#000000',
             }, description=f"{op.title}追加")
 
 

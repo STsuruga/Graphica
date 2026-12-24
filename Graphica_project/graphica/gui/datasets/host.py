@@ -66,13 +66,22 @@ class DatasetHost:
             project, index, old_annotations, old_annotations + list(annotations),
             self._app.redraw_appearance, description=description))
 
-    def axis_y_span(self, axis_index):
-        """その軸の今の Y の表示幅。軸が無ければ None。"""
-        axes = self._app.canvas.all_axes
-        if not 0 <= axis_index < len(axes):
-            return None
-        y_lo, y_hi = axes[axis_index].get_ylim()
-        return y_hi - y_lo
+    def point_above(self, dataset, x, y, rise):
+        """
+        データの点が描かれている位置から、画面で軸の高さの rise 倍だけ上の点。注釈の座標(左の Y 軸)で返す。
+        段に積んだ図・第2Y軸・対数の軸でも、その点のすぐ上になる。
+        """
+        canvas, index = self._app.canvas, dataset.subplot_target
+        x, y = canvas.data_to_display(dataset, x, y)
+        if not 0 <= index < len(canvas.all_axes):
+            return float(x), float(y)
+        ax = canvas.all_axes[index]
+        own = (canvas.all_secondary_axes[index] if dataset.use_secondary_y else None) or ax
+        for axes in (ax, own):
+            axes.get_xlim(), axes.get_ylim()  # 自動の範囲が決まる前だと、変換が古いまま
+        pixel_x, pixel_y = own.transData.transform((x, y))
+        above = ax.transData.inverted().transform((pixel_x, pixel_y + rise * ax.bbox.height))
+        return float(x), float(above[1])
 
     def selected_datasets(self):
         return self._app.selected_datasets()

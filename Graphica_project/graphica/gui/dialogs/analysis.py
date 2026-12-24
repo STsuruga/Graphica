@@ -458,7 +458,8 @@ class PeakSettingsDialog(QDialog):
     # height の最小値を「なし」(高さで絞らない)として表示する。
     _HEIGHT_NONE = -1e12
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, for_labels=False):
+        """for_labels=True なら、ラベルの数字の桁数も聞く。"""
         super().__init__(parent)
         self.setWindowTitle("ピーク検出 設定")
         layout = QFormLayout(self)
@@ -491,6 +492,15 @@ class PeakSettingsDialog(QDialog):
         layout.addRow("最小X距離 (Distance)", self.distance_spinbox)
         layout.addRow("最小突出度 (Prominence)", self.prominence_spinbox)
 
+        self.label_decimals_spinbox = None
+        if for_labels:
+            self.label_decimals_spinbox = QSpinBox()
+            self.label_decimals_spinbox.setRange(-1, 8)
+            self.label_decimals_spinbox.setSpecialValueText(tr("自動(有効数字4桁)"))
+            self.label_decimals_spinbox.setValue(-1)
+            self.label_decimals_spinbox.setToolTip(tr("ラベルの X 値の、小数点以下の桁数。HRMS の m/z なら 4 など。"))
+            layout.addRow(tr("ラベルの小数の桁数"), self.label_decimals_spinbox)
+
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                       QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self.accept)
@@ -503,17 +513,21 @@ class PeakSettingsDialog(QDialog):
         """distance_x は X の値のまま(点の数への換算は core.analysis)。height と prominence は無効なら None。"""
         height = self.height_spinbox.value()
         prominence = self.prominence_spinbox.value()
-        return {
+        settings = {
             "peak_type": self.type_combo.currentText(),
             "height": None if height == self._HEIGHT_NONE else height,
             "distance_x": self.distance_spinbox.value(),
             "prominence": prominence if prominence > 0 else None,
         }
+        if self.label_decimals_spinbox is not None:
+            decimals = self.label_decimals_spinbox.value()
+            settings["label_decimals"] = None if decimals < 0 else decimals
+        return settings
 
     @staticmethod
-    def get_peak_settings(parent=None):
+    def get_peak_settings(parent=None, for_labels=False):
         """モーダルで開き、OK なら設定の辞書、キャンセルなら None を返す。"""
-        dialog = PeakSettingsDialog(parent)
+        dialog = PeakSettingsDialog(parent, for_labels)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             return dialog.get_settings()
         return None
