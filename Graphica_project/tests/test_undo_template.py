@@ -71,3 +71,13 @@ def test_a_line_turned_into_bars_gets_the_bar_width_of_new_bars(window):
     assert [(ds.plot_type, ds.bar_width_from_spacing) for ds in window.project.datasets] == [("Bar", True)] * 2
     window.undo_stack.undo()
     assert [(ds.plot_type, ds.bar_width_from_spacing) for ds in window.project.datasets] == [("Line", False)] * 2
+
+
+def test_the_panel_shows_the_look_of_the_template(window):
+    dataset = window.project.datasets[0]
+    window.ui.dataset_list_widget.setCurrentItem(window._get_dataset_tree_item(dataset))
+    window._apply_plot_template({"format_version": 1, "subplot_styles": [{"grid_visible": True}],
+                                 "dataset_styles": [{"linewidth": 5.0}]})
+    assert dataset.linewidth == window.ui.linewidth_spinbox.value() == 5.0
+    window.undo_stack.undo()
+    assert dataset.linewidth == window.ui.linewidth_spinbox.value() != 5.0

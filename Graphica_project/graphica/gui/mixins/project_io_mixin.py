@@ -336,6 +336,7 @@ class ProjectIOMixin:
                     dataset_changes.append((dataset, old, changed))
 
         record(axes_before, "書式テンプレートの適用", dataset_changes=dataset_changes)
+        self.property_panel.update_ui_state()
         self._update_plot()
         return True
 
