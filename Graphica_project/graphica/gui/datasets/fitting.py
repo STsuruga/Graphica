@@ -5,6 +5,7 @@
 from graphica.gui.datasets.operations.fitting import (BATCH_FIT_RUNNER, FIT_RESULT_WINDOW, FIT_RUNNER,
                                                       FITTING_OPERATIONS, MULTI_PEAK_FIT_RUNNER, RUNNER_NAMES,
                                                       burn_operation, stop_runner)
+from graphica.gui.datasets.operations.recalculation import recalculate_operation
 from graphica.gui.datasets.operations.runner import OperationState, run_operation
 
 
@@ -65,6 +66,10 @@ class FittingController:
 
     def show_fit_result(self):
         self._run(FITTING_OPERATIONS["show_fit_result"])
+
+    def recalculate(self, dataset):
+        """元のデータが変わった結果(フィットに限らず、来歴のあるもの)を、同じ設定で計算し直す。"""
+        self._run(recalculate_operation(dataset))
 
     def burn_fit_result_annotation(self, dataset, fit_result):
         self._run(burn_operation(dataset, fit_result))

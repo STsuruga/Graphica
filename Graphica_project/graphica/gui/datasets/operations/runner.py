@@ -10,6 +10,7 @@ import numpy as np
 from PySide6.QtWidgets import QDialog
 
 from graphica.gui import notify
+from graphica.gui.datasets.operations.calculations import derived, numbers
 
 INPUT_ERROR_TITLE = "入力エラー"
 EMPTY_OUTPUT_NAME_TEXT = "出力データセット名が空です。"
@@ -82,15 +83,7 @@ class OperationContext:
 
     def as_numbers(self, dataset, axis):
         """X か Y の列を数に直す。文字の列(カテゴリ軸)なら、その処理の題で知らせて止める。"""
-        values, column = (dataset.x_data, dataset.x_col_name) if axis == "x" else (dataset.y_data, dataset.y_col_name)
-        try:
-            return np.asarray(values, dtype=float)
-        except (TypeError, ValueError):
-            if axis == "x":
-                self.stop_with_warning(
-                    f"X軸の列「{column}」が数値ではないため、この処理はできません"
-                    "(文字の列はカテゴリ軸として表示だけできます)。")
-            self.stop_with_warning(f"Y軸の列「{column}」が数値ではないため、この処理はできません。")
+        return self.calculate(lambda: numbers(dataset, axis))
 
     def valid_points(self, dataset):
         """X と Y を数に直し、どちらかが NaN の点を除く。"""
@@ -117,6 +110,10 @@ class OperationContext:
             return compute()
         except ValueError as e:
             self.stop_with_warning(str(e))
+
+    def derive(self, operation, params, sources, grid=None):
+        """calculations.py の計算をして、新しいデータセットの属性(df・列の名前・来歴)を返す。"""
+        return self.calculate(lambda: derived(operation, params, sources, grid))
 
     # --- 結果 ---
 

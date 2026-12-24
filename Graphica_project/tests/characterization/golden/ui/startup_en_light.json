@@ -7946,6 +7946,17 @@
                           "text": "",
                           "visible": false,
                           "enabled": true
+                         },
+                         {
+                          "class": "QPushButton",
+                          "text": "Recalculate with the same settings",
+                          "visible": false,
+                          "enabled": true,
+                          "tooltip": "Recalculates from the current data. One Undo brings the previous result back.",
+                          "receivers": {
+                           "clicked(bool)": 1,
+                           "clicked()": 1
+                          }
                          }
                         ]
                        },

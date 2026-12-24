@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, 
 import graphica.gui.notify as notify_module
 import graphica.gui.app_settings as app_settings_module
 import graphica.gui.datasets.colors as colors_module
+import graphica.gui.datasets.operations.calculations as calculations_module
 import graphica.gui.datasets.operations.processing as processing_module
 import graphica.gui.datasets.operations.fitting as fitting_module
 import graphica.gui.datasets.operations.transfer as transfer_module
@@ -2089,7 +2090,7 @@ def test_savgol_calculation_error_warns(tmp_path, monkeypatch):
     def raiser(*a, **k):
         raise ValueError("窓幅が不正です")
 
-    monkeypatch.setattr(processing_module, "calculate_savgol", raiser)
+    monkeypatch.setattr(calculations_module, "calculate_savgol", raiser)
     warnings = _patch_warning_capture(monkeypatch)
     before_count = len(window.project.datasets)
 
@@ -2207,7 +2208,7 @@ def test_baseline_calculation_error_warns(tmp_path, monkeypatch):
     def raiser(*a, **k):
         raise ValueError("lamは正の値である必要があります")
 
-    monkeypatch.setattr(processing_module, "calculate_baseline_als", raiser)
+    monkeypatch.setattr(calculations_module, "calculate_baseline_als", raiser)
     warnings = _patch_warning_capture(monkeypatch)
     before_count = len(window.project.datasets)
 
@@ -4935,7 +4936,7 @@ def test_cumulative_integral_calculation_error_warns(tmp_path, monkeypatch):
     def raiser(*a, **k):
         raise ValueError("未知の積分方法です")
 
-    monkeypatch.setattr(processing_module, "calculate_cumulative_integral", raiser)
+    monkeypatch.setattr(calculations_module, "calculate_cumulative_integral", raiser)
     warnings = _patch_warning_capture(monkeypatch)
     before_count = len(window.project.datasets)
 
@@ -5632,7 +5633,7 @@ def test_resample_calculation_error_warns(tmp_path, monkeypatch):
     def raiser(*a, **k):
         raise ValueError("3次スプライン補間には少なくとも4点のデータが必要です")
 
-    monkeypatch.setattr(processing_module, "calculate_resample_to_grid", raiser)
+    monkeypatch.setattr(calculations_module, "calculate_resample_to_grid", raiser)
     warnings = _patch_warning_capture(monkeypatch)
     before_count = len(window.project.datasets)
 
