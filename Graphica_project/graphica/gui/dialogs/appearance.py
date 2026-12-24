@@ -40,6 +40,7 @@ from graphica.core.named_colors import (
     save_named_colors,
     update_named_color,
 )
+from graphica.core.page_margins import PageMarginError, remove_preset, rename_preset
 
 
 class LabelEditDialog(QDialog):
@@ -591,6 +592,70 @@ class NamedColorManagerDialog(QDialog):
             return
         new_index = max(0, min(index + offset, len(entries) - 1))
         self._commit(entries, new_index)
+
+
+class PageMarginManagerDialog(QDialog):
+    """「用紙に置いて確認」の窓で登録した余白(core/page_margins.py)の、名前の変更と削除。その場で保存する。"""
+
+    def __init__(self, presets, save, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("登録した余白の管理"))
+        self.resize(380, 300)
+        self.presets = presets
+        self._save = save
+
+        layout = QVBoxLayout(self)
+        self.preset_list = QListWidget()
+        self.preset_list.itemDoubleClicked.connect(lambda _item: self._on_rename())
+        layout.addWidget(self.preset_list, stretch=1)
+        buttons = QHBoxLayout()
+        self.rename_button = QPushButton(tr("名前を変更..."))
+        self.delete_button = QPushButton(tr("削除"))
+        buttons.addWidget(self.rename_button)
+        buttons.addWidget(self.delete_button)
+        buttons.addStretch()
+        layout.addLayout(buttons)
+        button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        button_box.rejected.connect(self.reject)
+        layout.addWidget(button_box)
+
+        self.rename_button.clicked.connect(self._on_rename)
+        self.delete_button.clicked.connect(self._on_delete)
+        self.preset_list.currentRowChanged.connect(self._update_button_states)
+        self._show(0)
+
+    def _update_button_states(self, *_args):
+        for button in (self.rename_button, self.delete_button):
+            button.setEnabled(self.preset_list.currentRow() >= 0)
+
+    def _show(self, row):
+        self.preset_list.clear()
+        for name, margins in self.presets:
+            values = " · ".join(f"{side} {value:g}" for side, value in zip(
+                (tr("上"), tr("下"), tr("左"), tr("右")), margins, strict=True))
+            self.preset_list.addItem(f"{name}    {values} mm")
+        self.preset_list.setCurrentRow(min(row, len(self.presets) - 1))
+        self._update_button_states()
+
+    def _commit(self, presets, row):
+        self.presets = presets
+        self._save(presets)
+        self._show(row)
+
+    def _on_rename(self):
+        row = self.preset_list.currentRow()
+        title = tr("名前を変更")
+        name, ok = notify.get_text(self, title, tr("登録名"), text=self.presets[row].name)
+        if not ok:
+            return
+        try:
+            self._commit(rename_preset(self.presets, row, name), row)
+        except PageMarginError as e:
+            notify.warning(self, title, str(e))
+
+    def _on_delete(self):
+        row = self.preset_list.currentRow()
+        self._commit(remove_preset(self.presets, row), row)
 
 
 class NamedColorPickerDialog(QDialog):

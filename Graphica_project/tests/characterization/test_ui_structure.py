@@ -183,6 +183,7 @@ def _dialog_factories(tmp_path):
     from PySide6.QtCore import QSettings
 
     import graphica.gui.dialogs as d
+    from graphica.core.page_margins import MarginPreset, PageMargins
 
     df = pd.DataFrame({"x": [1.0, 2.0, 3.0], "y": [4.0, 5.0, 6.0], "label": ["a", "b", "c"]})
     columns = list(df.columns)
@@ -228,6 +229,8 @@ def _dialog_factories(tmp_path):
         "NewDatasetDialog": lambda: d.NewDatasetDialog(),
         "NormalizeDatasetDialog": lambda: d.NormalizeDatasetDialog("ds", 0.0, 10.0),
         "OutlierDetectionDialog": lambda: d.OutlierDetectionDialog("ds"),
+        "PageMarginManagerDialog": lambda: d.PageMarginManagerDialog(
+            [MarginPreset("要旨", PageMargins(20, 25, 30, 20))], lambda _presets: None),
         "PeakSettingsDialog": lambda: d.PeakSettingsDialog(),
         "PluginParamDialog": lambda: d.PluginParamDialog(
             "設定", [{"name": "n", "type": "int", "default": 3, "label": "回数"},

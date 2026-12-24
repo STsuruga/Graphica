@@ -1,16 +1,20 @@
 """用紙やスライドの上にグラフを置いて、書き出しの大きさをマウスで決める窓。
 
-大きさの持ち主は「エクスポート」タブの幅と高さの欄。用紙と置いた位置はこの窓だけのもので、書き出しにも保存にも使わない。
+大きさの持ち主は「エクスポート」タブの幅と高さの欄。用紙・余白・置いた位置はこの窓だけのもので、書き出しにも保存にも使わない。
 """
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QLabel, QPushButton,
-                               QSizePolicy, QHBoxLayout, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QLabel, QMenu, QMessageBox,
+                               QPushButton, QSizePolicy, QHBoxLayout, QVBoxLayout, QWidget)
 
 from graphica.core.i18n import tr
-from graphica.gui import theme
+from graphica.core.page_margins import (MAX_MARGIN_MM, PageMarginError, PageMargins, body_area, dump_presets,
+                                        find_preset, normalize_name, parse_presets, put_preset)
+from graphica.gui import notify, theme
+from graphica.gui.app_settings import PAGE_MARGIN_PRESETS
 from graphica.gui.export_size import convert_length, unit_key
 from graphica.gui.export_text_sizes import TEXT_KINDS
+from graphica.gui.shell.inspector import scroll_page
 from graphica.gui.widgets import ComboMirror, SegmentedControl
 
 MM_PER_INCH = 25.4
@@ -35,7 +39,13 @@ VIEW_MARGIN_PX = 28
 HANDLE_SIZE_PX = 9
 HANDLE_GRAB_PX = 9
 MIN_GRAPH_MM = 5.0
+CENTERED_MM = 0.05
 SIDE_WIDTH = 288
+SIDE_MARGIN = 16
+WINDOW_SIZE = (980, 820)
+MARGIN_BUTTON_WIDTH = 150
+# 用紙はテーマに関係なく白いので、線の色も決め打ち
+BODY_LINE_COLOR = QColor(0, 0, 0, 120)
 
 # つまむ所の位置(左上から右下。0 は左・上、0.5 は真ん中、1 は右・下)とカーソル
 _HANDLES = {
@@ -87,6 +97,7 @@ class PageView(QWidget):
         self.setMouseTracking(True)
         self.keep_aspect = True
         self.page = (210.0, 297.0)
+        self.margins = PageMargins()
         self.graph = QRectF(0, 0, 100, 75)
         self.pixmap = None
         self.message = ""
@@ -102,6 +113,24 @@ class PageView(QWidget):
         self.page = (width_mm, height_mm)
         self.center_graph()
 
+    def set_margins(self, margins):
+        """真ん中に置いたままのグラフは、新しい範囲の真ん中へ動かす(自分で動かしたグラフはそのまま)。"""
+        offset = self.graph.center() - self.base_rect().center()
+        centered = max(abs(offset.x()), abs(offset.y())) < CENTERED_MM
+        self.margins = margins
+        if centered:
+            self.center_graph()
+        self.update()
+
+    def body_rect(self):
+        """余白を除いた本文の範囲。余白が無いか、用紙に収まらなければ None。"""
+        area = body_area(self.page, self.margins)
+        return None if area is None else QRectF(*area)
+
+    def base_rect(self):
+        """グラフを合わせる範囲。"""
+        return self.body_rect() or QRectF(0, 0, *self.page)
+
     def set_graph_size(self, width_mm, height_mm):
         if self._handle is not None:
             self.graph = anchored_rect(self._start, self._handle, width_mm, height_mm)
@@ -110,7 +139,7 @@ class PageView(QWidget):
         self.update()
 
     def center_graph(self):
-        self.graph.moveCenter(QPointF(self.page[0] / 2, self.page[1] / 2))
+        self.graph.moveCenter(self.base_rect().center())
         self.update()
 
     def set_picture(self, pixmap, message=""):
@@ -224,6 +253,12 @@ class PageView(QWidget):
             painter.drawText(graph.adjusted(8, 8, -8, -8),
                              int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap), self.message)
 
+        body = self.body_rect()
+        if body is not None:
+            # はみ出したことが分かるよう、グラフの上に描く
+            painter.setPen(QPen(BODY_LINE_COLOR, 1, Qt.PenStyle.DashLine))
+            painter.drawRect(self._to_screen(body))
+
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         accent = QColor(tokens["accent"])
         painter.setPen(QPen(accent, 1.2))
@@ -260,6 +295,8 @@ class PagePreviewWindow(QWidget):
         # 親を持つ独立した窓。タブを閉じると一緒に消える
         super().__init__(main_window, Qt.WindowType.Window)
         self._panel = panel
+        self._settings = main_window.settings
+        self._margin_name = None
         self._text_sizes = {}
         self._hidden_with_tab = False
         # 比を固定するときの幅÷高さと、それで決めた大きさ(インチ)。欄の値は丸まるので、比はそこから測り直さない
@@ -267,18 +304,29 @@ class PagePreviewWindow(QWidget):
         self._ratio_size = None
         self._keep_aspect_choice = True
         self.setWindowTitle(tr("用紙に置いて確認"))
-        self.resize(980, 720)
+        # 画面が低いときは、題の帯の分を残して収める
+        self.resize(WINDOW_SIZE[0], min(WINDOW_SIZE[1], main_window.screen().availableGeometry().height() - 60))
 
         outer = QHBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         self.view = PageView()
         outer.addWidget(self.view, 1)
-        side = QWidget()
-        side.setFixedWidth(SIDE_WIDTH)
-        outer.addWidget(side)
-        layout = QVBoxLayout(side)
-        layout.setContentsMargins(16, 16, 16, 14)
+        fields = QWidget()
+        # 右の余白の分は空けておき、スクロールバーをそこに出す
+        fields.setFixedWidth(SIDE_WIDTH - SIDE_MARGIN)
+        side = QVBoxLayout()
+        side.setSpacing(0)
+        scroll = scroll_page(fields, "page_preview_scroll")
+        scroll.setFixedWidth(SIDE_WIDTH)
+        side.addWidget(scroll, 1)
+        note = _hint(tr("保存・コピーされるのはグラフだけです。"))
+        note.setFixedWidth(SIDE_WIDTH)
+        note.setContentsMargins(SIDE_MARGIN, 8, SIDE_MARGIN, 14)
+        side.addWidget(note)
+        outer.addLayout(side)
+        layout = QVBoxLayout(fields)
+        layout.setContentsMargins(SIDE_MARGIN, SIDE_MARGIN, 0, 8)
         layout.setSpacing(8)
 
         layout.addWidget(_heading(tr("用紙")))
@@ -292,6 +340,7 @@ class PagePreviewWindow(QWidget):
         layout.addWidget(self.orientation)
         self.page_size_label = _hint()
         layout.addWidget(self.page_size_label)
+        self._build_margin_fields(layout)
 
         layout.addSpacing(10)
         layout.addWidget(_heading(tr("グラフの大きさ")))
@@ -320,7 +369,8 @@ class PagePreviewWindow(QWidget):
         buttons = QGridLayout()
         buttons.setSpacing(6)
         self.full_width_button = QPushButton(tr("幅いっぱい"))
-        self.full_width_button.setToolTip(tr("用紙の幅に合わせます。縦横比を固定していて用紙からはみ出すときは、高さに合わせます。"))
+        self.full_width_button.setToolTip(tr(
+            "用紙の幅(余白があるときは本文の幅)に合わせます。縦横比を固定していてはみ出すときは、高さに合わせます。"))
         self.half_width_button = QPushButton(tr("幅の半分"))
         self.center_button = QPushButton(tr("中央に置く"))
         buttons.addWidget(self.full_width_button, 0, 0)
@@ -349,7 +399,6 @@ class PagePreviewWindow(QWidget):
         layout.addLayout(self._size_grid)
 
         layout.addStretch(1)
-        layout.addWidget(_hint(tr("保存・コピーされるのはグラフだけです。")))
 
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -376,6 +425,36 @@ class PagePreviewWindow(QWidget):
         # タブを替えたら一緒に隠し、戻ったら出す(ほかのタブのグラフの大きさを変えていると誤解させない)
         main_window.installEventFilter(self)
 
+    def _build_margin_fields(self, layout):
+        header = QHBoxLayout()
+        header.addWidget(QLabel(tr("余白 (mm)")))
+        header.addStretch(1)
+        self.margin_button = QPushButton()
+        self.margin_button.setMaximumWidth(MARGIN_BUTTON_WIDTH)
+        self.margin_menu = QMenu(self)
+        self.margin_menu.aboutToShow.connect(self._fill_margin_menu)
+        self.margin_button.setMenu(self.margin_menu)
+        header.addWidget(self.margin_button)
+        layout.addLayout(header)
+
+        fields = QGridLayout()
+        fields.setHorizontalSpacing(8)
+        fields.setVerticalSpacing(6)
+        fields.setColumnStretch(1, 1)
+        fields.setColumnStretch(3, 1)
+        self.margin_spinboxes = PageMargins(*(QDoubleSpinBox() for _side in PageMargins._fields))
+        for index, (name, spinbox) in enumerate(
+                zip((tr("上"), tr("下"), tr("左"), tr("右")), self.margin_spinboxes, strict=True)):
+            spinbox.setDecimals(1)
+            spinbox.setRange(0, MAX_MARGIN_MM)
+            spinbox.setKeyboardTracking(False)
+            spinbox.valueChanged.connect(self._on_margins_changed)
+            fields.addWidget(QLabel(name), index // 2, index % 2 * 2)
+            fields.addWidget(spinbox, index // 2, index % 2 * 2 + 1)
+        layout.addLayout(fields)
+        self.margin_hint = _hint(tr("余白が用紙より大きいので、用紙全体を基準にします。"))
+        layout.addWidget(self.margin_hint)
+
     # --- 用紙 ---
 
     def _page_row(self):
@@ -393,8 +472,100 @@ class PagePreviewWindow(QWidget):
         size = (short, long) if self.orientation.currentData() == PORTRAIT else (long, short)
         self.page_size_label.setText(f"{size[0]:g} × {size[1]:g} mm")
         self.view.set_page(*size)
+        self._show_margins()
         self._show_size()
         self._timer.start()
+
+    # --- 余白 ---
+
+    def margins(self):
+        return PageMargins(*(round(spinbox.value(), 1) for spinbox in self.margin_spinboxes))
+
+    def set_margins(self, margins):
+        for spinbox, value in zip(self.margin_spinboxes, margins, strict=True):
+            blocked = spinbox.blockSignals(True)
+            spinbox.setValue(value)
+            spinbox.blockSignals(blocked)
+        self._on_margins_changed()
+
+    def _on_margins_changed(self, *_args):
+        self.view.set_margins(self.margins())
+        self._show_margins()
+        self._show_size()
+
+    def _show_margins(self):
+        margins = self.margins()
+        self.margin_hint.setVisible(any(margins) and self.view.body_rect() is None)
+        preset = self._matching_preset(self._load_presets())
+        name = tr("登録した余白") if preset is None else preset.name
+        # メニューの印と左右の余白の分を引く。& はショートカットの印になるので重ねる
+        shown = self.margin_button.fontMetrics().elidedText(
+            name, Qt.TextElideMode.ElideRight, MARGIN_BUTTON_WIDTH - 48)
+        self.margin_button.setText(shown.replace("&", "&&"))
+        self.margin_button.setToolTip("" if preset is None else name)
+
+    def _load_presets(self):
+        return parse_presets(PAGE_MARGIN_PRESETS.read(self._settings))
+
+    def _save_presets(self, presets):
+        PAGE_MARGIN_PRESETS.write(self._settings, dump_presets(presets))
+
+    def _matching_preset(self, presets):
+        """欄の値と同じ登録。同じ値の登録が並ぶときは、選んだ方。"""
+        matches = [preset for preset in presets if preset.margins == self.margins()]
+        return next((preset for preset in matches if preset.name == self._margin_name), matches[0] if matches else None)
+
+    def _fill_margin_menu(self):
+        menu = self.margin_menu
+        menu.clear()
+        presets = self._load_presets()
+        current = self._matching_preset(presets)
+        for preset in presets:
+            action = menu.addAction(preset.name.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(preset == current)
+            action.triggered.connect(lambda _checked=False, chosen=preset: self._apply_preset(chosen))
+        if presets:
+            menu.addSeparator()
+        menu.addAction(tr("余白なし")).triggered.connect(lambda: self.set_margins(PageMargins()))
+        menu.addSeparator()
+        menu.addAction(tr("この余白を登録...")).triggered.connect(self._register_margins)
+        manage = menu.addAction(tr("登録した余白の管理..."))
+        manage.setEnabled(bool(presets))
+        manage.triggered.connect(self._manage_margins)
+
+    def _apply_preset(self, preset):
+        self._margin_name = preset.name
+        self.set_margins(preset.margins)
+
+    def _register_margins(self):
+        title = tr("余白を登録")
+        name, ok = notify.get_text(self, title, tr("登録名(同じ名前があれば上書き)"), text=self._margin_name or "")
+        if not ok:
+            return
+        presets = self._load_presets()
+        try:
+            name = normalize_name(name)
+            updated = put_preset(presets, name, self.margins())
+        except PageMarginError as e:
+            notify.warning(self, title, str(e))
+            return
+        index = find_preset(presets, name)
+        if index != -1 and presets[index].margins != self.margins():
+            answer = notify.question(self, title, tr("「{name}」を今の余白で上書きしますか?").format(name=name))
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        self._save_presets(updated)
+        self._margin_name = name
+        self._show_margins()
+
+    def _manage_margins(self):
+        from graphica.gui.dialogs import PageMarginManagerDialog
+
+        dialog = PageMarginManagerDialog(self._load_presets(), self._save_presets, self)
+        dialog.exec()
+        dialog.deleteLater()
+        self._show_margins()
 
     # --- 大きさ ---
 
@@ -432,10 +603,10 @@ class PagePreviewWindow(QWidget):
         self._sync()
 
     def _set_width_share(self, share):
-        page_width, page_height = self.view.page
-        width, height = page_width * share, self.view.graph.height()
+        base = self.view.base_rect()
+        width, height = base.width() * share, self.view.graph.height()
         if self.view.keep_aspect:
-            width = min(width, page_height * self._ratio)
+            width = min(width, base.height() * self._ratio)
         self._apply_size(width, height)
         self.view.center_graph()
 
@@ -470,10 +641,15 @@ class PagePreviewWindow(QWidget):
 
     def _show_size(self):
         graph = self.view.graph
-        parts = [tr("用紙の幅の {percent}%").format(percent=f"{graph.width() / self.view.page[0] * 100:.0f}")]
+        text = tr("用紙の幅の {percent}%").format(percent=f"{graph.width() / self.view.page[0] * 100:.0f}")
+        body = self.view.body_rect()
+        if body is not None:
+            share = tr("本文の幅の {percent}%").format(percent=f"{graph.width() / body.width() * 100:.0f}")
+            text = f"{share} · {text}"
         if unit_key(self._panel.unit_combo.currentData()) != 'mm':
-            parts.insert(0, f"{graph.width():.1f} × {graph.height():.1f} mm")
-        self.share_label.setText(" · ".join(parts))
+            separator = " · " if body is None else "\n"
+            text = f"{graph.width():.1f} × {graph.height():.1f} mm{separator}{text}"
+        self.share_label.setText(text)
 
     def _show_text_sizes(self):
         scale = self._panel.text_scale()
@@ -514,6 +690,8 @@ class PagePreviewWindow(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self._sync()
+        # ほかのタブの窓や設定の読み込みで、登録が変わっていることがある
+        self._show_margins()
         self._timer.start()
 
     def resizeEvent(self, event):
