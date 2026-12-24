@@ -1,7 +1,10 @@
 import copy
 import logging
-from PySide6.QtGui import QUndoCommand
 from typing import TYPE_CHECKING, Any, Callable
+
+import pandas as pd
+from PySide6.QtGui import QUndoCommand
+
 if TYPE_CHECKING:
     from graphica.core.dataset import Dataset
     from graphica.models.project import ProjectModel
@@ -116,6 +119,43 @@ class RenameColumnCommand(QUndoCommand):
 
     def undo(self) -> None:
         self.dataset.rename_column(self.new_name, self.old_name)
+
+
+class SetColumnsCommand(QUndoCommand):
+    """列をまとめて書き込む(列の計算など)。同じ名前の列があれば上書きし、取り消しで型ごと戻す。"""
+    def __init__(self, dataset: "Dataset", columns: dict[str, Any], description: str,
+                 on_applied: Callable[[], Any] | None = None) -> None:
+        """columns は {列名: 値}。長さが合わないなど、書き込めない値ならここで例外になる。
+        on_applied はタブの Undo で積むときの描き直し(データエディタでは要らない)。"""
+        super().__init__(description)
+        self.dataset = dataset
+        table = pd.DataFrame(index=dataset.df.index)
+        for name, values in columns.items():
+            table[name] = values
+        self.new_columns = {name: table[name] for name in columns}
+        self.old_columns = {name: dataset.df[name].copy() for name in columns if name in dataset.df.columns}
+        self.on_applied = on_applied
+
+    def redo(self) -> None:
+        for name, values in self.new_columns.items():
+            self.dataset.replace_column(name, values.copy())
+        self._applied()
+
+    def undo(self) -> None:
+        for name in self.new_columns:
+            if name in self.old_columns:
+                self.dataset.replace_column(name, self.old_columns[name].copy())
+            elif self.dataset.is_column_in_use(name):
+                # 足した後にその列を X/Y にされていたら、消すと描画が壊れるので残す
+                logger.warning("Undo不可: 列 '%s' はプロットに使用されています。", name)
+                self.setObsolete(True)
+            else:
+                self.dataset.remove_column(name)
+        self._applied()
+
+    def _applied(self) -> None:
+        if self.on_applied is not None:
+            self.on_applied()
 
 
 class SetDatasetPropertiesCommand(QUndoCommand):

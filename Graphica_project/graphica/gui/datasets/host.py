@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 
 from graphica.core.axis_settings import axis_setting
-from graphica.core.commands import SetAnnotationsCommand, SetMaskedRowsCommand
+from graphica.core.commands import SetAnnotationsCommand, SetColumnsCommand, SetMaskedRowsCommand
 
 
 class DatasetHost:
@@ -170,6 +170,11 @@ class DatasetHost:
         self._app.undo_stack.push(SetMaskedRowsCommand(
             dataset, old_masked, new_masked, description=description,
             on_applied=self._app.property_panel.on_data_structure_changed))
+
+    def columns_command(self, dataset, columns, description):
+        """列({列名: 値})を書き込むコマンド。積むまでは何も変わらない。書き込めない値なら例外になる。"""
+        return SetColumnsCommand(dataset, columns, description,
+                                 on_applied=self._app.property_panel.on_data_structure_changed)
 
     def push_property_change(self, dataset, old_values, new_values, description, skip_if_unchanged=True):
         """データセットの属性の変更を Undo できる形で積む(skip_if_unchanged なら変化が無いときは何もしない)。"""
