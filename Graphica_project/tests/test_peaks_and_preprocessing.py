@@ -12,7 +12,7 @@ from graphica.core.analysis import (
 )
 from graphica.core.dataset import Dataset
 from graphica.core.grid_data import compute_z_grid
-from graphica.gui.dialogs import PeakSettingsDialog
+from graphica.gui.dialogs import BaselineCorrectionDialog, PeakSettingsDialog
 from tests.test_dataset_mixin import _add_and_select_dataset, _make_isolated_plotter_app
 
 PEAKS = "上に凸 (Peaks)"
@@ -151,6 +151,19 @@ def test_alignment_ignores_a_constant_offset(offset):
     a, b = np.linspace(0, 10, 1001), np.linspace(2, 12, 501)
     result = calculate_cross_correlation_alignment(a, _gauss(a, 4) + offset, b, _gauss(b, 4.5) + offset)
     assert result["shift"] == pytest.approx(-0.5, abs=0.02)
+
+
+@pytest.mark.parametrize("points", [200, pytest.param(1000, marks=_broken("V-37")),
+                                    pytest.param(5000, marks=_broken("V-37"))])
+def test_the_default_baseline_does_not_eat_the_peak_of_finer_data(tmp_path, monkeypatch, points):
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    x = np.linspace(0, 100, points)
+    df = pd.DataFrame({"x": x, "y": 5 + 0.05 * x + _gauss(x, 50, 10, 3)})
+    _add_and_select_dataset(window, Dataset(name="d", df=df, x_col_name="x", y_col_name="y"))
+    monkeypatch.setattr(BaselineCorrectionDialog, "exec", lambda self: BaselineCorrectionDialog.DialogCode.Accepted)
+    window.processing.baseline_correction()
+    corrected = window.project.datasets[-1].y_data
+    np.testing.assert_allclose(corrected, _gauss(x, 50, 10, 3), atol=0.2)
 
 
 @_broken("V-37")
