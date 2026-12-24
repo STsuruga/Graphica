@@ -8525,7 +8525,7 @@
                                  {
                                   "class": "QCheckBox",
                                   "name": "smoothing_checkbox",
-                                  "text": "Smooth the display",
+                                  "text": "Smooth the look only",
                                   "checked": false,
                                   "visible": false,
                                   "enabled": false,

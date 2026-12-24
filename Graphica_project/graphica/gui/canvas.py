@@ -431,8 +431,8 @@ class _CanvasDrawingMixin:
     def _downsample_for_display(self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution):
         return data_1d.downsample_for_display(self, ds, plot_x_data, plot_y_data, is_category_x, full_resolution)
 
-    def _draw_smoothed(self, target_ax, ds, plot_x_data, plot_y_data, plot_kwargs):
-        return data_1d.draw_smoothed(self, target_ax, ds, plot_x_data, plot_y_data, plot_kwargs)
+    def _draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs):
+        return data_1d.draw_smoothed(self, target_ax, ds, all_points, shown_points, plot_kwargs)
 
     def _draw_plot_type(self, target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs):
         return data_1d.draw_plot_type(self, target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs)
