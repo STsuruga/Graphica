@@ -19,6 +19,7 @@ from graphica.core.analysis import (calculate_savgol,
                            calculate_zscore_outliers, calculate_iqr_outliers,
                            calculate_resample_to_grid, calculate_histogram, calculate_kde, calculate_error_propagation,
                            calculate_cross_correlation_alignment, split_dataframe_by_column)
+from graphica.core.i18n import tr
 from graphica.core.dataset import Dataset
 from graphica.core.safe_eval import safe_eval_column_formula
 from graphica.gui.datasets.operations.runner import Operation
@@ -306,6 +307,8 @@ def interval_integral(op):
     result_text += f"  積分範囲: {x_range[0]: .6g} 〜 {x_range[1]: .6g}\n"
     result_text += f"  ベースライン差し引き: {'あり(範囲両端を結ぶ直線)' if subtract_baseline else 'なし'}\n"
     result_text += f"  使用データ点数: {result['n_points']}\n"
+    if result['interpolated_ends']:
+        result_text += "  " + tr("範囲の端の Y は、両隣の点から補間しました。") + "\n"
     result_text += f"  積分値 = {result['integral']: .6e}\n"
 
     op.show_result_window(INTEGRAL_RESULT_WINDOW, lambda: ResultDialog(
