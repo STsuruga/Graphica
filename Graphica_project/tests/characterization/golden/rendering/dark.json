@@ -5789,22 +5789,21 @@
     "xscale": "log",
     "yscale": "log",
     "xticks": [
-     "$\\mathdefault{0}$",
-     "",
-     "",
-     "",
-     "",
-     "$\\mathdefault{10^{3}}$"
+     "$\\mathdefault{10^{-1}}$",
+     "$\\mathdefault{10^{0}}$",
+     "$\\mathdefault{10^{1}}$",
+     "$\\mathdefault{10^{2}}$",
+     "$\\mathdefault{10^{3}}$",
+     "$\\mathdefault{10^{4}}$"
     ],
     "yticks": [
-     "$\\mathdefault{0}$",
-     "",
+     "$\\mathdefault{10^{-1}}$",
+     "$\\mathdefault{10^{0}}$",
+     "$\\mathdefault{10^{1}}$",
+     "$\\mathdefault{10^{2}}$",
+     "$\\mathdefault{10^{3}}$",
      "$\\mathdefault{10^{4}}$",
-     "",
-     "",
-     "",
-     "",
-     ""
+     "$\\mathdefault{10^{5}}$"
     ],
     "facecolor": "#181b1fff",
     "visible": true,

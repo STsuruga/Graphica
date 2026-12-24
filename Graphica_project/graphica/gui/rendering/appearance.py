@@ -10,6 +10,7 @@ from graphica.gui.rendering.common import (
     LIGHT_GRID_COLOR, LIGHT_LEGEND_EDGECOLOR, LIGHT_LEGEND_FACECOLOR, _AxisStyle, _LOG_MINOR_SUBS_PRESETS,
     _apply_legend_order, _apply_tick_decimal_places, _apply_tick_format_mode, _legend_position_from_settings,
     _resolve_tick_lengths, _safe_multiple_locator)
+from graphica.gui.rendering.log_ticks import set_log_ticks
 from matplotlib.font_manager import FontProperties
 
 
@@ -89,6 +90,19 @@ def apply_limits_and_scale(canvas, ax, settings, is_category_x, axis_index=None)
     ax.yaxis.set_inverted(axis_inverted(settings, 'y'))
 
 
+def _apply_major_ticks(axis, settings, axis_key, limits):
+    """数値の軸の主目盛。間隔の指定は、対数の軸で目盛が2つに届かないときは使わない。"""
+    interval = axis_setting(settings, f'{axis_key}_major_tick_interval')
+    fixed = axis_setting(settings, f'{axis_key}_major_tick_mode') != 0
+    interval_locator = _safe_multiple_locator(interval, *limits) if fixed and interval > 0 else None
+    if axis_setting(settings, f'{axis_key}_log'):
+        set_log_ticks(axis, interval_locator)
+    elif not fixed:
+        axis.set_major_locator(ticker.AutoLocator())
+    elif interval_locator is not None:
+        axis.set_major_locator(interval_locator)
+
+
 def apply_tick_locators(canvas, ax, settings, is_date_x, is_category_x):
     x_min_lim, x_max_lim = ax.get_xlim()
     y_min_lim, y_max_lim = ax.get_ylim()
@@ -101,15 +115,9 @@ def apply_tick_locators(canvas, ax, settings, is_date_x, is_category_x):
     elif is_category_x:
         # matplotlib が付けたカテゴリ用の目盛りのまま(数値用で上書きするとラベルが崩れる)
         pass
-    elif axis_setting(settings, 'x_major_tick_mode') == 0: ax.xaxis.set_major_locator(ticker.AutoLocator())
     else:
-        interval = axis_setting(settings, 'x_major_tick_interval')
-        if interval > 0: ax.xaxis.set_major_locator(_safe_multiple_locator(interval, x_min_lim, x_max_lim))
-
-    if axis_setting(settings, 'y_major_tick_mode') == 0: ax.yaxis.set_major_locator(ticker.AutoLocator())
-    else:
-        interval = axis_setting(settings, 'y_major_tick_interval')
-        if interval > 0: ax.yaxis.set_major_locator(_safe_multiple_locator(interval, y_min_lim, y_max_lim))
+        _apply_major_ticks(ax.xaxis, settings, 'x', (x_min_lim, x_max_lim))
+    _apply_major_ticks(ax.yaxis, settings, 'y', (y_min_lim, y_max_lim))
 
     if is_date_x or is_category_x:
         ax.xaxis.set_minor_locator(ticker.NullLocator())
@@ -299,6 +307,10 @@ def _apply_secondary_y_limits_and_ticks(secondary_ax, settings):
         secondary_ax.set_yscale('log' if is_log else 'linear')
     secondary_ax.yaxis.set_inverted(axis_inverted(settings, 'y2'))
 
+    if is_log:
+        set_log_ticks(secondary_ax.yaxis)
+        # 補助目盛にも数字を付ける matplotlib の既定だと、主目盛の数字と重なる
+        secondary_ax.yaxis.set_minor_formatter(ticker.NullFormatter())
     y_min_lim, y_max_lim = secondary_ax.get_ylim()
     if axis_setting(settings, 'y2_major_tick_mode') == 1:
         interval = axis_setting(settings, 'y2_major_tick_interval')
@@ -365,7 +377,10 @@ def apply_unit_conversion_x_axis(canvas, ax, settings, style, is_date_x, is_cate
 
     secondary_x_ax = ax.secondary_xaxis('top', functions=(_forward, _inverse))
     # 逆数の変換では値域が極端に広がり、既定の AutoLocator が千本を超える目盛りを作ろうとする
-    secondary_x_ax.xaxis.set_major_locator(ticker.MaxNLocator(nbins=8))
+    if axis_setting(settings, 'x_log'):
+        set_log_ticks(secondary_x_ax.xaxis)
+    else:
+        secondary_x_ax.xaxis.set_major_locator(ticker.MaxNLocator(nbins=8))
     secondary_x_ax.set_xlabel(X_AXIS_UNIT_LABELS.get(target_unit, target_unit),
                                **style.label_font, color=style.label_color)
     for label in secondary_x_ax.get_xticklabels():

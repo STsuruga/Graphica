@@ -3761,3 +3761,60 @@ def test_contour_mode_with_invalid_grid_does_not_crash():
 
     assert ds.artist is None
     plt.close(c.fig)
+
+
+# --- 対数の軸の目盛 ---
+
+def _numbers_in_view(ax, name):
+    ax.figure.canvas.draw()
+    axis = getattr(ax, f"{name}axis")
+    low, high = sorted(getattr(ax, f"get_{name}lim")())
+    return [label.get_text() for value, label in zip(axis.get_ticklocs(), axis.get_ticklabels())
+            if low * (1 - 1e-9) <= value <= high * (1 + 1e-9) and label.get_text()]
+
+
+def _log_axis(canvas, y_range, **settings):
+    ds = Dataset(name="d", df=pd.DataFrame({"x": np.linspace(1, 9, 30), "y": np.linspace(*y_range, 30)}),
+                 x_col_name="x", y_col_name="y")
+    canvas.redraw_all([ds], 1, 1, [{"y_log": True, **settings}])
+    return canvas.all_axes[0]
+
+
+@pytest.mark.parametrize("y_range", [(1, 1e4), (1, 10), (3, 40), (30, 70), (22, 28), (22.3, 22.9), (2e-7, 8e-7),
+                                     (3e5, 7e6), (1e-12, 1e12), (100, 100.001)])
+def test_log_axis_has_numbers_in_any_range(canvas, y_range):
+    numbers = _numbers_in_view(_log_axis(canvas, y_range), "y")
+    assert 2 <= len(numbers) <= 11
+    assert len(set(numbers)) == len(numbers)
+
+
+def test_log_axis_numbers_are_plain_or_powers_of_ten(canvas):
+    assert _numbers_in_view(_log_axis(canvas, (1, 1000)), "y") == [
+        rf"$\mathdefault{{10^{{{n}}}}}$" for n in range(4)]
+    assert _numbers_in_view(_log_axis(canvas, (3, 40)), "y") == ["5", "10", "20"]
+    assert _numbers_in_view(_log_axis(canvas, (3e6, 4e7)), "y") == [
+        rf"$\mathdefault{{{n}}}$" for n in (r"5\times10^{6}", r"1\times10^{7}", r"2\times10^{7}")]
+
+
+def test_log_axis_numbers_follow_a_zoom(canvas):
+    ax = _log_axis(canvas, (1, 1e4))
+    ax.set_ylim(30, 70)
+    assert _numbers_in_view(ax, "y") == ["30", "40", "50", "60", "70"]
+
+
+def test_log_axis_keeps_a_chosen_interval_only_when_it_gives_enough_ticks(canvas):
+    interval = {"y_major_tick_mode": 1, "y_major_tick_interval": 25.0}
+    assert _numbers_in_view(_log_axis(canvas, (10, 120), **interval), "y") == ["25", "50", "75", "100"]
+    interval["y_major_tick_interval"] = 5000.0
+    assert len(_numbers_in_view(_log_axis(canvas, (1, 1000), **interval), "y")) == 4
+
+
+def test_secondary_axes_on_a_log_scale_have_numbers(canvas):
+    ds = Dataset(name="d", df=pd.DataFrame({"x": np.linspace(400, 800, 30), "y": np.linspace(30, 70, 30)}),
+                 x_col_name="x", y_col_name="y")
+    ds.use_secondary_y = True
+    canvas.redraw_all([ds], 1, 1, [{
+        "y2_log": True, "x_log": True, "x_secondary_axis_source_unit": "nm", "x_secondary_axis_target_unit": "eV"}])
+    assert _numbers_in_view(canvas.all_secondary_axes[0], "y") == ["30", "40", "50", "60", "70"]
+    top = canvas.all_axes[0].child_axes[0]
+    assert len(_numbers_in_view(top, "x")) >= 2
