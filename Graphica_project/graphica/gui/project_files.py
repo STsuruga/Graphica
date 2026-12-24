@@ -2,6 +2,7 @@
 import logging
 import os
 import secrets
+import shutil
 import time
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QDialog, QMessageBox
@@ -115,22 +116,14 @@ def update_autosave_path(app):
     app._autosave_filename = os.path.join(autosave_dir, app._autosave_base_filename)
 
 
-def rotate_autosave_generations(app):
-    """autosave.gra を autosave.1.gra, autosave.2.gra, ... へ押し出す。"""
+def rotate_autosave_generations(app, previous):
+    """autosave.1.gra 以降を1つずつ古い側へ送り、previous(上書きする前の autosave.gra の控え)を autosave.1.gra にする。"""
     base, ext = os.path.splitext(app._autosave_filename)
-
-    oldest = f"{base}.{AUTOSAVE_GENERATIONS - 1}{ext}"
-    if os.path.exists(oldest):
-        os.remove(oldest)
-
     for gen in range(AUTOSAVE_GENERATIONS - 2, 0, -1):
         src = f"{base}.{gen}{ext}"
-        dst = f"{base}.{gen + 1}{ext}"
         if os.path.exists(src):
-            os.replace(src, dst)
-
-    if os.path.exists(app._autosave_filename):
-        os.replace(app._autosave_filename, f"{base}.1{ext}")
+            os.replace(src, f"{base}.{gen + 1}{ext}")
+    os.replace(previous, f"{base}.1{ext}")
 
 
 def sync_project_from_ui(app):
@@ -164,8 +157,13 @@ def has_unsaved_changes(app):
             return False
     if app._saved_content_fingerprint is None:
         return True
-    app._sync_project_from_ui()
-    return app.project.content_fingerprint() != app._saved_content_fingerprint
+    try:
+        app._sync_project_from_ui()
+        return app.project.content_fingerprint() != app._saved_content_fingerprint
+    except Exception:
+        # 比べられないまま閉じると、確認なしに失われる
+        logger.exception("未保存の変更があるかを調べられませんでした")
+        return True
 
 
 def confirm_unsaved_changes(app, action_text):
@@ -194,10 +192,19 @@ def confirm_unsaved_changes(app, action_text):
 
 
 def auto_save(app):
+    previous = None
     try:
         app._sync_project_from_ui()
-        app._rotate_autosave_generations()
+        # 空の内容で世代を送ると、前回の作業が数回で消える
+        if not app.project.datasets and not app.project.plugin_data:
+            return
+        # 世代を送るのは書けた後。先に送ると、失敗が続いたときに全部の世代が無くなる
+        if os.path.exists(app._autosave_filename):
+            base, ext = os.path.splitext(app._autosave_filename)
+            previous = shutil.copy2(app._autosave_filename, f"{base}.previous{ext}")
         app.project.save_project(app._autosave_filename)
+        if previous:
+            app._rotate_autosave_generations(previous)
         # ステータスバーの「自動保存 N 分前」の起点
         app._last_autosave_time = time.monotonic()
         canvas_area.refresh_status_bar(app)
@@ -205,6 +212,16 @@ def auto_save(app):
     except Exception as e:
         logger.exception("オートセーブに失敗しました")
         app.statusBar().showMessage(f"オートセーブ失敗: {e}", 3000)
+    finally:
+        if previous and os.path.exists(previous):
+            _remove_quietly(previous)
+
+
+def _remove_quietly(path):
+    try:
+        os.remove(path)
+    except OSError:
+        logger.warning("一時ファイルを消せませんでした: %s", path)
 
 
 def manual_save(app):

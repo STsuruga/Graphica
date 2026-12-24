@@ -35,7 +35,7 @@ ALLOWED = {
     "graphica/gui/mixins/project_io_mixin.py": 4,
     "graphica/gui/panels/axis_settings.py": 1,
     "graphica/gui/plugin_context.py": 1,
-    "graphica/gui/project_files.py": 3,
+    "graphica/gui/project_files.py": 4,
     "graphica/gui/rendering/annotations.py": 1,
     "graphica/gui/rendering/data_1d.py": 1,
     "graphica/gui/task_runner.py": 1,

@@ -61,6 +61,7 @@ def test_the_status_bar_counts_datasets_and_the_selection(tab):
 
 
 def test_an_autosave_shows_just_now(tab, monkeypatch):
+    tab._add_dataset(_dataset("a"))
     monkeypatch.setattr(tab.project, "save_project", lambda path: None)
     tab.autosave_timer.start(5 * 60 * 1000)
     tab.auto_save()
