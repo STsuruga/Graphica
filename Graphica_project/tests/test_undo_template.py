@@ -62,3 +62,12 @@ def test_the_default_template_of_a_new_tab_is_not_an_undo_step(window):
     with window.panels["axis_settings"].without_undo():
         window._apply_plot_template(copy.deepcopy(TEMPLATES["now"]))
     assert window.undo_stack.count() == 0
+
+
+def test_a_line_turned_into_bars_gets_the_bar_width_of_new_bars(window):
+    """種類を棒に変えたときと同じ幅にする。Undo では幅の指定も戻る。"""
+    window._apply_plot_template({"format_version": 1, "subplot_styles": [{"grid_visible": True}],
+                                 "dataset_styles": [{"plot_type": "Bar"}]})
+    assert [(ds.plot_type, ds.bar_width_from_spacing) for ds in window.project.datasets] == [("Bar", True)] * 2
+    window.undo_stack.undo()
+    assert [(ds.plot_type, ds.bar_width_from_spacing) for ds in window.project.datasets] == [("Line", False)] * 2

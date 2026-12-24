@@ -6,6 +6,7 @@ from graphica.gui import notify
 from graphica.gui import motion
 from graphica.gui import dialog_dirs
 from graphica.gui import app_settings
+from graphica.core.bar_layout import as_new_bar
 from graphica.core.atomic_write import write_text_atomically
 from graphica.gui import theme
 from graphica.gui.builders import canvas_area
@@ -329,7 +330,10 @@ class ProjectIOMixin:
                 _apply_dataset_style(dataset, dataset_styles[i % len(dataset_styles)], with_content)
                 changed = {attr: getattr(dataset, attr) for attr in STYLE_ATTRS if getattr(dataset, attr) != old[attr]}
                 if changed:
-                    dataset_changes.append((dataset, {attr: old[attr] for attr in changed}, changed))
+                    old, changed = as_new_bar(dataset, {attr: old[attr] for attr in changed}, changed)
+                    for attr, value in changed.items():
+                        setattr(dataset, attr, value)
+                    dataset_changes.append((dataset, old, changed))
 
         record(axes_before, "書式テンプレートの適用", dataset_changes=dataset_changes)
         self._update_plot()
