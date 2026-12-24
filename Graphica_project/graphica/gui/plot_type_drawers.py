@@ -10,7 +10,7 @@ import logging
 import numpy as np
 from scipy.stats import gaussian_kde
 
-from graphica.core.bar_layout import BAR_WIDTH
+from graphica.core.bar_layout import single_bar_width
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE, legend_text
 from graphica.core.marker_style import (
     apply_mapped_hollow, line_marker_kwargs, mapped_scatter_marker_kwargs, scatter_marker_kwargs)
@@ -90,7 +90,8 @@ def draw_area(canvas, ax, ds, x, y, plot_kwargs, axis_index):
 
 
 def draw_bar(canvas, ax, ds, x, y, plot_kwargs, axis_index):
-    offset, width = canvas.bar_slots.get(ds.dataset_id, (0.0, BAR_WIDTH))
+    slot = canvas.bar_slots.get(ds.dataset_id)
+    offset, width = slot or (0.0, single_bar_width(ds, canvas.axis_is_category_x[axis_index]))
     bars = ax.bar(x, y, width, color=ds.color, alpha=ds.alpha, label=legend_text(ds), **plot_kwargs)
     if offset:
         # カテゴリや日時の X には足し算できないので、軸の単位の数値になった棒の方をずらす

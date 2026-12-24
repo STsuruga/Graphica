@@ -331,7 +331,7 @@ def _apply_secondary_y_limits_and_ticks(secondary_ax, settings):
             interval = axis_setting(settings, 'y2_minor_tick_interval')
             if interval > 0:
                 secondary_ax.yaxis.set_minor_locator(_safe_multiple_locator(interval, y_min_lim, y_max_lim))
-    elif not is_log:
+    else:
         secondary_ax.yaxis.set_minor_locator(ticker.NullLocator())
 
 

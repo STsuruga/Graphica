@@ -612,7 +612,7 @@ class ResultDialog(QDialog):
             self.copy_button.setText(original_text)
             self.copy_button.setEnabled(True)
 
-        QTimer.singleShot(1200, _restore)
+        QTimer.singleShot(1200, self.copy_button, _restore)
 
     def _on_save_csv(self):
         file_path, _ = dialog_dirs.get_save_file_name(

@@ -92,6 +92,11 @@ CASES = {
     "step": project_of([dataset(plot_type="Step")]),
     "colour by column": project_of([dataset(plot_type="Z-Color Scatter", z_col_name="z")]),
     "one bar series": project_of([dataset(plot_type="Bar")], {"y_autoscale_margin": True}),
+    "one bar series, wide steps": project_of([dataset(x=X * 10, plot_type="Bar", bar_width_from_spacing=True)]),
+    "bars side by side, narrow steps": project_of(
+        [dataset(name, x=X / 10, plot_type="Bar", bar_width_from_spacing=True) for name in "ab"]),
+    "bars by the hour": project_of([dataset(x=pd.date_range("2024-01-01 06:00", periods=5, freq="h"), plot_type="Bar",
+                                            bar_width_from_spacing=True)]),
     "bars side by side": project_of([dataset(plot_type="Bar"), dataset("b", y=Y[::-1], plot_type="Bar"),
                                      dataset("c", plot_type="Line")]),
     "category bars": project_of([dataset(x=list("pqrst"), plot_type="Bar"),
