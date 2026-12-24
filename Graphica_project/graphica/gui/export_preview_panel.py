@@ -178,13 +178,14 @@ class ExportPreviewPanel(QWidget):
         self.crop_outside_frame_checkbox.setToolTip("SVG・PDF で、プロット枠の外にはみ出す線・点・塗りを削って書き出します(クリッピングマスクも使いません)。PowerPoint で「図形に変換」したときなどに、枠の外のデータが出てこなくなります。オフのときは枠の外のデータも残し、マスクで隠します。2D マップは削らずマスクで隠します。")
         form.addRow(self.crop_outside_frame_checkbox)
 
-        # プレビューは応答を優先して常に間引いて描く。このチェックは保存とコピーだけに効く
-        # 解像度(dpi)の設定と取り違えられたので、「間引かない」ことを名前にする
+        # プレビューは応答を優先して常に間引いて描く。このチェックは保存とコピーだけに効く。
+        # 間引くと細いピークの高さや形が変わるので、既定はオン。解像度(dpi)と取り違えられたので、名前で「間引かない」と言う
         self.full_resolution_checkbox = QCheckBox("データを間引かずに保存/コピー")
         self.full_resolution_checkbox.setToolTip(
             "「名前を付けて保存」「コピー」で、点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)を、"
             "画面表示用に間引かず全データ点で描きます(処理が遅くなる場合があります)。画像の解像度(dpi)とは別の設定です。常に描き直すプレビュー自体は、応答を優先して間引いたまま表示します。"
         )
+        self.full_resolution_checkbox.setChecked(True)
         form.addRow(self.full_resolution_checkbox)
 
         layout.addWidget(self._size_section['section'])
@@ -196,6 +197,13 @@ class ExportPreviewPanel(QWidget):
         self.preview_label.setObjectName("export_preview_frame")
         self.preview_label.setWordWrap(True)
         layout.addWidget(self.preview_label, 1)
+        self.thinned_label = QLabel()
+        self.thinned_label.setProperty("hint", True)
+        self.thinned_label.setWordWrap(True)
+        self.thinned_label.hide()
+        layout.addWidget(self.thinned_label)
+        self._preview_is_thinned = False
+        self.full_resolution_checkbox.toggled.connect(self._update_thinned_label)
 
         button_row = QHBoxLayout()
         # インスペクタは縦のスクロールバーの幅をいつも取っておくので、この行が入るように少し詰める
@@ -355,6 +363,7 @@ class ExportPreviewPanel(QWidget):
         if rendered is None:
             return
         self._current_pixmap = rendered.pixmap
+        self._update_thinned_label()
         if rendered.pixmap is None:
             self.preview_label.setPixmap(QPixmap())
             self.preview_label.setText(rendered.message)
@@ -365,6 +374,13 @@ class ExportPreviewPanel(QWidget):
                                    Qt.AspectRatioMode.KeepAspectRatio,
                                    Qt.TransformationMode.SmoothTransformation)
         )
+
+    def _update_thinned_label(self, *_args):
+        self.thinned_label.setVisible(self._preview_is_thinned)
+        self.thinned_label.setText(
+            tr("プレビューは点を間引いて表示しています(保存・コピーは全点で描きます)。")
+            if self.full_resolution_checkbox.isChecked()
+            else tr("点を間引いて表示しています(保存・コピーも間引きます)。"))
 
     def render_preview_for(self, target_width_px, target_height_px):
         """今の設定の図を、見せる大きさ(画素)に合う解像度で描く。大きさが 0 なら None。"""
@@ -380,6 +396,7 @@ class ExportPreviewPanel(QWidget):
         if dpi is None:
             return RenderedPreview(None, {}, preview_too_large_text(width_in, height_in, options["dpi"]))
         self._last_text_sizes = {}
+        self._preview_is_thinned = False
         pixmap = self._render_full_figure_pixmap(*figure_size, dpi)
         if pixmap is None or pixmap.isNull():
             return RenderedPreview(None, {}, tr(NO_PREVIEW_TEXT))
@@ -450,6 +467,7 @@ class ExportPreviewPanel(QWidget):
                 pixmap.loadFromData(buf.read())
                 buf.close()
                 self._last_text_sizes = figure_text_sizes(temp_canvas.fig)
+                self._preview_is_thinned = bool(temp_canvas.thinned_dataset_ids)
                 return pixmap
             finally:
                 temp_canvas.deleteLater()
