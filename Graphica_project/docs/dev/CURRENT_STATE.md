@@ -13,11 +13,14 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-12-24): v2.9.0 を公開した(macOS 版は後から足す)
+## 現在地(2026-12-24): v2.9.0 を公開した
 
 - ユーザーが、信頼性の見直しの第1弾を第2弾より先に公開すると決めた。中身は第1弾(PR #184〜#193)と「用紙に置いて確認」(PR #182)。
-- PyPI と GitHub Releases(Windows のインストーラーと zip)に公開済み。Mac の CI が順番待ちなので、`Graphica-macos.zip` は通りしだい足す
-  (リリースノートの「macOS 版は準備中」も消す)。今後も Mac が詰まったら Windows 版を先に出す(`RELEASE_CHECKLIST.md`)。
+- PyPI と GitHub Releases(Windows のインストーラーと zip、macOS の zip)に公開済み。Windows 版を先に出し、macOS 版は後から足した
+  (`RELEASE_CHECKLIST.md`)。
+- **開発中のマージも、Mac が順番待ちなだけなら Windows の合格で進む(ユーザー決定)。** `test-windows` の3件と `install-check` が通り、Mac が
+  まだ走っていないだけのときに限る。Mac は master で区切りごとに確かめ、本物の不合格が出たら次の項目より先に直す。Mac 版の公開は
+  Mac のテストが通ってから。
 - **AI 連携は保留中なので隠して出した**(`gui/ai_link/__init__.py` の `AVAILABLE = False`)。再開の手順は `docs/dev/AI_INTEGRATION_PLAN.md`。
 
 ## 並行(2026-12-24): 信頼性の見直しの第2弾(未リリース)。第1弾は v2.9.0 に入った
@@ -71,18 +74,14 @@
 - 起動の約 1.5 秒後に閉じると、まれに終了コード 0xC0000409 で落ちた(P-310 のチャットが発見)。更新の確認のタイマーが、閉じたあと
   アプリが終わるまでの間に届き、始めたスレッドが動いたまま破棄されていた。閉じ始めた窓(`PlotterApp._closing`)では始めないようにした。
   CHANGELOG の「未リリース」に記載。**次の版の公開はユーザーの指示を待つ。**
-- **未解決: CI のテストがまれにプロセスごと落ちる(2026-12-24 に2回)。** PR #177 の `test-macos (2)`(`test_main_window`)と、master 992a486 の
-  `test-windows (2)`(`test_operations`)。どちらも、テストが1件失敗した次のテストで、ウィンドウを作る途中の `FigureCanvas` の `QWidget` の
-  初期化(matplotlib `backend_bases.py:1781`)で落ちた。Mac の件は流し直すと通った。
-  - 分かったこと: どちらのウィンドウも `run_startup_checks=False` で、更新の確認(`no_network`)は動かない。部品の版は通った回と同じ。
-    手元(Python 3.13、CI は 3.11)では `test_operations` を5回と、gc のしきい値を 3〜1000 に変えた6回とも通り、再現しない。
-  - 先に失敗したテストの内容が記録に無かったので、`run_tests_chunked.sh` が「落ちる前に失敗していたテスト」を出すようにした。
-    次に起きたら、まずそこを読む。アプリの問題かどうかはまだ分からない。
-  - **3回目(v2.9.0 のタグの `test-windows (1)`、`test_operation_branches`)で、先に失敗したテストの内容が取れた。** 全体図の
-    `FigureCanvas.showEvent` で `window().windowHandle()` が `QWindow` ではなく `QWidgetItem` を返し、その次のウィンドウで落ちている。
-    C++ 側で消えたレイアウトの部品(`QWidgetItem`)の Python 側の控えが残り、同じ番地に作られた別の部品と取り違えたと考えられる(未確認)。
-    次に調べる場所: `itemAt()`・`takeAt()` の戻り値が残る箇所(`shell/dataset_page.py`・`widgets/color_chips.py`・`builders/`)と、テストの窓の破棄。
-    同じ取り違えが実際のアプリで起きうるか(タブを閉じて開き直すなど)も確かめること。
+- **解決(V-17): CI のテストがまれにプロセスごと落ちる件(2026-12-24 に3回)。** 原因は PySide の控えの取り違え。中身のあるレイアウトを
+  `addLayout()` で組み込むと、PySide が項目(`QWidgetItem`)の Python 側の控えを作り、レイアウトが消えるまで持ち続ける。部品を別の場所へ
+  移すと Qt は項目を解放するが控えは残り、同じ大きさ(88 バイト)の `QWidgetWindow` が同じ番地に作られると、`windowHandle()` が
+  `QWidgetItem` を返す。CI の記録と同じ形を、小さな PySide だけのプログラムで再現した(控えを捨てると 0 件)。落ちるところまでは再現していない。
+  - 直し: `gui/layout_wrappers.py` の `forget_layout_items()` を `setupUi()` の直後に呼ぶ。`tests/test_layout_wrappers.py` が、解放済みの
+    場所を指す控えが残らないことを見る(Windows のみ)。
+  - 実際のアプリでも起こりうる作りだった(窓1つにつき1件、閉じるまで残る)が、タブ3つで小さな窓を約119万回作っても 0 件で、ごくまれ。
+  - また同じ落ち方をしたら、`run_tests_chunked.sh` が出す「落ちる前に失敗していたテスト」から読む。
 
 ## 以前の現在地(2026-12-24): 書き出しとコピーを指定した大きさどおりにした(PR #176、v2.8.1 で公開済み)
 
