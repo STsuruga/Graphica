@@ -796,6 +796,24 @@ TRANSLATIONS = {
     "フィット結果の確認が必要です": "Check the fit result",
     "計算した後に、元のデータが変わりました: {names}": "The source data changed after this was calculated: {names}",
     "計算した後に変わりました": "changed after this was calculated",
+    "同じ設定で計算し直す": "Recalculate with the same settings",
+    "今のデータで計算し直します。1回の「元に戻す」で前の結果に戻せます。":
+        "Recalculates from the current data. One Undo brings the previous result back.",
+    "計算の設定が残っていないため、計算し直せません。": "Its settings were not saved, so it cannot be recalculated.",
+    "「{name}」に誤差の列が無いため、誤差の重みを付けたフィットをやり直せません。":
+        "\"{name}\" has no error column, so the weighted fit cannot be repeated.",
+    "「{name}」は、計算し直せない処理で作られています。": "\"{name}\" was made by an operation that cannot be repeated.",
+    "元のデータ「{name}」がこのタブに無いため、計算し直せません。":
+        "The source data \"{name}\" is not in this tab, so the result cannot be recalculated.",
+    "計算し直しています。終わるまでお待ちください。": "Recalculating. Please wait until it finishes.",
+    "計算し直せませんでした:": "Could not recalculate:",
+    "計算し直すと、結果に後から足した列が消えます。続けますか?":
+        "Recalculating removes the columns you added to the result. Continue?",
+    "「{name}」を計算し直す": "Recalculate \"{name}\"",
+    "計算し直しました: {names}": "Recalculated: {names}",
+    "点の並びが変わったため、除外を外しました: {names}": "The points changed, so the exclusions were cleared: {names}",
+    "計算の間にデータが削除されたため、計算し直しをやめました。":
+        "Data was deleted during the calculation, so the recalculation was stopped.",
     "X が往復するデータの行きと帰りを、1本の曲線にまとめて当てはめています。値が違うので、行きだけ・帰りだけのデータに分けてから当てはめてください。":
         "One curve was fitted to both directions of a cyclic sweep, and the two directions differ. "
         "Split the data into one direction each before fitting.",

@@ -3,12 +3,13 @@
 見本(docs/dev/mockups/gui_redesign/)では幅 340px。中身は今の部品をそのまま並べ直す(値の対応は変わらない)。
 """
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QTabBar, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget, QTabBar,
+                               QVBoxLayout, QWidget)
 
 from graphica.core.i18n import tr
 from graphica.gui import motion
 from graphica.gui.dataset_bindings import MARKER_CHOICES, NO_MARKER
+from graphica.gui.datasets.operations.recalculation import can_recalculate
 from graphica.gui.dataset_style_icon import NON_MARKER_PLOT_TYPES, make_dataset_style_icon
 from graphica.gui.widgets import ElidedLabel
 
@@ -77,10 +78,15 @@ class TargetHeader(QWidget):
         self.changed_label.hide()
         outer.addLayout(layout)
         outer.addWidget(self.changed_label)
+        self.recalculate_button = QPushButton(tr("同じ設定で計算し直す"))
+        self.recalculate_button.setToolTip(tr("今のデータで計算し直します。1回の「元に戻す」で前の結果に戻せます。"))
+        self.recalculate_button.hide()
+        outer.addWidget(self.recalculate_button)
 
     def set_dataset(self, dataset, changed_text=""):
         self.changed_label.setText(f"⚠ {changed_text}" if changed_text else "")
         self.changed_label.setVisible(bool(changed_text))
+        self.recalculate_button.setVisible(bool(changed_text) and can_recalculate(dataset))
         if dataset is None:
             self.swatch.clear()
             self.name_label.setText(tr("データセットを選んでください"))

@@ -184,5 +184,5 @@ def test_the_methods_text_and_the_result_window_say_so(tmp_path, monkeypatch):
 def test_a_fit_remembers_the_data_it_started_with(tmp_path, monkeypatch):
     source = _source(err=np.ones(10))
     source.y_err_col_name = "err"
-    assert set(fitting._fingerprints(source, True)[0]) == {"x", "y", "y_err"}
-    assert fitting._fingerprints(source, False) == [source_fingerprint(source)]
+    assert set(fitting.fingerprints_of(source, True)[0]) == {"x", "y", "y_err"}
+    assert fitting.fingerprints_of(source, False) == [source_fingerprint(source)]

@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMenu
 
 from graphica.core.i18n import tr
+from graphica.gui.datasets.operations.recalculation import can_recalculate
 
 
 def populate_dataset_actions_menu(app, menu):
@@ -64,6 +65,9 @@ def populate_dataset_actions_menu(app, menu):
             ("外れ値検出(Z-score/IQR)...", processing.detect_outliers),
         ):
             data_proc_menu.addAction(tr(title)).triggered.connect(handler)
+        recalculate_action = data_proc_menu.addAction(tr("同じ設定で計算し直す"))
+        recalculate_action.setEnabled(can_recalculate(current))
+        recalculate_action.triggered.connect(lambda: app.fitting.recalculate(current))
 
         for title, handler in (
             ("統計値アンカーラベルを追加...", app.overlays.add_stat_label),

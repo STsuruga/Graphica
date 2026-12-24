@@ -130,7 +130,8 @@ def test_the_other_controllers_only_run_their_tables(module_name, controller_nam
     for name, _member in inspect.getmembers(type(controller), inspect.isfunction):
         if name.startswith("_") or name == "shutdown":
             continue
-        calls = {"copy_or_move_to_tab": [(False,), (True,)], "burn_fit_result_annotation": [(None, None)]}
+        calls = {"copy_or_move_to_tab": [(False,), (True,)], "burn_fit_result_annotation": [(None, None)],
+                 "recalculate": [(None,)]}
         for args in calls.get(name, [()]):
             getattr(controller, name)(*args)
     assert set(table.values()) <= set(ran)
