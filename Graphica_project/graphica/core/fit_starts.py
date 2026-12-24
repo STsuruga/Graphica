@@ -7,7 +7,7 @@ from typing import Any, Callable, Iterable, Sequence
 
 import numpy as np
 
-# 候補を比べるときの点の数の上限。出発点を選ぶだけなので、全部の点は要らない
+# 候補の多い2成分指数で、候補を比べる点の数の上限。ピークで間引くと、細いピークが消える
 _MAX_POINTS = 400
 # 率の候補の細かさ(X の範囲の中で 0.1〜300 回ぶん減る)
 _RATE_STEPS = np.geomspace(0.1, 300, 14)
@@ -15,10 +15,8 @@ _RATE_STEPS = np.geomspace(0.1, 300, 14)
 Starts = list[list[float]]
 
 
-def _sorted_sample(x: Any, y: Any) -> tuple[np.ndarray, np.ndarray]:
+def _sorted_by_x(x: Any, y: Any) -> tuple[np.ndarray, np.ndarray]:
     order = np.argsort(x, kind='stable')
-    if len(order) > _MAX_POINTS:
-        order = order[np.linspace(0, len(order) - 1, _MAX_POINTS).round().astype(int)]
     return np.asarray(x, dtype=float)[order], np.asarray(y, dtype=float)[order]
 
 
@@ -71,7 +69,7 @@ def _peak_shapes(x: Any, y: Any) -> list[tuple[float, float]]:
 
 def peak_starts(x: Any, y: Any, unit_peak: Callable[..., Any], assemble: Callable[..., Sequence[float]]) -> Starts:
     """unit_peak(x, 中心, 半値全幅) は高さの係数が 1 で底が 0 の形、assemble(高さの係数, 中心, 半値全幅, 底) は係数の並び。"""
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     return _ranked(x, y, _peak_shapes(x, y), lambda x, s: (unit_peak(x, *s), 1.0),
                    lambda s, k: assemble(k[0], *s, k[1]))
 
@@ -100,13 +98,16 @@ def _decay(x: Any, rate: float) -> tuple[Any, float]:
 
 
 def exponential_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     return _ranked(x, y, _log_slope(x, y) + _rates(x), lambda x, rate: (_decay(x, rate)[0],),
                    lambda rate, k: (k[0] * _decay(x, rate)[1], rate))
 
 
 def two_exponential_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
+    if len(x) > _MAX_POINTS:
+        kept = np.linspace(0, len(x) - 1, _MAX_POINTS).round().astype(int)
+        x, y = x[kept], y[kept]
     rates = _rates(x)
     pairs = [(first, second) for first in rates for second in rates if first > second]
     return _ranked(x, y, pairs, lambda x, s: (_decay(x, s[0])[0], _decay(x, s[1])[0], 1.0),
@@ -114,7 +115,7 @@ def two_exponential_starts(x: Any, y: Any) -> Starts:
 
 
 def power_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     exponents = _log_slope(np.log(x), y) + [-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0]
     return _ranked(x, y, exponents, lambda x, b: (np.power(x, b),), lambda b, k: (k[0], b))
 
@@ -135,7 +136,7 @@ def _step(x: Any, center: float, width: float) -> Any:
 
 
 def sigmoid_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     height = float(y.max() if abs(y.max()) >= abs(y.min()) else y.min())
     rising = abs(y[-1]) >= abs(y[0])
     # 下がる形では、0 から高さまで過ぎる場所を後ろから探す
@@ -145,14 +146,14 @@ def sigmoid_starts(x: Any, y: Any) -> Starts:
 
 
 def boltzmann_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     ends = max(1, len(y) // 20)
     shapes = _transitions(x, y, float(np.mean(y[:ends])), float(np.mean(y[-ends:])))
     return _ranked(x, y, shapes, lambda x, s: (1 - _step(x, *s), _step(x, *s)), lambda s, k: (k[0], k[1], *s))
 
 
 def hill_starts(x: Any, y: Any) -> Starts:
-    x, y = _sorted_sample(x, y)
+    x, y = _sorted_by_x(x, y)
     positive = x[x > 0]
     if not len(positive):
         return []
