@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from graphica.core.peak_areas import measure_peak_areas
+from graphica.core.analysis import calculate_peaks
+from graphica.core.peak_areas import measure_peak_areas, suggest_peak_settings
 
 AREA = np.sqrt(2 * np.pi)
 
@@ -59,3 +60,35 @@ def test_peaks_far_apart_on_a_broad_background_keep_their_own_baseline():
 def test_uneven_spacing_and_repeated_x():
     x = np.sort(np.concatenate([np.linspace(0, 10, 2001), np.linspace(4, 6, 500), [5.0, 5.0]]))
     np.testing.assert_allclose(_measure(x, _gauss(x, 5, 3), [5]).area, [1.5 * AREA], rtol=1e-3)
+
+
+def _found_with_the_defaults(x, y, peak_type="上に凸 (Peaks)"):
+    distance, prominence = suggest_peak_settings(x, y)
+    settings = {"height": None, "distance_x": distance, "prominence": prominence or None}
+    return calculate_peaks(x, y, peak_type, settings)[0]
+
+
+@pytest.mark.parametrize("x_unit, y_unit", [(1, 1), (1e-9, 1e-12), (1e4, 1e8)])
+@pytest.mark.parametrize("noise", [0, 0.05, 0.1])
+def test_the_defaults_find_the_peaks_and_not_the_noise(x_unit, y_unit, noise):
+    x = np.linspace(0, 100, 10001)
+    centers = [10, 30, 31.5, 60, 90]
+    y = sum(_gauss(x, c, h) for c, h in zip(centers, [4, 9, 5, 7, 3]))
+    y = y + np.random.default_rng(3).normal(0, noise, len(x))
+    np.testing.assert_allclose(_found_with_the_defaults(x * x_unit, y * y_unit) / x_unit, centers, atol=0.25)
+
+
+def test_the_defaults_do_not_drop_the_peaks_of_coarse_data():
+    centers = np.arange(5, 100, 5)
+    x = np.arange(101.0)
+    y = sum(_gauss(x, c, 1, sigma=1) for c in centers)
+    np.testing.assert_array_equal(_found_with_the_defaults(x, y), centers)
+    np.testing.assert_array_equal(_found_with_the_defaults(x, 1 - y, "下に凸 (Valleys)"), centers)
+
+
+@pytest.mark.parametrize("x, y", [
+    (["a", "b", "c"], [1, 2, 1]), (np.array(["2025-01-01", "2025-01-02", "2025-01-03"], dtype="datetime64[ns]"), [1, 2, 1]),
+    ([1, 2, 3], ["x", "y", "z"]), ([], []), ([1, 2, 3], [5, 5, 5]), ([np.nan] * 3, [1, 2, 3]),
+], ids=["文字の X", "日付", "文字の Y", "空", "平ら", "X が無い"])
+def test_without_a_usable_curve_nothing_is_filtered(x, y):
+    assert suggest_peak_settings(x, y) == (0.0, 0.0)

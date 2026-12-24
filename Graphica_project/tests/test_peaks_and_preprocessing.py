@@ -81,12 +81,11 @@ NMR = [1.20, 1.22, 1.25, 2.30, 2.33, 3.70, 3.72, 7.20, 7.25, 7.40]
 
 
 @pytest.mark.parametrize("x, centers, sigma", [
-    pytest.param(np.linspace(0, 10, 20001), NMR, 0.003, id="ppm", marks=_broken("V-33")),
-    pytest.param(np.linspace(-0.5, 0.5, 1001), [-0.2, 0.1, 0.3], 0.03, id="V", marks=_broken("V-33")),
-    pytest.param(np.linspace(300, 310, 20001), [302.1, 302.6, 303.1, 303.6, 305], 0.01, id="m/z",
-                 marks=_broken("V-33")),
+    pytest.param(np.linspace(0, 10, 20001), NMR, 0.003, id="ppm"),
+    pytest.param(np.linspace(-0.5, 0.5, 1001), [-0.2, 0.1, 0.3], 0.03, id="V"),
+    pytest.param(np.linspace(300, 310, 20001), [302.1, 302.6, 303.1, 303.6, 305], 0.01, id="m/z"),
     pytest.param(np.linspace(200, 800, 601), [300, 340, 500], 8, id="nm"),
-    pytest.param(np.linspace(0, 1e-6, 1001), [2e-7, 5e-7], 2e-8, id="m", marks=_broken("V-33")),
+    pytest.param(np.linspace(0, 1e-6, 1001), [2e-7, 5e-7], 2e-8, id="m"),
 ])
 def test_the_default_settings_find_every_peak(tmp_path, monkeypatch, x, centers, sigma):
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)

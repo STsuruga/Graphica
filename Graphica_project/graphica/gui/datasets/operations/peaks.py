@@ -25,7 +25,7 @@ def _ask_settings(op, dataset, **options):
     """点数の確認と設定ダイアログ。"""
     if len(dataset.x_data) < 3:
         op.stop_with_warning("データ点数が少なすぎます (最低3点必要)。")
-    settings = PeakSettingsDialog.get_peak_settings(op.parent, **options)
+    settings = PeakSettingsDialog.get_peak_settings(op.parent, data=(dataset.x_data, dataset.y_data), **options)
     if settings is None:
         op.stop()
     return settings

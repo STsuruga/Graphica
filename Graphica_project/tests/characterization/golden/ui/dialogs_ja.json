@@ -4741,7 +4741,7 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
+     "class": "NumberField",
      "value": "なし",
      "visible": true,
      "enabled": true,
@@ -4763,8 +4763,8 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "1.0000",
+     "class": "NumberField",
+     "value": "0",
      "visible": true,
      "enabled": true,
      "tooltip": "隣接するピーク/谷の間の最小距離 (X軸の値)。\n近すぎるピーク/谷を間引きます。",
@@ -4772,7 +4772,7 @@
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "1.0000",
+       "text": "0",
        "visible": true,
        "enabled": true
       }
@@ -4785,8 +4785,8 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "0.0000",
+     "class": "NumberField",
+     "value": "0",
      "visible": true,
      "enabled": true,
      "tooltip": "ピーク/谷の突出度 (周囲のデータからの際立ち)。\nノイズのような小さなピーク/谷を除去するのに有効です。",
@@ -4794,7 +4794,7 @@
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "0.0000",
+       "text": "0",
        "visible": true,
        "enabled": true
       }

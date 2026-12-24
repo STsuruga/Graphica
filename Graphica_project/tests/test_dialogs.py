@@ -1388,7 +1388,7 @@ def test_peak_settings_dialog_defaults():
     assert settings["peak_type"] == "上に凸 (Peaks)"
     assert settings["height"] is None  # 既定は「なし」= 高さで絞らない
     assert dlg.height_spinbox.text() == "なし"
-    assert settings["distance_x"] == 1.0
+    assert settings["distance_x"] == 0.0  # 0 は絞らない
     assert settings["prominence"] is None  # 0のときはNone
 
 
@@ -1610,7 +1610,7 @@ def test_multi_peak_fit_dialog_auto_detect_appends_rows_from_peak_quantification
 
     monkeypatch.setattr(
         PeakSettingsDialog, "get_peak_settings",
-        staticmethod(lambda parent=None: {
+        staticmethod(lambda *args, **kwargs: {
             "peak_type": "上に凸 (Peaks)", "height": 0.0, "distance_x": 1.0, "prominence": None,
         }),
     )
@@ -1628,7 +1628,7 @@ def test_multi_peak_fit_dialog_auto_detect_cancelled_leaves_table_unchanged():
     dlg = MultiPeakFitDialog(x_data=np.array([1.0, 2.0]), y_data=np.array([1.0, 2.0]))
     import graphica.gui.dialogs as dialogs_module
     orig = dialogs_module.PeakSettingsDialog.get_peak_settings
-    dialogs_module.PeakSettingsDialog.get_peak_settings = staticmethod(lambda parent=None: None)
+    dialogs_module.PeakSettingsDialog.get_peak_settings = staticmethod(lambda *args, **kwargs: None)
     try:
         dlg._on_auto_detect()
     finally:
@@ -1640,7 +1640,7 @@ def test_multi_peak_fit_dialog_auto_detect_no_peaks_found_shows_info(monkeypatch
     dlg = MultiPeakFitDialog(x_data=np.array([1.0, 2.0, 3.0]), y_data=np.array([1.0, 1.0, 1.0]))
     monkeypatch.setattr(
         PeakSettingsDialog, "get_peak_settings",
-        staticmethod(lambda parent=None: {
+        staticmethod(lambda *args, **kwargs: {
             "peak_type": "上に凸 (Peaks)", "height": 100.0, "distance_x": 1.0, "prominence": None,
         }),
     )
@@ -2965,3 +2965,18 @@ def test_inset_dialog_returns_ascending_y_range_when_specified(qapp):
 def test_interval_integral_dialog_starts_with_exactly_the_range_of_the_data(low, high):
     from graphica.gui.dialogs import IntervalIntegralDialog
     assert IntervalIntegralDialog("d", x_min=low, x_max=high).get_settings()[1] == (low, high)
+
+
+def test_peak_settings_dialog_keeps_small_numbers_and_the_word_for_no_height():
+    from PySide6.QtTest import QTest
+    dialog = PeakSettingsDialog()
+    assert dialog.height_spinbox.text() == "なし"
+    for field, text in [(dialog.height_spinbox, "2.5e-9"), (dialog.prominence_spinbox, "3e-10")]:
+        field.selectAll()
+        QTest.keyClicks(field, text)
+        field.interpretText()
+    settings = dialog.get_settings()
+    assert (settings["height"], settings["prominence"]) == (2.5e-9, 3e-10)
+    dialog.height_spinbox.setValue(dialog.height_spinbox.minimum())
+    assert dialog.height_spinbox.text() == "なし"
+    assert dialog.get_settings()["height"] is None

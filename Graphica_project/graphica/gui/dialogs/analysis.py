@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont
 from graphica.core.i18n import tr
+from graphica.core.peak_areas import suggest_peak_settings
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
@@ -392,7 +393,7 @@ class MultiPeakFitDialog(_FitConditionRows, QDialog):
 
     def _on_auto_detect(self):
         """ピーク検出の結果(中心・高さ・FWHM)を行に足す。既にある行は消さない(クリックでの配置と併用できる)。"""
-        settings = PeakSettingsDialog.get_peak_settings(self)
+        settings = PeakSettingsDialog.get_peak_settings(self, data=self._numeric_points())
         if settings is None:
             return
         from graphica.core.analysis import calculate_peak_quantification
@@ -458,8 +459,8 @@ class PeakSettingsDialog(QDialog):
     # height の最小値を「なし」(高さで絞らない)として表示する。
     _HEIGHT_NONE = -1e12
 
-    def __init__(self, parent=None, for_labels=False):
-        """for_labels=True なら、ラベルの数字の桁数も聞く。"""
+    def __init__(self, parent=None, for_labels=False, data=None):
+        """for_labels=True なら、ラベルの数字の桁数も聞く。data は (x, y) で、最小の距離と突出度の既定をここから決める。"""
         super().__init__(parent)
         self.setWindowTitle("ピーク検出 設定")
         layout = QFormLayout(self)
@@ -469,28 +470,30 @@ class PeakSettingsDialog(QDialog):
         layout.addRow("検出タイプ", self.type_combo)
 
         # 既定を 0 にすると、Y<0 の山や Y>0 の谷が1つも見つからない。
-        self.height_spinbox = QDoubleSpinBox()
+        self.height_spinbox = NumberField()
         self.height_spinbox.setToolTip("検出するピーク/谷の最小高さ (Y値)。「なし」は高さで絞らない。\n例: 5 を指定すると Y > 5 のピークのみ検出。\n例: -10 を指定すると Y < -10 の谷のみ検出。")
-        self.height_spinbox.setDecimals(4)
         self.height_spinbox.setRange(self._HEIGHT_NONE, 1e12)
         self.height_spinbox.setSpecialValueText("なし")
         self.height_spinbox.setValue(self._HEIGHT_NONE)
 
-        self.distance_spinbox = QDoubleSpinBox()
+        distance, prominence = suggest_peak_settings(*data) if data is not None else (0.0, 0.0)
+        self.distance_spinbox = NumberField()
         self.distance_spinbox.setToolTip("隣接するピーク/谷の間の最小距離 (X軸の値)。\n近すぎるピーク/谷を間引きます。")
-        self.distance_spinbox.setDecimals(4)
-        self.distance_spinbox.setRange(0.0001, np.inf)
-        self.distance_spinbox.setValue(1.0)
+        self.distance_spinbox.setMinimum(0.0)
+        self.distance_spinbox.setValue(distance)
 
-        self.prominence_spinbox = QDoubleSpinBox()
+        self.prominence_spinbox = NumberField()
         self.prominence_spinbox.setToolTip("ピーク/谷の突出度 (周囲のデータからの際立ち)。\nノイズのような小さなピーク/谷を除去するのに有効です。")
-        self.prominence_spinbox.setDecimals(4)
-        self.prominence_spinbox.setRange(0.0, np.inf)
-        self.prominence_spinbox.setValue(0.0)
+        self.prominence_spinbox.setMinimum(0.0)
+        self.prominence_spinbox.setValue(prominence)
 
         layout.addRow("Y値の閾値 (Height)", self.height_spinbox)
         layout.addRow("最小X距離 (Distance)", self.distance_spinbox)
         layout.addRow("最小突出度 (Prominence)", self.prominence_spinbox)
+        if data is not None:
+            note = QLabel(tr("最小X距離と最小突出度の最初の値は、データの線の幅とノイズから決めています。"))
+            note.setWordWrap(True)
+            layout.addRow(note)
 
         self.label_decimals_spinbox = None
         if for_labels:
@@ -525,9 +528,9 @@ class PeakSettingsDialog(QDialog):
         return settings
 
     @staticmethod
-    def get_peak_settings(parent=None, for_labels=False):
+    def get_peak_settings(parent=None, for_labels=False, data=None):
         """モーダルで開き、OK なら設定の辞書、キャンセルなら None を返す。"""
-        dialog = PeakSettingsDialog(parent, for_labels)
+        dialog = PeakSettingsDialog(parent, for_labels, data)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             return dialog.get_settings()
         return None
