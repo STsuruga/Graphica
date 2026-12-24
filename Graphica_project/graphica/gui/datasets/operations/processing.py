@@ -22,7 +22,7 @@ from graphica.core.analysis import (calculate_savgol,
 from graphica.core.i18n import tr
 from graphica.core.dataset import Dataset
 from graphica.core.safe_eval import safe_eval_column_formula
-from graphica.core.sweeps import for_each_sweep
+from graphica.core.sweeps import for_each_sweep, rising_sweeps
 from graphica.gui.datasets.operations.runner import Operation
 from graphica.gui.dialogs import (ResultDialog, ColumnCalculatorDialog, DatasetArithmeticDialog, NormalizeDatasetDialog, SavGolDialog, BaselineCorrectionDialog, IntervalIntegralDialog, CumulativeIntegralDialog,
                          ResampleDatasetDialog, DuplicateXDialog, RowFilterDialog, OutlierDetectionDialog,
@@ -288,7 +288,9 @@ def baseline_correction(op):
         op.stop_with_warning("有効なデータ点が不足しています。")
 
     x_min, x_max = float(np.min(x_data)), float(np.max(x_data))
-    dialog = op.ask(BaselineCorrectionDialog(original_dataset.name, x_min=x_min, x_max=x_max, parent=op.parent))
+    dialog = op.ask(BaselineCorrectionDialog(
+        original_dataset.name, x_min=x_min, x_max=x_max, parent=op.parent,
+        n_points=max(len(rows) for rows in rising_sweeps(x_data))))
     method, params, output_name, add_baseline_dataset = dialog.get_settings()
     op.require_output_name(output_name)
 

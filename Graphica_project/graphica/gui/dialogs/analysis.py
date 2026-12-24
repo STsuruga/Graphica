@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QFont
+from graphica.core.analysis import suggest_als_smoothness
 from graphica.core.i18n import tr
 from graphica.core.peak_areas import suggest_peak_settings
 from graphica.gui import notify
@@ -637,7 +638,7 @@ class BaselineCorrectionDialog(QDialog):
     _MANUAL_LINEAR = "直線"
     _MANUAL_SPLINE = "3次スプライン"
 
-    def __init__(self, name, x_min=None, x_max=None, parent=None):
+    def __init__(self, name, x_min=None, x_max=None, parent=None, n_points=0):
         super().__init__(parent)
         self.setWindowTitle("ベースライン補正")
         self.resize(420, 440)
@@ -657,10 +658,10 @@ class BaselineCorrectionDialog(QDialog):
 
         als_page = QWidget()
         als_form = QFormLayout(als_page)
-        self.als_lam_spinbox = QDoubleSpinBox()
-        self.als_lam_spinbox.setRange(1.0, 1e12)
-        self.als_lam_spinbox.setDecimals(0)
-        self.als_lam_spinbox.setValue(1e5)
+        self.als_lam_spinbox = NumberField()
+        self.als_lam_spinbox.setMinimum(1.0)
+        self.als_lam_spinbox.setValue(suggest_als_smoothness(n_points))
+        self.als_lam_spinbox.setToolTip(tr("大きいほど、まっすぐなベースラインになります。最初の値は点の数から決めています。"))
         als_form.addRow("lam(平滑さ)", self.als_lam_spinbox)
         self.als_p_spinbox = QDoubleSpinBox()
         self.als_p_spinbox.setRange(0.0001, 0.9999)
@@ -810,7 +811,7 @@ class SavGolDialog(QDialog):
 
         info_label = QLabel(
             "窓幅は奇数かつ多項式の次数より大きい値を指定してください。\n"
-            "微分はX軸の間隔が概ね等間隔であることを前提とします。"
+            "X の間隔が不ぞろいなデータは、実際の間隔で計算します。"
         )
         info_label.setWordWrap(True)
         layout.addWidget(info_label)

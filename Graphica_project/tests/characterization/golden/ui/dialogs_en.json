@@ -455,10 +455,11 @@
          "enabled": true
         },
         {
-         "class": "QDoubleSpinBox",
+         "class": "NumberField",
          "value": "100000",
          "visible": true,
          "enabled": true,
+         "tooltip": "Larger values give a straighter baseline. The starting value is chosen from the number of points.",
          "children": [
           {
            "class": "QLineEdit",
@@ -6055,7 +6056,7 @@
     },
     {
      "class": "QLabel",
-     "text": "窓幅は奇数かつ多項式の次数より大きい値を指定してください。\n微分はX軸の間隔が概ね等間隔であることを前提とします。",
+     "text": "窓幅は奇数かつ多項式の次数より大きい値を指定してください。\nX の間隔が不ぞろいなデータは、実際の間隔で計算します。",
      "visible": true,
      "enabled": true
     },

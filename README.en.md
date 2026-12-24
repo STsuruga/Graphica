@@ -46,7 +46,7 @@ data to a finished figure stays in one place. Free and open source (MIT), for Wi
 - Named colors, so the same sample keeps the same color across figures
 
 **Processing and analysis**
-- Normalization, Savitzky–Golay smoothing and differentiation, baseline correction, interval and cumulative
+- Normalization, Savitzky–Golay smoothing and differentiation (also for unevenly spaced X), baseline correction, interval and cumulative
   integration, resampling onto a common X grid, outlier detection and masking
 - Curve fitting with many built-in models or your own formula, parameter bounds and fixed values, confidence and
   prediction bands, and a residual plot

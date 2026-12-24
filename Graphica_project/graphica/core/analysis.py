@@ -20,6 +20,7 @@ from graphica.core.fit_quality import (AT_LIMIT, CANCELLING, SAME_AS_MEAN, STUCK
 from graphica.core.fit_starts import formula_starts, linear_params
 from graphica.core.i18n import tr
 from graphica.core.linear_least_squares import solve_linear_least_squares
+from graphica.core.local_polynomial import fit_in_windows, is_evenly_spaced
 from graphica.core.peak_areas import measure_peak_areas
 from graphica.core.robust_scale import CUTOFF_IN_SPREADS, noise_of, robust_covariance, spread_of
 from graphica.core.sweeps import rising_sweeps
@@ -937,7 +938,7 @@ def calculate_savgol(x_data: Any, y_data: Any, window_length: int, polyorder: in
                      deriv: int = 0) -> tuple[np.ndarray, np.ndarray]:
     """Savitzky-Golay による平滑化(deriv=0)または微分(deriv=1, 2)。
 
-    delta に X の間隔の中央値を渡すので、微分は dy/dx の大きさになる(X がほぼ等間隔である前提)。
+    微分は dy/dx の大きさになる。X の間隔が不ぞろいなら、窓ごとに実際の X で当てはめる。
     """
     if window_length % 2 == 0:
         raise ValueError("窓幅(window_length)は奇数である必要があります。")
@@ -948,9 +949,11 @@ def calculate_savgol(x_data: Any, y_data: Any, window_length: int, polyorder: in
 
     order = np.argsort(x_data)
     x_sorted, y_sorted = x_data[order], y_data[order]
+    if not is_evenly_spaced(x_sorted):
+        return x_sorted, fit_in_windows(x_sorted, y_sorted, window_length, polyorder, deriv)
+
     diffs = np.diff(x_sorted)
     dx = float(np.median(diffs)) if len(diffs) > 0 and np.median(diffs) > 0 else 1.0
-
     y_result = savgol_filter(y_sorted, window_length, polyorder, deriv=deriv, delta=dx)
     return x_sorted, y_result
 
@@ -997,6 +1000,10 @@ def calculate_gaussian_smooth(x_data: Any, y_data: Any, sigma: float = 2.0) -> t
     return x_sorted, gaussian_filter1d(y_sorted, sigma=float(sigma), mode='nearest')
 
 
+# ALS の lam がこれより大きいと、重みと足し合わせたときの丸め誤差がベースラインに見えてくる
+_LARGE_LAM = 1e9
+
+
 # ベースライン補正。どの手法も (ソート済みの x, ベースライン, 差し引いた y) を返す。
 
 def _sort_xy_for_baseline(x_data: Any, y_data: Any) -> tuple[np.ndarray, np.ndarray]:
@@ -1032,10 +1039,30 @@ def calculate_baseline_als(x_data: Any, y_data: Any, lam: float = 1e5, p: float 
     baseline = y_sorted.copy()
     for _ in range(niter):
         weight_matrix = sparse.diags(weights, 0, shape=(n_points, n_points))
-        baseline = spsolve((weight_matrix + penalty).tocsc(), weights * y_sorted)
+        if lam > _LARGE_LAM:
+            baseline = _solve_very_smooth(weight_matrix, diff_matrix, weights * y_sorted, lam)
+        else:
+            baseline = spsolve((weight_matrix + penalty).tocsc(), weights * y_sorted)
         weights = p * (y_sorted > baseline) + (1 - p) * (y_sorted <= baseline)
 
     return x_sorted, baseline, y_sorted - baseline
+
+
+def _solve_very_smooth(weights: Any, differences: Any, target: np.ndarray, lam: float) -> np.ndarray:
+    """(W + lam·D·Dᵀ) z = target を、v = lam·Dᵀz も未知数にして解く。lam を行列に掛けないので桁落ちしない。"""
+    n = len(target)
+    system = sparse.bmat([[weights, differences], [differences.T, -sparse.identity(n - 2) / lam]]).tocsc()
+    # z と v を交互に並べると帯行列になり、並べ替えなしで速く解ける
+    order = np.argsort(np.concatenate([np.arange(n), np.arange(n - 2) + 1.5]))
+    solution = np.empty(2 * n - 2)
+    solution[order] = spsolve(system[order][:, order], np.concatenate([target, np.zeros(n - 2)])[order],
+                              permc_spec='NATURAL')
+    return solution[:n]
+
+
+def suggest_als_smoothness(n_points: int) -> float:
+    """lam の既定値。差分は点ごとに取るので、同じ形を細かく測るほど、点数の4乗で大きくしないとピークまで削る。"""
+    return float(f"{1e5 * max(1.0, n_points / 200) ** 4:.2g}")
 
 
 def calculate_baseline_polynomial(x_data: Any, y_data: Any, degree: int = 3,
@@ -1455,12 +1482,14 @@ def calculate_error_propagation(operation: str, value_a: Any, error_a: Any, valu
 
 # 共通グリッドの点数の上限(大きいデータでフリーズしないため)
 _XCORR_MAX_GRID_POINTS = 20000
+# 重なった部分の二乗和(全体を 1 とする)がこれ以下なら、平らで比べられない
+_FLAT_OVERLAP = 1e-9
 
 
 def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any) -> dict[str, float]:
     """B を A に重ねるための X のシフト量(x_b + shift)を相互相関のピークから求める。
 
-    両者の範囲全体を覆う等間隔グリッドに補間し(範囲外は 0)、平均を引いてから相関を取る。
+    両者の範囲全体を覆う等間隔グリッドに補間し、重なった部分どうしを比べる。
     """
     x_a = np.asarray(x_a, dtype=float)
     y_a = np.asarray(y_a, dtype=float)
@@ -1493,19 +1522,58 @@ def calculate_cross_correlation_alignment(x_a: Any, y_a: Any, x_b: Any, y_b: Any
         step = (hi - lo) / _XCORR_MAX_GRID_POINTS
         n_points = _XCORR_MAX_GRID_POINTS + 1
     grid = np.linspace(lo, hi, n_points)
+    step = float(grid[1] - grid[0])
 
-    # 範囲外を含む全体で平均を引くので中心化は厳密でないが、ピーク位置を探すには足りる
-    sig_a = np.interp(grid, x_a, y_a, left=0.0, right=0.0)
-    sig_b = np.interp(grid, x_b, y_b, left=0.0, right=0.0)
-    sig_a = sig_a - sig_a.mean()
-    sig_b = sig_b - sig_b.mean()
+    match, covered = _match_at_each_lag(*_centered_on_grid(grid, x_a, y_a), *_centered_on_grid(grid, x_b, y_b))
+    # 場所は、信号の大部分が重なる所から選ぶ。covered は端の重なり方でも変わるので、頂点の位置は一致の度合いだけで決める
+    best = int(np.argmax(match * covered))
+    while 0 < best < len(match) - 1 and match[best] < max(match[best - 1], match[best + 1]):
+        best += 1 if match[best + 1] > match[best - 1] else -1
+    lags = correlation_lags(n_points, n_points, mode='full')
+    shift = float((lags[best] + _top_between_samples(match, best)) * step)
 
-    corr = correlate(sig_a, sig_b, mode='full')
-    lags = correlation_lags(len(sig_a), len(sig_b), mode='full')
-    best_idx = int(np.argmax(corr))
-    shift = float(lags[best_idx] * step)
+    return {'shift': shift, 'grid_step': step, 'correlation_peak': float(match[best])}
 
-    return {'shift': shift, 'grid_step': float(step), 'correlation_peak': float(corr[best_idx])}
+
+def _centered_on_grid(grid: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(範囲内の平均を引き、範囲外を 0 にした信号, 範囲内なら 1 の印)。大きさは二乗和が 1 になるようそろえる。"""
+    inside = ((grid >= x[0]) & (grid <= x[-1])).astype(float)
+    signal = np.interp(grid, x, y)
+    signal = (signal - signal[inside > 0].mean()) * inside
+    size = float(np.sqrt(np.sum(signal ** 2)))
+    if size == 0:
+        raise ValueError("Y の値が一定なので、位置を合わせられません。")
+    return signal / size, inside
+
+
+def _match_at_each_lag(a: np.ndarray, in_a: np.ndarray, b: np.ndarray,
+                       in_b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """ずらした量ごとの (重なった部分だけの相関係数, そこへ入る信号の割合)。
+
+    重なった部分ごとに平均を引くので、かさ上げや測定範囲の違いに左右されない。割合も見ないと、端の少しだけ
+    重なった所の似た形を選んでしまう。
+    """
+    def slide(p: np.ndarray, q: np.ndarray) -> np.ndarray:
+        return correlate(p, q, mode='full', method='fft')
+
+    count = np.maximum(np.round(slide(in_a, in_b)), 1)
+    sum_a, sum_b = slide(a, in_b), slide(in_a, b)
+    shared = slide(a, b) - sum_a * sum_b / count
+    spread_a = np.maximum(slide(a * a, in_b) - sum_a ** 2 / count, 0)
+    spread_b = np.maximum(slide(in_a, b * b) - sum_b ** 2 / count, 0)
+    # どちらかがほぼ平らな所では、FFT の丸め誤差どうしの比になる
+    usable = np.minimum(spread_a, spread_b) > _FLAT_OVERLAP
+    both = np.where(usable, spread_a * spread_b, 1.0)
+    return np.where(usable, shared / np.sqrt(both), 0.0), np.sqrt(np.maximum(spread_a, spread_b))
+
+
+def _top_between_samples(values: np.ndarray, top: int) -> float:
+    """最大の点と両隣を通る放物線の頂点が、最大の点から何点ずれているか。"""
+    if not 0 < top < len(values) - 1:
+        return 0.0
+    left, middle, right = values[top - 1:top + 2]
+    bend = left - 2 * middle + right
+    return float(0.5 * (left - right) / bend) if bend < 0 else 0.0
 
 
 def assign_peak_label_levels(peak_x_values: Any, x_axis_span: float, proximity_ratio: float = 0.05,
