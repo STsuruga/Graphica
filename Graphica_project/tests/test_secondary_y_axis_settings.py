@@ -39,7 +39,9 @@ def _secondary(window):
     return window.canvas.all_secondary_axes[0]
 
 
-def test_defaults_keep_the_automatic_tight_range(window):
+def test_a_new_figure_uses_the_automatic_range_with_a_margin(window):
+    assert _secondary(window).get_ylim() == pytest.approx((8.0, 52.0))
+    window.y_autoscale_margin_checkbox.setChecked(False)
     assert _secondary(window).get_ylim() == pytest.approx((10.0, 50.0))
     assert _secondary(window).get_yscale() == "linear"
     assert not _secondary(window).yaxis_inverted()
@@ -87,7 +89,7 @@ def test_settings_are_saved_per_axis_and_restored(window):
 
 def test_turning_autoscale_off_seeds_the_current_range(window):
     window.y2_autoscale_checkbox.setChecked(False)
-    assert (window.y2_min_spinbox.value(), window.y2_max_spinbox.value()) == pytest.approx((10.0, 50.0))
+    assert (window.y2_min_spinbox.value(), window.y2_max_spinbox.value()) == pytest.approx((8.0, 52.0))
 
 
 def test_interval_fields_follow_the_modes(window):
