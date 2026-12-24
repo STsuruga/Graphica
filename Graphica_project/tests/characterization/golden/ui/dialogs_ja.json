@@ -2673,6 +2673,45 @@
     },
     {
      "class": "QLabel",
+     "text": "Y誤差の使い方",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QComboBox",
+     "items": [
+      "誤差の大きさをそのまま使う",
+      "点どうしの比だけを使う"
+     ],
+     "current": 0,
+     "visible": true,
+     "enabled": false,
+     "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
+     "children": [
+      {
+       "class": "QFrame",
+       "visible": false,
+       "enabled": false,
+       "children": [
+        {
+         "class": "QListView",
+         "visible": false,
+         "enabled": false,
+         "children": [
+          {
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
+           "visible": false,
+           "enabled": false
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "class": "QLabel",
      "text": "損失関数",
      "visible": true,
      "enabled": true
