@@ -2,6 +2,7 @@
 
 見本(docs/dev/mockups/gui_redesign/)では幅 340px。中身は今の部品をそのまま並べ直す(値の対応は変わらない)。
 """
+import shiboken6
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QScrollArea, QStackedWidget, QTabBar, QVBoxLayout,
                                QWidget)
@@ -34,7 +35,8 @@ def scroll_page(widget, object_name):
 
 
 def _set_scroll_idle(bar, idle):
-    if bar.property("scrollIdle") == idle:
+    # 窓を消すとき、Python 側の控えが先に無くなってから、範囲の変化が届くことがある
+    if not shiboken6.isValid(bar) or bar.property("scrollIdle") == idle:
         return
     bar.setProperty("scrollIdle", idle)
     bar.style().unpolish(bar)
