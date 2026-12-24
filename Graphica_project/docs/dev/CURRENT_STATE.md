@@ -13,10 +13,12 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
-## 現在地(2026-12-24): v2.9.0 の公開作業
+## 現在地(2026-12-24): v2.9.0 を公開した(macOS 版は後から足す)
 
 - ユーザーが、信頼性の見直しの第1弾を第2弾より先に公開すると決めた。中身は第1弾(PR #184〜#193)と「用紙に置いて確認」(PR #182)。
-- **AI 連携は保留中なので隠して出す**(`gui/ai_link/__init__.py` の `AVAILABLE = False`)。再開の手順は `docs/dev/AI_INTEGRATION_PLAN.md`。
+- PyPI と GitHub Releases(Windows のインストーラーと zip)に公開済み。Mac の CI が順番待ちなので、`Graphica-macos.zip` は通りしだい足す
+  (リリースノートの「macOS 版は準備中」も消す)。今後も Mac が詰まったら Windows 版を先に出す(`RELEASE_CHECKLIST.md`)。
+- **AI 連携は保留中なので隠して出した**(`gui/ai_link/__init__.py` の `AVAILABLE = False`)。再開の手順は `docs/dev/AI_INTEGRATION_PLAN.md`。
 
 ## 並行(2026-12-24): 信頼性の見直し。第1弾は済み(v2.9.0 に入る)、次は第2弾
 
@@ -69,6 +71,11 @@
     手元(Python 3.13、CI は 3.11)では `test_operations` を5回と、gc のしきい値を 3〜1000 に変えた6回とも通り、再現しない。
   - 先に失敗したテストの内容が記録に無かったので、`run_tests_chunked.sh` が「落ちる前に失敗していたテスト」を出すようにした。
     次に起きたら、まずそこを読む。アプリの問題かどうかはまだ分からない。
+  - **3回目(v2.9.0 のタグの `test-windows (1)`、`test_operation_branches`)で、先に失敗したテストの内容が取れた。** 全体図の
+    `FigureCanvas.showEvent` で `window().windowHandle()` が `QWindow` ではなく `QWidgetItem` を返し、その次のウィンドウで落ちている。
+    C++ 側で消えたレイアウトの部品(`QWidgetItem`)の Python 側の控えが残り、同じ番地に作られた別の部品と取り違えたと考えられる(未確認)。
+    次に調べる場所: `itemAt()`・`takeAt()` の戻り値が残る箇所(`shell/dataset_page.py`・`widgets/color_chips.py`・`builders/`)と、テストの窓の破棄。
+    同じ取り違えが実際のアプリで起きうるか(タブを閉じて開き直すなど)も確かめること。
 
 ## 以前の現在地(2026-12-24): 書き出しとコピーを指定した大きさどおりにした(PR #176、v2.8.1 で公開済み)
 
