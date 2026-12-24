@@ -440,6 +440,7 @@ class ExportPreviewPanel(QWidget):
         temp_canvas.redraw_all(
             mw.project.datasets, rows, cols, mw.project.all_plot_settings, layout_mode=layout_mode,
             panel_labels_enabled=mw.project.panel_labels_enabled,
+            share_x_axis=mw.project.share_x_axis, share_y_axis=mw.project.share_y_axis,
             full_resolution=full_resolution,
         )
         if self._scale_reference is not None:
