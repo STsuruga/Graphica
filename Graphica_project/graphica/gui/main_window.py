@@ -113,6 +113,7 @@ from graphica.gui.builders import canvas_area
 from graphica.gui.builders import dataset_panel
 from graphica.gui.builders import property_sections
 from graphica.gui import dock_layout
+from graphica.gui.layout_wrappers import forget_layout_items
 from graphica.gui import ui_mode
 from graphica.gui.shell.side_pages import populate_side_pages
 from graphica.gui.shell.tab_shell import build_tab_shell
@@ -270,6 +271,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
     def _load_designer_ui(self):
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
+        forget_layout_items(self)
 
         # ui_main_window.py は生成物なので、Designer に無い種類はここで足す
         self.ui.plot_type_combo.addItem("Area")
