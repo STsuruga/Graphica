@@ -7946,6 +7946,17 @@
                           "text": "",
                           "visible": false,
                           "enabled": true
+                         },
+                         {
+                          "class": "QPushButton",
+                          "text": "同じ設定で計算し直す",
+                          "visible": false,
+                          "enabled": true,
+                          "tooltip": "今のデータで計算し直します。1回の「元に戻す」で前の結果に戻せます。",
+                          "receivers": {
+                           "clicked(bool)": 1,
+                           "clicked()": 1
+                          }
                          }
                         ]
                        },

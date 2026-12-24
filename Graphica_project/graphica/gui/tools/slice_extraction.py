@@ -8,9 +8,8 @@ import logging
 from matplotlib.lines import Line2D
 
 from graphica.gui import notify
-from graphica.core.provenance import build_provenance
 from graphica.core.dataset import Dataset
-from graphica.core.grid_data import extract_slice, GridDataError
+from graphica.gui.datasets.operations.calculations import derived
 from graphica.gui.tools.pointer import clamped_data_point, legend_at
 
 logger = logging.getLogger(__name__)
@@ -181,35 +180,22 @@ class SliceExtractionTool:
             notify.warning(self._app, "スライス抽出", "有効な2Dグリッドデータがありません。")
             return
 
-        try:
-            result = extract_slice(
-                grid['x_grid'], grid['y_grid'], grid['z_grid'],
-                start=start, end=end, n_points=SLICE_EXTRACTION_N_POINTS,
-            )
-        except GridDataError as e:
-            notify.warning(self._app, "スライス抽出", f"スライスの抽出に失敗しました:\n{e}")
-            return
-
-        self._create_slice_dataset(dataset, start, end, result)
-
-    def _create_slice_dataset(self, source_dataset, start, end, result):
-        import pandas as pd
-
-        axis_kind = result['axis_kind']
-        x_label = _AXIS_KIND_LABELS.get(axis_kind, axis_kind)
-        df = pd.DataFrame({'x': result['axis_values'], 'y': result['z_values']})
         params = {
             'start': [float(start[0]), float(start[1])],
             'end': [float(end[0]), float(end[1])],
-            'axis_kind': axis_kind,
             'n_points': SLICE_EXTRACTION_N_POINTS,
         }
-        slice_dataset = Dataset(
-            name=f"Slice ({source_dataset.name})",
-            df=df, x_col_name='x', y_col_name='y',
-            provenance=build_provenance('2d_slice', params, [source_dataset], columns=('x', 'y', 'z')),
-        )
+        try:
+            made = derived('2d_slice', params, [dataset])
+        except ValueError as e:
+            notify.warning(self._app, "スライス抽出", f"スライスの抽出に失敗しました:\n{e}")
+            return
 
+        self._add_slice(dataset, Dataset(f"Slice ({dataset.name})", **made))
+
+    def _add_slice(self, source_dataset, slice_dataset):
+        axis_kind = slice_dataset.provenance['params']['axis_kind']
+        x_label = _AXIS_KIND_LABELS.get(axis_kind, axis_kind)
         original_item = self._app._get_dataset_tree_item(source_dataset)
         folder = original_item.parent() if original_item else None
 

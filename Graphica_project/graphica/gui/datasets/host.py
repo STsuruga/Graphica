@@ -112,6 +112,9 @@ class DatasetHost:
     def set_multi_peak_fit_button_enabled(self, enabled):
         self._app.multi_peak_fit_button.setEnabled(enabled)
 
+    def set_recalculate_button_enabled(self, enabled):
+        self._app.inspector_target.recalculate_button.setEnabled(enabled)
+
     def pending_peak_guesses(self):
         """グラフ上のクリックで置いた多峰フィットの初期値(のコピー)。"""
         return list(self._app.pending_peak_guesses())

@@ -28,7 +28,7 @@ def _fit(source, fit_type="ガウシアン", sigma=None, weighting="absolute", *
     settings.setdefault("custom_formula", None)
     settings.setdefault("x_range", None)
     return fitting.build_fit_result_dict(fit_type=fit_type, fit=fit, weighted=sigma is not None, source_dataset=source,
-                                         excluded_points=fitting._excluded_points(source), **settings)
+                                         excluded_points=fitting.count_excluded_points(source), **settings)
 
 
 def _csv(result):
