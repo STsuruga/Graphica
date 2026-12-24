@@ -68,7 +68,6 @@ def _three_peaks(spacing, noise=0.0):
     return x, y + np.random.default_rng(1).normal(0, noise, len(x))
 
 
-@_broken("V-32")
 @pytest.mark.parametrize("noise", [0.0, 0.1])
 @pytest.mark.parametrize("spacing, tolerance", [(4.0, 0.05), (2.5, 0.05), (2.0, 0.10)])
 def test_the_area_of_a_peak_does_not_include_its_neighbours(spacing, tolerance, noise):
