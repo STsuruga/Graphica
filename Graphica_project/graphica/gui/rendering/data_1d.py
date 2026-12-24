@@ -18,6 +18,9 @@ from scipy.interpolate import CubicSpline
 
 logger = logging.getLogger(__name__)
 
+# スプラインの曲線を描く点数の下限(紙の幅いっぱいでも折れ線に見えない)
+SPLINE_MIN_POINTS = 1000
+
 
 def draw_data(canvas, ax, axis_index, datasets, full_resolution=False):
     """
@@ -93,6 +96,7 @@ def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x,
         # matplotlib のカテゴリ軸は全要素が文字列でないと例外になる(数値や NaN が混ざった列)
         plot_x_data = np.array([v if isinstance(v, str) else str(v) for v in plot_x_data])
 
+    all_points = plot_x_data, plot_y_data
     plot_x_data, plot_y_data, downsample_indices = canvas._downsample_for_display(
         ds, plot_x_data, plot_y_data, is_category_x, full_resolution)
 
@@ -100,7 +104,8 @@ def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x,
     is_smoothed_artist = False
     if (ds.smoothing and ds.plot_type in ('Line', 'Line+Scatter')
             and len(plot_x_data) > 1 and not is_category_x):
-        is_smoothed_artist = canvas._draw_smoothed(target_ax, ds, plot_x_data, plot_y_data, plot_kwargs)
+        is_smoothed_artist = canvas._draw_smoothed(
+            target_ax, ds, all_points, (plot_x_data, plot_y_data), plot_kwargs)
     else:
         ds.artist = canvas._draw_plot_type(target_ax, axis_index, ds, plot_x_data, plot_y_data, plot_kwargs)
 
@@ -185,15 +190,26 @@ def downsample_for_display(canvas, ds, plot_x_data, plot_y_data, is_category_x, 
     return plot_x_data[indices], plot_y_data[indices], indices
 
 
-def draw_smoothed(canvas, target_ax, ds, plot_x_data, plot_y_data, plot_kwargs):
-    """平滑化した曲線を描く。平滑化できなければ元の点のまま線で結び、False を返す。"""
-    sort_indices = np.argsort(plot_x_data)
-    x_sorted = plot_x_data[sort_indices]
-    y_sorted = plot_y_data[sort_indices]
+def _points_through_all(x_sorted):
+    """曲線を描く X。元の点を全部通り(山の頂上が欠けない)、間を SPLINE_MIN_POINTS 点以上になるまで等分する。"""
+    steps = max(1, int(np.ceil(SPLINE_MIN_POINTS / (len(x_sorted) - 1))))
+    inside = x_sorted[:-1, None] + np.diff(x_sorted)[:, None] * (np.arange(steps) / steps)
+    return np.append(inside.ravel(), x_sorted[-1])
+
+
+def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs):
+    """平滑化した曲線を描く。平滑化できなければ元の点のまま線で結び、False を返す。
+
+    計算は全点(all_points)で行い、表示用に間引いているとき(shown_points が少ないとき)は、できた曲線の方を間引く。
+    """
+    plot_x_data, plot_y_data = shown_points
+    sort_indices = np.argsort(all_points[0])
+    x_sorted = all_points[0][sort_indices]
+    y_sorted = all_points[1][sort_indices]
     use_line_gradient = ds.gradient_enabled and ds.gradient_target in ('line', 'both')
     smoothing_method = getattr(ds, 'smoothing_method', 'cubic_spline')
     try:
-        # cubic_spline は200点に補間して滑らかにする。ほかはノイズを減らすのが目的なので点数はそのまま
+        # cubic_spline は点の間を補間して滑らかにする。ほかはノイズを減らすのが目的なので点数はそのまま
         if smoothing_method == 'moving_average':
             x_smooth, y_smooth = calculate_moving_average_smooth(x_sorted, y_sorted)
         elif smoothing_method == 'median':
@@ -201,9 +217,12 @@ def draw_smoothed(canvas, target_ax, ds, plot_x_data, plot_y_data, plot_kwargs):
         elif smoothing_method == 'gaussian':
             x_smooth, y_smooth = calculate_gaussian_smooth(x_sorted, y_sorted)
         else:
-            f = CubicSpline(x_sorted, y_sorted)
-            x_smooth = np.linspace(x_sorted.min(), x_sorted.max(), 200)
-            y_smooth = f(x_smooth)
+            curve = CubicSpline(x_sorted, y_sorted)
+            x_smooth = _points_through_all(x_sorted)
+            y_smooth = curve(x_smooth)
+        if len(plot_x_data) < len(x_sorted):
+            kept = calculate_lttb_downsample(x_smooth, y_smooth, LTTB_DOWNSAMPLE_TARGET_POINTS)
+            x_smooth, y_smooth = x_smooth[kept], y_smooth[kept]
         if use_line_gradient:
             ds.artist = canvas._add_gradient_line(
                 target_ax, x_smooth, y_smooth, ds.color, ds.gradient_color2,

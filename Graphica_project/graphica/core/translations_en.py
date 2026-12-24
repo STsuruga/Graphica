@@ -749,7 +749,7 @@ TRANSLATIONS = {
     "範囲を除外": "Exclude range",
     "平滑化したデータを作る": "Create smoothed data",
     "平滑化したデータを作る (Savitzky-Golayフィルタ)": "Create smoothed data (Savitzky-Golay filter)",
-    "表示を平滑化": "Smooth the display",
+    "見た目だけなめらかに": "Smooth the look only",
     "空なら名前": "Name if empty",
     "段幅": "Column width",
     "学術誌の段の幅に合わせる(単位はミリメートルになる)": "Match a journal column width (switches the unit to millimetres)",
