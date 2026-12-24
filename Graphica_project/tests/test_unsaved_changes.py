@@ -312,3 +312,36 @@ def test_quitting_asks_each_modified_tab(app_window, prompt_enabled, answers):
     app_window.closeEvent(event)
     assert len(shown) == 2
     assert event.isAccepted() is True
+
+
+# --- 判定できないとき ---
+
+def _put_a_value_that_cannot_be_saved(window):
+    window.project.datasets[0].df["y"] = pd.Series([1 + 2j] * 10)
+
+
+def test_contents_that_cannot_be_compared_count_as_unsaved(window, tmp_path):
+    _saved_window(window, tmp_path)
+    _put_a_value_that_cannot_be_saved(window)
+    assert window.has_unsaved_changes() is True
+
+
+def test_closing_asks_even_when_the_contents_cannot_be_saved(tmp_path, monkeypatch, prompt_enabled, answers):
+    queue, shown = answers
+    main = _make_isolated_main_app_window(tmp_path, monkeypatch)
+    tab = main.tab_widget.widget(0)
+    _saved_window(tab, tmp_path)
+    _put_a_value_that_cannot_be_saved(tab)
+    errors = []
+    monkeypatch.setattr(QMessageBox, "critical", staticmethod(lambda *a, **k: errors.append(a[2])))
+
+    queue.append("保存")
+    event = QCloseEvent()
+    main.closeEvent(event)
+
+    # 保存に失敗したので閉じない
+    assert len(shown) == 1 and len(errors) == 1
+    assert not event.isAccepted()
+
+    monkeypatch.setenv(UNSAVED_CHANGES_PROMPT_ENV, "0")
+    main.close()

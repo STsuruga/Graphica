@@ -156,8 +156,13 @@ def has_unsaved_changes(app):
             return False
     if app._saved_content_fingerprint is None:
         return True
-    app._sync_project_from_ui()
-    return app.project.content_fingerprint() != app._saved_content_fingerprint
+    try:
+        app._sync_project_from_ui()
+        return app.project.content_fingerprint() != app._saved_content_fingerprint
+    except Exception:
+        # 比べられないまま閉じると、確認なしに失われる
+        logger.exception("未保存の変更があるかを調べられませんでした")
+        return True
 
 
 def confirm_unsaved_changes(app, action_text):
