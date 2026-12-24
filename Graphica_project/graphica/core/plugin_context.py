@@ -1,5 +1,5 @@
 """
-プラグインが本体を操作するための窓口(プラグイン API 2.3)。
+プラグインが本体を操作するための窓口(プラグイン API 2.4)。
 
 メニューの callback とパネルの widget_factory が受け取る。1つのタブと1つのプラグインの
 組ごとに1つ作られるので、どのメソッドも「そのタブ」を相手にする(複数タブでも取り違えない)。
@@ -64,9 +64,29 @@ class PluginContext:
         """
         raise NotImplementedError
 
+    def set_x_axis_inverted(self, inverted: bool, subplot: int = 0, description: str | None = None) -> None:
+        """
+        X 軸を、右ほど小さい向き(inverted=True)か、右ほど大きい向き(False)にする(API 2.4)。Undo で取り消せる。
+        NMR の化学シフトや赤外の波数のように、向きが決まっているデータを足すときに使う。
+
+            with ctx.undo_group("スペクトルを追加"):
+                ctx.add_dataset(spectrum)
+                ctx.set_x_axis_inverted(True)
+
+        すでにその向きなら何もしない。
+
+        Args:
+            inverted (bool): True なら右ほど小さい。
+            subplot (int): サブプロットの番号(0始まり)。Dataset の subplot_target と同じ。
+            description (str | None): 「元に戻す」メニューに出す説明。
+        Raises:
+            ValueError: その番号のサブプロットが無い。
+        """
+        raise NotImplementedError
+
     def undo_group(self, description: str) -> AbstractContextManager[None]:
         """
-        with の中で行った add_dataset() と set_dataset_properties() を、Undo 1回分にまとめる(API 2.1)。
+        with の中で行った add_dataset()・set_dataset_properties()・set_x_axis_inverted() を、Undo 1回分にまとめる(API 2.1)。
 
             with ctx.undo_group("配色を適用"):
                 for ds, color in zip(ctx.selected_datasets(), colors):
