@@ -28,6 +28,7 @@ ALLOWED = {
     "graphica/gui/dialogs/analysis.py": 2,
     "graphica/gui/dialogs/data_import.py": 6,
     "graphica/gui/export_preview_panel.py": 4,
+    "graphica/gui/main_app_window.py": 1,
     "graphica/gui/main_window.py": 2,
     "graphica/gui/minimap_widget.py": 2,
     "graphica/gui/mixins/export_mixin.py": 7,

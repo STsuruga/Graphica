@@ -4,14 +4,15 @@
 上部バー(gui/shell/header.py)はここに1つだけ置き、押したときは表示中のタブに届ける。
 """
 import logging
+import re
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QIcon, QUndoGroup
-from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QMenu, QUndoView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDockWidget, QLabel, QMainWindow, QMenu, QUndoView, QVBoxLayout, QWidget
 
 from graphica.core.i18n import tr
-from graphica.gui import app_settings, theme, ui_mode
+from graphica.gui import app_settings, dialog_dirs, notify, theme, ui_mode
 from graphica.gui.ai_link.server import AiLinkServer
 from graphica.gui import motion
 from graphica.gui.theme_color import theme_color_or_default
@@ -25,6 +26,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_WINDOW_WIDTH = 1300
 DEFAULT_WINDOW_HEIGHT = 850
+WAIT_NOTICE_REST_MS = 150  # キャンバスの大きさが決まってから余白を直すまで(canvas.RELAYOUT_DELAY_MS)より長く
+
+# データセットの複製と同じ付け方。複製の複製で「(copy) (copy)」と重ならないように、付いていれば外して付け直す
+_COPY_SUFFIX = re.compile(r" \(copy(?: \d+)?\)$")
 
 
 class MainAppWindow(QMainWindow):
@@ -55,6 +60,7 @@ class MainAppWindow(QMainWindow):
         self.tab_widget.setMovable(True)
         self.tab_widget.tabCloseRequested.connect(self._on_tab_close_requested)
         self.tab_widget.currentChanged.connect(self._on_current_tab_changed)
+        self.tab_widget.tabMenuRequested.connect(self._show_tab_menu)
 
         self.header = AppHeader(self.tab_widget.tabBar(), icon_path)
         self._connect_header()
@@ -198,7 +204,8 @@ class MainAppWindow(QMainWindow):
         ui_mode.apply_ui_mode(project_window, self.ui_mode)
         project_window.dark_mode_action.toggled.connect(lambda _checked: self.header.refresh_icons())
 
-    def add_new_project_tab(self, run_startup_checks=False):
+    def add_new_project_tab(self, run_startup_checks=False, index=None):
+        """空のプロジェクトのタブを足して開く。index が None なら末尾。"""
         tab_id = self._next_tab_id
         self._next_tab_id += 1
 
@@ -215,11 +222,76 @@ class MainAppWindow(QMainWindow):
 
         # 埋め込んだ QMainWindow は最上位ウィンドウのフラグが残るので外す。親を確定させてから1回だけ変える
         # (変更と付け替えの2段階にすると、macOS でタブが入力を受け付けなくなる)
-        index = self.tab_widget.addTab(project_window, self._tab_title_for(project_window))
+        index = self.tab_widget.insertTab(self.tab_widget.count() if index is None else index, project_window,
+                                          self._tab_title_for(project_window))
         project_window.setWindowFlags(Qt.WindowType.Widget)
         self.tab_widget.setCurrentIndex(index)
         project_window.show()
         return project_window
+
+    def _show_tab_menu(self, index, global_pos):
+        project_window = self.tab_widget.widget(index)
+        menu = QMenu(self)
+        duplicate_action = menu.addAction(tr("タブを複製"))
+        chosen = menu.exec(global_pos)
+        menu.deleteLater()
+        if chosen is duplicate_action:
+            self.duplicate_tab(project_window)
+
+    def duplicate_tab(self, source):
+        """source の今の中身を、まだ保存していない別のプロジェクトとしてすぐ右のタブに開く。失敗したら知らせて None を返す。"""
+        previous = self.tab_widget.currentWidget()
+        copied = None
+        notice = self._show_wait_notice(tr("タブを複製しています..."))
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            # タブを替えると入力の途中の値が元のタブに入るので、替える前に写す
+            snapshot = source.project_snapshot()
+            title = self._title_for_copy_of(source)
+            copied = self.add_new_project_tab(index=self.tab_widget.indexOf(source) + 1)
+            copied.open_snapshot(snapshot, title)
+            # 新しいタブが最終の大きさで描き直される(点が多いと長い)まで出しておく
+            QTimer.singleShot(WAIT_NOTICE_REST_MS, notice, notice.deleteLater)
+            return copied
+        except Exception as e:
+            # プラグインの描画なども通るので何が出るか決められない。半端なタブは残さない
+            logger.exception("タブを複製できませんでした")
+            if copied is not None:
+                self.tab_widget.setCurrentWidget(previous)
+                self._discard_tab(copied)
+            notice.deleteLater()
+            notice.hide()
+            reason = e
+        finally:
+            QApplication.restoreOverrideCursor()
+        notify.critical(self, tr("タブを複製"),
+                        tr("タブを複製できませんでした。元のタブはそのままです。\n{reason}").format(reason=reason))
+        return None
+
+    def _show_wait_notice(self, text):
+        """窓の真ん中に待ちの知らせを出す。この後すぐ重い処理で画面が止まるので、その場で描く。"""
+        notice = QLabel(text, self)
+        notice.setObjectName("toast")
+        notice.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        notice.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        notice.adjustSize()
+        notice.move((self.width() - notice.width()) // 2, (self.height() - notice.height()) // 2)
+        notice.show()
+        notice.raise_()
+        notice.repaint()
+        return notice
+
+    def _title_for_copy_of(self, source):
+        """「名前 (copy)」。開いているタブと重なれば「名前 (copy 2)」のように番号を付ける。"""
+        def stem(tab):
+            return dialog_dirs.project_stem(tab) or tab.document_title()
+
+        used = {stem(self.tab_widget.widget(index)) for index in range(self.tab_widget.count())}
+        base = _COPY_SUFFIX.sub("", stem(source))
+        title, number = f"{base} (copy)", 2
+        while title in used:
+            title, number = f"{base} (copy {number})", number + 1
+        return title
 
     def open_files(self, paths, reuse_empty_tab=False):
         """外から渡されたファイル(起動の引数・起動中のアプリへの受け渡し・macOS の Finder)を開く。
@@ -285,15 +357,19 @@ class MainAppWindow(QMainWindow):
         if project_window is not None and not project_window.confirm_unsaved_changes("タブを閉じる"):
             return
         replacement = self.add_new_project_tab() if self.tab_widget.count() <= 1 else None
-        self.tab_widget.removeTab(self.tab_widget.indexOf(project_window))
         if project_window is not None:
-            # 閉じた直後から履歴パネルの対象に残らないよう、明示的に外す
-            self.undo_group.removeStack(project_window.undo_stack)
-            self._tab_menus.pop(project_window, None)
-            project_window.close()
-            project_window.deleteLater()
+            self._discard_tab(project_window)
         if replacement is not None:
             replacement._show_welcome_dialog(last_tab_closed=True)
+
+    def _discard_tab(self, project_window):
+        """尋ねずにタブを閉じる。"""
+        self.tab_widget.removeTab(self.tab_widget.indexOf(project_window))
+        # 閉じた直後から履歴パネルの対象に残らないよう、明示的に外す
+        self.undo_group.removeStack(project_window.undo_stack)
+        self._tab_menus.pop(project_window, None)
+        project_window.close()
+        project_window.deleteLater()
 
     def closeEvent(self, event):
         """全部のタブに正常終了の処理をさせてから閉じる。"""

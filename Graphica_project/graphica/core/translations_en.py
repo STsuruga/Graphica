@@ -734,6 +734,10 @@ TRANSLATIONS = {
     "オレンジ": "Orange",
     "イエロー": "Yellow",
     "無題のプロジェクト": "Untitled project",
+    "タブを複製": "Duplicate Tab",
+    "タブを複製しています...": "Duplicating the tab...",
+    "タブを複製できませんでした。元のタブはそのままです。\n{reason}":
+        "The tab could not be duplicated. The original tab is unchanged.\n{reason}",
     "無題のプロジェクト(復元)": "Untitled project (recovered)",
     "プラグインの更新を確認...": "Check for Plugin Updates...",
     "更新を確認...": "Check for Updates...",
