@@ -7,6 +7,7 @@ Graphica 本体の開発で使っている計画・引き継ぎ用の資料で�
 |---|---|
 | `CURRENT_STATE.md` | 現在の作業状況(セッション間の引き継ぎ用) |
 | `RELEASE_CHECKLIST.md` | リリース手順 |
+| `STARTUP_NOTICES.md` | 起動時のお知らせの出し方(`docs/site/notices.json` の書き方と、出す前に見る方法) |
 | `roadmap.html` | 機能一覧の通し番号チェックリスト |
 | `Graphica_MASTER_SCHEDULE.md` | 開発トラックの全体計画 |
 | `Graphica_SPEC.md` | アーキテクチャと機能の仕様まとめ |
