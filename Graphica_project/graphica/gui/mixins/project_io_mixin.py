@@ -446,6 +446,10 @@ class ProjectIOMixin:
         for key, value in data.items():
             if key not in valid_keys:
                 continue
+            if key == app_settings.DISABLED_PLUGINS.key:
+                # この PC で無効にしたものは残して足す(置き換えると、無効にしたはずのプラグインが次の起動で動き出す)
+                names = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+                value = sorted(app_settings.disabled_plugin_names(self.settings) | {str(name) for name in names})
             self.settings.setValue(key, value)
             imported_count += 1
 

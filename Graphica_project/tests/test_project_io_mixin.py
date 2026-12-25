@@ -740,6 +740,26 @@ def test_on_import_settings_roundtrip_applies_values(tmp_path, monkeypatch):
     assert window.settings.value("quick_access_pinned_actions") == ["a", "b"]
 
 
+@pytest.mark.parametrize("imported, expected", [
+    ([], {"here_off"}),
+    (["other_pc"], {"here_off", "other_pc"}),
+    ("other_pc", {"here_off", "other_pc"}),  # 要素が1つのリストは文字列で書かれることがある
+    (None, {"here_off"}),
+])
+def test_importing_settings_keeps_plugins_disabled_on_this_computer(tmp_path, monkeypatch, imported, expected):
+    """読み込みのせいで、この PC で無効にしたプラグインが次の起動で動き出さない。"""
+    window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    app_settings_module.DISABLED_PLUGINS.write(window.settings, ["here_off"])
+    in_path = tmp_path / "settings.json"
+    in_path.write_text(json.dumps({"settings": {"disabled_plugins": imported}}), encoding="utf-8")
+    monkeypatch.setattr(notify_module.QFileDialog, "getOpenFileName", lambda *a, **k: (str(in_path), ""))
+    monkeypatch.setattr(notify_module.QMessageBox, "information", staticmethod(lambda *a, **k: None))
+
+    window._on_import_settings()
+
+    assert app_settings_module.disabled_plugin_names(window.settings) == expected
+
+
 def test_on_import_settings_ignores_unknown_keys(tmp_path, monkeypatch):
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
     payload = {"format_version": 1, "settings": {"some_unknown_key": "value", "dark_mode": True}}
