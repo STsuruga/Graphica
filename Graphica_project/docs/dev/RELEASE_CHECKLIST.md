@@ -12,7 +12,7 @@ Graphica を新しいバージョンとして公開するときの手順。過�
 ## 1. リリース前の確認
 
 - [ ] **フルスイートが緑**。`bash scripts/run_tests_chunked.sh`(4 コアで約5分)。
-      `tests/test_export_preview_panel.py` の `!!! WARN`(全件パス後の終了時
+      `tests/test_export_preview_panel.py` と `tests/test_page_preview.py` の `!!! WARN`(全件パス後の終了時
       セグフォルト)だけなら緑とみなす。
 - [ ] **カバレッジを更新**。`bash scripts/run_coverage.sh` → `docs/COVERAGE.md`(要約)と
       `docs/COVERAGE_DETAILS.md`(全モジュールの数字と未到達の行番号)が書き換わるので
