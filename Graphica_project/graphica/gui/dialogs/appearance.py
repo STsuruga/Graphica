@@ -29,6 +29,7 @@ from graphica.gui import icon_utils
 from graphica.gui.color_history import ask_color, get_color_with_history
 from graphica.gui.theme import apply_form_spacing
 from graphica.gui.mathtext_preview import FitWidthPixmapLabel
+from graphica.gui.widgets.number_field import NumberField
 from graphica.core.i18n import tr
 from graphica.core.color_palettes import BUILTIN_PALETTES, DEFAULT_PALETTE_NAME, default_color_cycle
 from graphica.core.named_colors import (
@@ -885,29 +886,21 @@ class InsetDialog(QDialog):
         layout.addWidget(info_label)
 
         form = QFormLayout()
-        self.zoom_min_spinbox = QDoubleSpinBox()
-        self.zoom_min_spinbox.setRange(-1e12, 1e12)
-        self.zoom_min_spinbox.setDecimals(4)
+        self.zoom_min_spinbox = NumberField()
         self.zoom_min_spinbox.setValue(default_zoom_min)
         form.addRow("拡大範囲(最小)", self.zoom_min_spinbox)
 
-        self.zoom_max_spinbox = QDoubleSpinBox()
-        self.zoom_max_spinbox.setRange(-1e12, 1e12)
-        self.zoom_max_spinbox.setDecimals(4)
+        self.zoom_max_spinbox = NumberField()
         self.zoom_max_spinbox.setValue(default_zoom_max)
         form.addRow("拡大範囲(最大)", self.zoom_max_spinbox)
 
         # 指定しなければ、範囲内のデータに合わせ、親の軸の Y 範囲に収める
         self.y_range_checkbox = QCheckBox("Y範囲を指定する")
         form.addRow(self.y_range_checkbox)
-        self.y_min_spinbox = QDoubleSpinBox()
-        self.y_min_spinbox.setRange(-1e12, 1e12)
-        self.y_min_spinbox.setDecimals(4)
+        self.y_min_spinbox = NumberField()
         self.y_min_spinbox.setValue(default_y_range[0])
         form.addRow("Y範囲(最小)", self.y_min_spinbox)
-        self.y_max_spinbox = QDoubleSpinBox()
-        self.y_max_spinbox.setRange(-1e12, 1e12)
-        self.y_max_spinbox.setDecimals(4)
+        self.y_max_spinbox = NumberField()
         self.y_max_spinbox.setValue(default_y_range[1])
         form.addRow("Y範囲(最大)", self.y_max_spinbox)
         for spinbox in (self.y_min_spinbox, self.y_max_spinbox):

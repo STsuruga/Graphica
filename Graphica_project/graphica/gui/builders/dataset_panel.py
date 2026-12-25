@@ -17,6 +17,7 @@ from graphica.gui.builders.common import (
     COLORMAP_CHOICES, DATASET_TREE_VISIBILITY_COLUMN_WIDTH, _DatasetTreeSelectionDelegate, _insert_form_row_after,
     _svg_icon, cap_combo_width, paint_selection_band)
 from graphica.gui.color_picker_widget import ColorPickerWidget
+from graphica.gui.widgets.number_field import NumberField
 from graphica.gui.dataset_bindings import MARKER_CHOICES
 from graphica.gui.dataset_style_icon import (
     DATASET_TREE_NAME_COLUMN, DATASET_TREE_VISIBILITY_COLUMN, marker_choice_icon)
@@ -311,16 +312,12 @@ def build_dataset_style_controls(app):
     app._prop_form('map').addRow(app.color_range_auto_checkbox)
 
     app.vmin_label = QLabel(tr("値域の最小"))
-    app.vmin_spinbox = QDoubleSpinBox()
-    app.vmin_spinbox.setRange(-1e12, 1e12)
-    app.vmin_spinbox.setDecimals(4)
+    app.vmin_spinbox = NumberField()
     app.vmin_spinbox.setEnabled(False)
     app._prop_form('map').addRow(app.vmin_label, app.vmin_spinbox)
 
     app.vmax_label = QLabel(tr("値域の最大"))
-    app.vmax_spinbox = QDoubleSpinBox()
-    app.vmax_spinbox.setRange(-1e12, 1e12)
-    app.vmax_spinbox.setDecimals(4)
+    app.vmax_spinbox = NumberField()
     app.vmax_spinbox.setValue(1.0)
     app.vmax_spinbox.setEnabled(False)
     app._prop_form('map').addRow(app.vmax_label, app.vmax_spinbox)
@@ -369,11 +366,8 @@ def build_fit_info_and_stats(app):
 Y2_SPINBOX_MIN_WIDTH = 100
 
 
-def _y2_value_spinbox(decimals=2):
-    spinbox = QDoubleSpinBox()
-    spinbox.setRange(-2147483648.0, 2147483648.0)
-    spinbox.setDecimals(decimals)
-    # 既定の最小幅は範囲の桁数(-2147483648.00)で決まり、右のインスペクタ(340px)からはみ出す
+def _y2_value_spinbox():
+    spinbox = NumberField()
     spinbox.setMinimumWidth(Y2_SPINBOX_MIN_WIDTH)
     return spinbox
 
