@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from graphica.core.analysis import calculate_curve_fit, evaluate_saved_fit
 from graphica.core.dataset import Dataset
@@ -59,6 +59,37 @@ def _select(tab, dataset):
     tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(dataset))
     _pump()
     assert tab.current_dataset() is dataset
+
+
+def _shown_name(tab):
+    label = tab.bottom_panel.meta_label
+    return QLabel.text(label), label.width() == label.sizeHint().width()
+
+
+def test_the_header_shows_the_dataset_name_and_row_count(main_window, tab):
+    main_window.resize(1800, 860)  # テストの字は実際の画面より広いので、名前が省かれない幅にする
+    main_window.show()
+    _pump()
+    _select(tab, _dataset("cooling_curve"))
+    assert _shown_name(tab) == ("cooling_curve · 10 行", True)
+    _select(tab, _dataset("second", n=300))
+    assert _shown_name(tab) == ("second · 300 行", True)
+    tab.bottom_panel.set_collapsed(True)
+    _pump()
+    tab.bottom_panel.set_collapsed(False)
+    _pump()
+    assert _shown_name(tab) == ("second · 300 行", True)
+
+
+def test_a_long_dataset_name_does_not_widen_the_window(main_window, tab):
+    main_window.resize(1400, 860)
+    main_window.show()
+    _select(tab, _dataset("short"))
+    minimums = main_window.minimumSizeHint().width(), tab.bottom_panel.minimumSizeHint().width()
+    _select(tab, _dataset("とても長いデータセットの名前" * 20))
+    assert QLabel.text(tab.bottom_panel.meta_label).endswith("…")
+    assert (main_window.minimumSizeHint().width(), tab.bottom_panel.minimumSizeHint().width()) == minimums
+    assert main_window.width() == 1400
 
 
 # --- 保存したフィットの値 ---
