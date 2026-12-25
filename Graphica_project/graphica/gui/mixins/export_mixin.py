@@ -19,6 +19,7 @@ from graphica.gui import dialog_dirs
 from graphica.core.axis_settings import axis_setting
 from graphica.gui.dialogs import BatchExportDialog, CaptionGeneratorDialog, CVDSimulationDialog
 from graphica.gui.canvas import _HeadlessRenderCanvas
+from graphica.gui.export_preview_panel import draw_whole_figure
 from graphica.gui.export_settings import export_rc_params, save_figure
 from graphica.gui.export_size import size_in_inches
 from graphica.gui.task_runner import TaskRunner
@@ -48,7 +49,7 @@ class ExportMixin:
 
     @contextlib.contextmanager
     def _screen_figure_in_output_colors(self):
-        """画面の図をそのまま保存する経路のため、ダークのまま書き出さないときだけ、その間ライトで描き直しておく。"""
+        """画面の図をそのまま画像にする経路のため、ダークのまま書き出さないときだけ、その間ライトで描き直しておく。"""
         if self.output_dark_mode() == self.canvas.dark_mode:
             yield
             return
@@ -59,6 +60,19 @@ class ExportMixin:
         finally:
             self.canvas.dark_mode = True
             self._update_plot(light=True)
+
+    @contextlib.contextmanager
+    def _figure_with_every_point(self):
+        """印刷とレポートの図。画面と同じ大きさと範囲で、画面では間引いている線も全部の点で描く。"""
+        screen = self.canvas.fig
+        canvas = draw_whole_figure(self, *screen.get_size_inches(), screen.dpi, full_resolution=True, visible_range=True)
+        if canvas is None:
+            yield screen
+            return
+        try:
+            yield canvas.fig
+        finally:
+            canvas.deleteLater()
 
     def _on_copy_plot_to_clipboard(self):
         """「エクスポート」タブの設定でコピーする(画面の図のままだと、貼った大きさがウィンドウの大きさで変わる)。"""
@@ -91,8 +105,8 @@ class ExportMixin:
 
         buf = io.BytesIO()
         try:
-            with self._screen_figure_in_output_colors():
-                self.canvas.fig.savefig(buf, format='png', dpi=PRINT_RENDER_DPI, bbox_inches='tight')
+            with self._figure_with_every_point() as figure:
+                figure.savefig(buf, format='png', dpi=PRINT_RENDER_DPI, bbox_inches='tight')
         except Exception as e:
             logger.exception("印刷用画像の生成に失敗しました。")
             notify.warning(self, "印刷エラー", f"印刷用の画像生成中にエラーが発生しました:\n{e}")
@@ -362,12 +376,12 @@ class ExportMixin:
         methods_sections = collect_methods_sections(self.project)
 
         try:
-            with self._screen_figure_in_output_colors():
+            with self._figure_with_every_point() as figure:
                 if file_ext == '.pdf':
-                    self._write_pdf_report(file_path, title, methods_sections)
+                    self._write_pdf_report(file_path, figure, title, methods_sections)
                 else:
                     buf = io.BytesIO()
-                    self.canvas.fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+                    figure.savefig(buf, format='png', dpi=150, bbox_inches='tight')
                     html_text = generate_html_report(buf.getvalue(), methods_sections, title=title)
                     with open(file_path, 'w', encoding='utf-8') as f:
                         f.write(html_text)
@@ -378,12 +392,12 @@ class ExportMixin:
 
         self.statusBar().showMessage(f"実験レポートを書き出しました: {file_path}", 3000)
 
-    def _write_pdf_report(self, file_path, title, methods_sections):
+    def _write_pdf_report(self, file_path, figure, title, methods_sections):
         """1ページ目にグラフ、2ページ目にタイトルと方法の文。"""
         from graphica.gui.mathtext_preview import JP_CAPABLE_FONT_FAMILIES
 
         with mpl.rc_context(export_rc_params('pdf')), PdfPages(file_path) as pdf:
-            pdf.savefig(self.canvas.fig, bbox_inches='tight')
+            pdf.savefig(figure, bbox_inches='tight')
 
             text_fig = Figure(figsize=(8.27, 11.69))  # A4 縦
             text_fig.text(0.08, 0.95, title, fontsize=16, fontweight='bold', va='top',
