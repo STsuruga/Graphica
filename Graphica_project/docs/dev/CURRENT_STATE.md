@@ -34,9 +34,17 @@
   v2.0.0 から)。`gui/matplotlib_fixes.py` で避ける。matplotlib の版を上げるときは `tests/test_embedded_bitmap_fonts.py` を見る。
 - 分かっていて直していないこと: 軸を共有した図の範囲・対数・目盛は、今も最後の段の設定だけが効く(そろえると、範囲と対数だけでも、
   試した129通りのうち8通りで保存済みの図の見た目が変わる)。色覚シミュレーションの確認画面は、画面用に間引いた図を使う。
-  `test_startup_window[ja-light]` は、そのファイルだけを流すと手元で不合格になる(3件を直す前の master でも同じ。原因は未確認。全テストと CI では合格)。
+  `test_startup_window[ja-light]` は、そのファイルだけを流すと手元で不合格になる(全テストと CI では合格)。原因は、プロセスで最初に作る窓だけ、
+  コンボボックスの一覧に `doScroll` の部品が余分に付くこと。起動画面の基準を作り直すときは、別の窓を先に作ってから流し、
+  基準に `doScroll` が入っていないことを確かめる。
 - **master に入れた新機能(次の版で出す)**: 左の帯の「プラグイン」のページを、入れているプラグイン全部の一覧にした
-  (`gui/shell/plugin_page.py`・`core/plugin_catalog.py`。`plugin.json` に任意の `icon` と `homepage`。API は 2.4 のまま)。
+  (`gui/shell/plugin_page.py`・`core/plugin_catalog.py`。`plugin.json` に任意の `display_name` と `icon`。API は 2.4 のまま)。
+  ユーザーが試用版を触った感想を受けて、パネルを持つプラグインを帯に固定し(下)、一覧から説明と紹介ページへの入口を外した。
+- **帯への固定のつくり**: 何を固定し、押したら何を開くかは `PluginPage` が決め、`ActivityRail` は並べて描くだけ(`pins_changed`・
+  `shown_plugin_changed`)。設定 `plugin_rail_pins_json` には利用者が選んだものだけを入れ、選んでいなければ「パネルがあれば固定」。
+  固定のボタンはレイアウトに入れず `_place_pins()` が入る分だけ置く(入れると窓の最小の高さが増える)。固定・行・「開く」は
+  全部 `PluginPage.open_plugin()` を通り、同じもの(パネル、無ければ最初のメニュー項目)が開く。公開中のプラグインの線画は
+  `gui/shell/plugin_icons.py` の `LINE_ICONS`(無いものは名前の文字になるので、公開のときに足さなくても壊れない)。
 - **次の版の公開はユーザーの指示を待つ。**
 
 ## 前の版(2026-12-24): v2.9.0 を公開した

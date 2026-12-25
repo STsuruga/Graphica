@@ -1,13 +1,14 @@
 """左パネルの「プラグイン」のページ。入れているプラグインの一覧と、選んだプラグインのパネルを同じ場所に出す。
 
 一覧の中身(どのプラグインが何を足したか、起動し直すと何が変わるか)は core/plugin_catalog.py が決める。
-行から呼ぶ操作は ≡ ▸ プラグイン・環境設定・≡ ▸ ヘルプ と同じもの。
+行から呼ぶ操作は ≡ ▸ プラグイン・環境設定・≡ ▸ ヘルプ と同じもの。左の帯に固定するもの(選んだ結果は設定
+plugin_rail_pins_json)と、その開き方もここで決め、帯(shell/rail.py)は並べて描くだけ。
 """
-import logging
+import json
 import os
 
-from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap
+from PySide6.QtCore import QSize, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
@@ -17,50 +18,17 @@ from graphica.core.plugin_api import (
 )
 from graphica.core.plugin_catalog import DISABLED, FAILED, LOADED, NEW, build_plugin_catalog
 from graphica.core.plugin_manifest import PLUGIN_API_VERSION
-from graphica.core.plugin_updates import PUBLISHED_PLUGINS_URL, is_https_url
+from graphica.core.plugin_updates import PUBLISHED_PLUGINS_URL
 from graphica.gui import app_settings, motion, notify
 from graphica.gui.builders.common import discard_widget
 from graphica.gui.shell.dataset_page import LEFT_PANEL_WIDTH
 from graphica.gui.shell.icons import themed_icon
+from graphica.gui.shell.plugin_icons import COLOR_STUDIO_FOLDER, letter_labels, plugin_pixmap, plugin_rail_icon
+from graphica.gui.shell.rail import RailPin
 from graphica.gui.widgets import ClampedLabel
 from graphica.gui.widgets.clamped_label import plain_tooltip
 
-logger = logging.getLogger(__name__)
-
-ICON_SIZE = 28
-MAX_ICON_BYTES = 1024 * 1024
-MAX_ICON_PIXELS = 2048
-_ICON_FORMATS = {".png": b"png", ".jpg": b"jpeg", ".jpeg": b"jpeg"}
-
-
-def load_plugin_icon(path, size=ICON_SIZE, ratio=1.0):
-    """プラグインの絵。読めない・大きすぎるときは None(共通の絵を使う)。
-
-    展開する前に、ファイルの大きさと画素数を確かめる(小さなファイルでも、展開すると巨大になる画像がある)。
-    形式は拡張子で決め、中身からは推測させない(中身が SVG などの別の形式のものを読まない)。
-    """
-    try:
-        if not path or not 0 < os.path.getsize(path) <= MAX_ICON_BYTES:
-            return None
-    except OSError:
-        return None
-    reader = QImageReader()
-    reader.setAutoDetectImageFormat(False)
-    reader.setFormat(_ICON_FORMATS.get(os.path.splitext(path)[1].lower(), b"png"))
-    reader.setFileName(path)
-    full = reader.size()
-    if not full.isValid() or max(full.width(), full.height()) > MAX_ICON_PIXELS:
-        return None
-    pixels = round(size * ratio)
-    reader.setScaledSize(full.scaled(pixels, pixels, Qt.AspectRatioMode.KeepAspectRatio).expandedTo(QSize(1, 1)))
-    image = reader.read()
-    if image.isNull():
-        logger.info("プラグインの絵を読めません: %s (%s)", path, reader.errorString())
-        return None
-    pixmap = QPixmap.fromImage(image)
-    pixmap.setDevicePixelRatio(ratio)
-    return pixmap
-
+ROW_ICON_SIZE = 22
 
 def _shortcut_text(menu_action):
     if not menu_action.shortcut:
@@ -104,32 +72,42 @@ def failure_texts(entry):
 
 
 class PluginRow(QFrame):
-    """一覧の1行: 絵、名前、説明、「開く」、「…」。右クリックでも「…」と同じメニューを出す。"""
+    """一覧の1行: 絵、名前、「開く」、「…」。どこを押しても開き、右クリックでは「…」と同じメニューを出す。
 
-    def __init__(self, page, entry, parent=None):
+    開くものが無い行(データ処理だけのもの、無効のものなど)は、押すと「…」のメニューを出す。
+    """
+
+    def __init__(self, page, entry, icon_label="?", parent=None):
         super().__init__(parent)
         self.setObjectName("plugin_row")
         self.setProperty("dimmed", entry.status != LOADED)
         self.entry = entry
         self._page = page
+        self._pressed = False
+        # 押したときに枠が残らないよう、フォーカスは Tab キーだけで持つ
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAccessibleName(entry.title)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.customContextMenuRequested.connect(lambda pos: page.show_row_menu(entry, self.mapToGlobal(pos)))
 
         grid = QGridLayout(self)
-        grid.setContentsMargins(6, 7, 4, 7)
+        grid.setContentsMargins(6, 3, 4, 3)
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(2)
         grid.setColumnStretch(1, 1)
 
         self.icon_label = QLabel()
         self.icon_label.setObjectName("plugin_row_icon")
-        self.icon_label.setFixedSize(ICON_SIZE, ICON_SIZE)
+        self.icon_label.setFixedSize(ROW_ICON_SIZE, ROW_ICON_SIZE)
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._set_icon()
-        grid.addWidget(self.icon_label, 0, 0, 2, 1, Qt.AlignmentFlag.AlignTop)
+        self.icon_label.setPixmap(plugin_pixmap(
+            entry, icon_label, ROW_ICON_SIZE, "text_secondary" if entry.status == LOADED else "text_muted",
+            self.devicePixelRatioF()))
+        grid.addWidget(self.icon_label, 0, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.name_label = ClampedLabel(entry.title, max_lines=2)
+        self.name_label = ClampedLabel(entry.title, max_lines=1)
         self.name_label.set_tooltip_note(_original_name(entry))
         self.name_label.setObjectName("plugin_row_name")
         grid.addWidget(self.name_label, 0, 1, Qt.AlignmentFlag.AlignVCenter)
@@ -137,23 +115,21 @@ class PluginRow(QFrame):
         buttons = QHBoxLayout()
         buttons.setSpacing(2)
         self.open_button = None
-        primary = page.primary_action(entry)
-        if primary is not None:
-            text, slot, tooltip = primary
-            self.open_button = QPushButton(text)
+        tooltip = page.open_tooltip(entry)
+        if tooltip:
+            self.open_button = QPushButton(tr("開く"))
             self.open_button.setObjectName("plugin_row_button")
             self.open_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.open_button.setCursor(Qt.CursorShape.PointingHandCursor)
             self.open_button.setToolTip(plain_tooltip(tooltip))
-            self.open_button.setAccessibleName(f"{text}: {entry.title}")
-            self.open_button.clicked.connect(lambda _checked=False: slot())
+            self.open_button.setAccessibleName(f"{tr('開く')}: {entry.title}")
+            self.open_button.clicked.connect(lambda _checked=False: page.open_plugin(entry))
             buttons.addWidget(self.open_button)
         self.more_button = _icon_button("dots", tr("ほかの操作"), size=26)
         self.more_button.setAccessibleName(f"{tr('ほかの操作')}: {entry.title}")
-        self.more_button.clicked.connect(lambda _checked=False: page.show_row_menu(
-            entry, self.more_button.mapToGlobal(self.more_button.rect().bottomLeft())))
+        self.more_button.clicked.connect(lambda _checked=False: self._show_menu())
         buttons.addWidget(self.more_button)
-        grid.addLayout(buttons, 0, 2, Qt.AlignmentFlag.AlignTop)
+        grid.addLayout(buttons, 0, 2, Qt.AlignmentFlag.AlignVCenter)
 
         self.note_labels = []
         row = 1
@@ -165,13 +141,32 @@ class PluginRow(QFrame):
             self.note_labels.append(label)
             row += 1
 
-    def _set_icon(self):
-        pixmap = load_plugin_icon(self.entry.icon_path, ratio=self.devicePixelRatioF())
-        self.has_own_icon = pixmap is not None
-        if pixmap is None:
-            token = "text_secondary" if self.entry.status == LOADED else "text_muted"
-            pixmap = themed_icon("puzzle", size=18, token=token).pixmap(QSize(18, 18))
-        self.icon_label.setPixmap(pixmap)
+    def _show_menu(self):
+        self._page.show_row_menu(self.entry, self.more_button.mapToGlobal(self.more_button.rect().bottomLeft()))
+
+    def activate(self):
+        if self.open_button is not None:
+            self._page.open_plugin(self.entry)
+        else:
+            self._show_menu()
+
+    def mousePressEvent(self, event):
+        self._pressed = event.button() == Qt.MouseButton.LeftButton
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event):
+        event.accept()  # 1回目で開いている。もう一度は開かない
+
+    def mouseReleaseEvent(self, event):
+        pressed, self._pressed = self._pressed, False
+        if pressed and event.button() == Qt.MouseButton.LeftButton and self.rect().contains(event.position().toPoint()):
+            self.activate()
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and not event.isAutoRepeat():
+            self.activate()
+        else:
+            super().keyPressEvent(event)
 
     def note_texts(self):
         return [label.text() for label in self.note_labels]
@@ -193,7 +188,13 @@ def _icon_button(icon_name, tooltip, size=28):
 
 
 class PluginPage(QWidget):
-    """一覧(list_view)と、パネル(panel_view)のどちらかを出す。パネルの部品は作ったまま持ち続ける。"""
+    """一覧(list_view)と、パネル(panel_view)のどちらかを出す。パネルの部品は作ったまま持ち続ける。
+
+    shown_plugin_changed は、出しているパネルのプラグインのフォルダ名(一覧に戻したら空)。
+    pins_changed は、帯に固定するもの(RailPin の list)。
+    """
+    shown_plugin_changed = Signal(str)
+    pins_changed = Signal(list)
 
     def __init__(self, app, parent=None):
         super().__init__(parent)
@@ -202,6 +203,8 @@ class PluginPage(QWidget):
         self._app = app
         self.panels = {}
         self.panel_errors = {}
+        self._last_panels = {}  # フォルダ名 -> 最後に出したパネル(パネルが2つ以上のプラグインで、続きから開く)
+        self._pin_state = None
         self.entries = []
         self.rows = []
         self._built = False
@@ -355,10 +358,14 @@ class PluginPage(QWidget):
         self.panel_name_label.setVisible(name != plugin_name)
         self.panel_stack.setCurrentWidget(widget)
         self._switch_view(self.panel_view)
+        if entry is not None:
+            self._last_panels[entry.folder] = name
+        self.shown_plugin_changed.emit(entry.folder if entry is not None else "")
 
     def show_list(self):
         self.refresh()
         self._switch_view(self.list_view)
+        self.shown_plugin_changed.emit("")
 
     def _switch_view(self, view):
         if self.views.currentWidget() is view:
@@ -375,8 +382,7 @@ class PluginPage(QWidget):
 
     def refresh(self, force=False):
         """一覧を今の状態に合わせる。変わっていなければ何もしない(スクロールの位置もそのまま)。"""
-        entries = build_plugin_catalog(self._app.plugin_api, get_loaded_plugin_records(), get_plugin_search_dirs(),
-                                       app_settings.disabled_plugin_names(self._app.settings), get_language())
+        entries = self._catalog()
         if self._built and not force and entries == self.entries:
             return
         self._built = True
@@ -385,6 +391,7 @@ class PluginPage(QWidget):
         while self._body.count() > 1:  # 最後は伸びる余白
             discard_widget(self._body.takeAt(0).widget())
         self.rows = []
+        self._labels = self._icon_labels(entries)
         self._add_rows(None, [e for e in entries if e.status == LOADED])
         self._add_rows("次の起動から使えるもの", [e for e in entries if e.status == NEW and not e.disabled_next])
         self._add_rows("無効・読み込めないもの", [e for e in entries if e.status in (FAILED, DISABLED)
@@ -400,6 +407,14 @@ class PluginPage(QWidget):
         self._body.activate()
         self.scroll.verticalScrollBar().setValue(position)
 
+    def _catalog(self):
+        return build_plugin_catalog(self._app.plugin_api, get_loaded_plugin_records(), get_plugin_search_dirs(),
+                                    app_settings.disabled_plugin_names(self._app.settings), get_language())
+
+    @staticmethod
+    def _icon_labels(entries):
+        return dict(zip((e.folder for e in entries), letter_labels([e.title for e in entries]), strict=True))
+
     def _add_rows(self, title, entries):
         if not entries:
             return
@@ -408,7 +423,7 @@ class PluginPage(QWidget):
             label.setObjectName("side_page_section")
             self._body.insertWidget(self._body.count() - 1, label)
         for entry in entries:
-            row = PluginRow(self, entry)
+            row = PluginRow(self, entry, self._labels[entry.folder])
             self._body.insertWidget(self._body.count() - 1, row)
             self.rows.append(row)
 
@@ -419,19 +434,97 @@ class PluginPage(QWidget):
         self.back_button.setIcon(themed_icon("arrow-left", size=16))
         if self._built:
             self.refresh(force=True)
+        self.refresh_pins(force=True)
 
-    def primary_action(self, entry):
-        """行のボタンの (文字, 押したときの動き, ツールチップ)。開くものが無ければ None。"""
+    # --- 開く ---
+
+    def _panel_name(self, entry):
+        """そのプラグインで開くパネル(最後に出したもの、無ければこのタブで作れた最初のもの)。"""
+        names = [panel.name for panel in entry.panels if panel.name in self.panels]
+        last = self._last_panels.get(entry.folder)
+        return last if last in names else names[0] if names else None
+
+    def open_tooltip(self, entry):
+        """「開く」で開くものの名前(キーも)。開くものが無ければ空。"""
         if entry.status != LOADED:
-            return None  # 読み込みの途中で失敗したもの。登録できた分は「…」から使える
-        if entry.menu_actions:
-            first = entry.menu_actions[0]
-            tooltip = first.text.replace("&", "")
-            shortcut = _shortcut_text(first)
-            return (tr("開く"), lambda: self._app._run_plugin_menu_action(first),
-                    f"{tooltip} ({shortcut})" if shortcut else tooltip)
-        name = next((panel.name for panel in entry.panels if panel.name in self.panels), None)
-        return None if name is None else (tr("表示"), lambda: self.show_panel(name), name)
+            return ""  # 読み込みの途中で失敗したもの。登録できた分は「…」から使える
+        name = self._panel_name(entry)
+        if name is not None:
+            return name
+        if not entry.menu_actions:
+            return ""
+        first = entry.menu_actions[0]
+        text, shortcut = first.text.replace("&", ""), _shortcut_text(first)
+        return f"{text} ({shortcut})" if shortcut else text
+
+    def open_plugin(self, entry):
+        """パネルがあればパネル、無ければ最初のメニュー項目。帯の固定・一覧の行・「開く」のどれからも同じものが開く。"""
+        name = self._panel_name(entry)
+        if name is not None:
+            self._app.show_plugin_panel(name)
+        elif entry.menu_actions:
+            self._app._run_plugin_menu_action(entry.menu_actions[0])
+
+    # --- 帯に固定する ---
+
+    def _can_pin(self, entry):
+        return bool(self.open_tooltip(entry))
+
+    def is_pinned(self, entry):
+        """利用者が選んでいなければ、パネルを持つものだけ固定する。"""
+        return self._can_pin(entry) and _pin_choices(self._app.settings).get(
+            entry.folder, self._panel_name(entry) is not None)
+
+    def set_pinned(self, entry, pinned):
+        choices = _pin_choices(self._app.settings)
+        choices[entry.folder] = pinned
+        app_settings.PLUGIN_RAIL_PINS.write(self._app.settings, json.dumps(choices, ensure_ascii=False))
+        for page in _plugin_pages():
+            page.refresh_pins()
+
+    def refresh_pins(self, force=False):
+        """帯の固定を今の状態に合わせる。変わっていなければ何もしない。"""
+        entries = self._catalog()
+        labels = self._icon_labels(entries)
+        pinned = [e for e in entries if self.is_pinned(e)]
+        state = [(e.folder, e.title, self.open_tooltip(e), e.icon_path) for e in pinned]
+        if state == self._pin_state and not force:
+            return
+        self._pin_state = state
+        self.pins_changed.emit([RailPin(
+            e.folder, plugin_rail_icon(e, labels[e.folder], ratio=self.devicePixelRatioF()),
+            plain_tooltip(self._pin_tooltip(e)), e.title, self._panel_name(e) is not None) for e in pinned])
+
+    def _pin_tooltip(self, entry):
+        shortcut = _shortcut_text(entry.menu_actions[0]) if entry.menu_actions else ""
+        return f"{entry.title} ({shortcut})" if shortcut and self._panel_name(entry) is None else entry.title
+
+    def open_folder_plugin(self, folder):
+        """帯の固定や、ほかの画面のボタンから開く。使えなければ何もしない。"""
+        entry = next((e for e in self._catalog() if e.folder == folder), None)
+        if entry is not None and self._can_pin(entry):
+            self.open_plugin(entry)
+
+    def has_panel(self, folder):
+        return any(p.plugin_name == folder and p.name in self.panels for p in self._app.plugin_api.get_panels())
+
+    def show_pin_menu(self, folder, position):
+        """帯の右クリック。固定したものはその行と同じメニュー、「プラグイン」のボタン(folder が空)は出すものの選択。"""
+        entry = next((e for e in self._catalog() if e.folder == folder), None)
+        self._popup(self.build_row_menu(entry) if entry is not None else self.build_pin_menu(), position)
+
+    def build_pin_menu(self):
+        menu = self._new_menu()
+        entries = [e for e in self._catalog() if self._can_pin(e)]
+        menu.addAction(tr("帯に出すプラグイン") if entries else tr("帯に出せるプラグインはありません")).setEnabled(False)
+        for entry in entries:
+            action = menu.addAction(entry.title.replace("&", "&&"))
+            action.setCheckable(True)
+            action.setChecked(self.is_pinned(entry))
+            action.triggered.connect(lambda checked, e=entry: self.set_pinned(e, checked))
+        return menu
+
+    # --- 行 ---
 
     def row_notes(self, entry):
         """名前の下に出す (文, 種類, 行数の上限)。種類は "" / "warning" / "pending"。"""
@@ -442,14 +535,6 @@ class PluginPage(QWidget):
         elif entry.status == DISABLED or (entry.status == NEW and entry.disabled_next):
             if entry.disabled_next:
                 notes.append((tr("無効にしています。右クリックから有効に戻せます。"), "", 3))
-        elif entry.description:
-            notes.append((entry.description, "", 1))
-        if entry.status == LOADED:
-            shortcut = _shortcut_text(entry.menu_actions[0]) if entry.menu_actions else ""
-            if shortcut:
-                notes.append((shortcut, "", 1))
-            if self.primary_action(entry) is None:
-                notes += self._feature_notes(entry)
         for panel in entry.panels:
             if panel.name in self.panel_errors:
                 notes.append((tr("パネル「{name}」を作れませんでした: {error}").format(
@@ -460,13 +545,6 @@ class PluginPage(QWidget):
         if entry.pending:
             notes.append((self._pending_text(entry), "pending", 2))
         return notes
-
-    def _feature_notes(self, entry):
-        lines = feature_lines(entry)
-        if entry.processors or entry.analyzers:
-            names = _join([p.name for p in entry.processors] + [a.name for a in entry.analyzers])
-            lines.insert(0, tr("「…」から使えます: {names}").format(names=names))
-        return [(line, "", 2) for line in lines]
 
     def _pending_text(self, entry):
         if entry.disabled_next:
@@ -495,7 +573,7 @@ class PluginPage(QWidget):
         menu = self._new_menu()
         menu.addAction(tr("zip ファイルを選ぶ...")).triggered.connect(lambda _checked=False: self._install_zip())
         menu.addAction(tr("公開中のプラグインを見る")).triggered.connect(
-            lambda _checked=False: self._open_url(PUBLISHED_PLUGINS_URL))
+            lambda _checked=False: self._open_published_page())
         return menu
 
     def show_row_menu(self, entry, position):
@@ -520,7 +598,7 @@ class PluginPage(QWidget):
         for panel in entry.panels:
             if panel.name in self.panels:
                 add(menu, tr("パネル「{name}」を表示").format(name=plain(panel.name)),
-                    lambda name=panel.name: self.show_panel(name))
+                    lambda name=panel.name: app.show_plugin_panel(name))
         if entry.processors:
             submenu = menu.addMenu(tr("データ処理"))
             menu.keep += [submenu, submenu.menuAction()]
@@ -539,8 +617,9 @@ class PluginPage(QWidget):
                 menu.addAction(plain(line)).setEnabled(False)
 
         menu.addSeparator()
-        if entry.page_url:
-            add(menu, tr("紹介ページを開く"), lambda: self._open_url(entry.page_url))
+        if self._can_pin(entry):
+            pinned = self.is_pinned(entry)
+            add(menu, tr("帯から外す") if pinned else tr("帯に固定する"), lambda: self.set_pinned(entry, not pinned))
         if entry.directory:
             add(menu, tr("フォルダを開く"), lambda: self._open_folder(entry.directory))
             if entry.disabled_next:
@@ -563,18 +642,42 @@ class PluginPage(QWidget):
         app_settings.DISABLED_PLUGINS.write(self._app.settings, sorted(names))
         refresh_visible_plugin_pages()
 
-    def _open_url(self, url):
-        if is_https_url(url) and not QDesktopServices.openUrl(QUrl(url)):
-            notify.warning(self._app, tr("プラグイン"), tr("ブラウザを開けませんでした。次のページを開いてください。") + f"\n\n{url}")
+    def _open_published_page(self):
+        if not QDesktopServices.openUrl(QUrl(PUBLISHED_PLUGINS_URL)):
+            notify.warning(self._app, tr("プラグイン"),
+                           tr("ブラウザを開けませんでした。次のページを開いてください。") + f"\n\n{PUBLISHED_PLUGINS_URL}")
 
     def _open_folder(self, directory):
         if not os.path.isdir(directory) or not QDesktopServices.openUrl(QUrl.fromLocalFile(directory)):
             notify.warning(self._app, tr("プラグイン"), tr("フォルダを開けませんでした。") + f"\n\n{directory}")
 
 
+def add_color_studio_button(app):
+    """「プロパティ」の色の欄に、カラースタジオのパネルを開くボタンを足す(入っていて有効なときだけ)。"""
+    if not app.plugin_page.has_panel(COLOR_STUDIO_FOLDER):
+        return
+    app.color_studio_button = _icon_button("palette", tr("カラースタジオを開く"), size=24)
+    app.color_studio_button.clicked.connect(
+        lambda _checked=False: app.plugin_page.open_folder_plugin(COLOR_STUDIO_FOLDER))
+    app._field_icon_buttons[app.color_studio_button] = "palette"  # テーマを替えたときに絵を作り直す
+    app.color_picker_widget.add_side_button(app.color_studio_button)
+
+
+def _pin_choices(settings):
+    """帯に出すかどうかを利用者が選んだもの {フォルダ名: bool}。壊れた設定は無かったことにする。"""
+    try:
+        choices = json.loads(app_settings.PLUGIN_RAIL_PINS.read(settings) or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return {k: v for k, v in choices.items() if isinstance(v, bool)} if isinstance(choices, dict) else {}
+
+
+def _plugin_pages():
+    return [page for window in QApplication.topLevelWidgets() for page in window.findChildren(PluginPage)]
+
+
 def refresh_visible_plugin_pages():
     """入れた・更新した・無効にした後に、見えている一覧(ほかのタブの分も)を直す。見えていないものは、見せるときに直る。"""
-    for window in QApplication.topLevelWidgets():
-        for page in window.findChildren(PluginPage):
-            if page.isVisible():
-                page.refresh()
+    for page in _plugin_pages():
+        if page.isVisible():
+            page.refresh()

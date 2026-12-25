@@ -116,6 +116,7 @@ from graphica.gui.builders import property_sections
 from graphica.gui import dock_layout
 from graphica.gui.layout_wrappers import forget_layout_items
 from graphica.gui import ui_mode
+from graphica.gui.shell.plugin_page import add_color_studio_button
 from graphica.gui.shell.side_pages import populate_side_pages
 from graphica.gui.shell.tab_shell import build_tab_shell
 from graphica.gui.builders.common import (  # noqa: F401
@@ -514,6 +515,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
         self._create_menu_bar()
         populate_side_pages(self)
+        self.plugin_page.refresh_pins()
+        add_color_studio_button(self)
         canvas_area.finish_card(self)
 
         # クイックアクセスのピン留めを戻す。プラグインのものを含めて全メニューができた後であること
