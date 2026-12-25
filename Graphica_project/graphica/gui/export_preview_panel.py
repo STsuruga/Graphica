@@ -71,6 +71,37 @@ class RenderedPreview(NamedTuple):
     message: str
 
 
+def draw_whole_figure(app, width_in, height_in, dpi, *, full_resolution, visible_range):
+    """全サブプロットを出力の配色で描いた、別の MplCanvas。描けるものが無ければ None。使い終わったら deleteLater() する。
+
+    visible_range=True なら、マウスで変えた表示範囲のまま描く。
+    """
+    project = app.project
+    layout_mode = getattr(project, 'layout_mode', 'grid')
+    if layout_mode == 'free':
+        rows, cols = 0, 0
+        if not project.all_plot_settings:
+            return None
+    else:
+        rows = app.subplot_rows_spinbox.value()
+        cols = app.subplot_cols_spinbox.value()
+        if rows * cols == 0:
+            return None
+
+    canvas = MplCanvas(width=width_in, height=height_in, dpi=dpi)
+    canvas.dark_mode = app.output_dark_mode()
+    if visible_range:
+        # 当て直すときに設定と合わない範囲を消すので、画面の記録を写して渡す
+        canvas.view_overrides = copy.deepcopy(app.canvas.view_overrides)
+    canvas.redraw_all(
+        project.datasets, rows, cols, project.all_plot_settings, layout_mode=layout_mode,
+        panel_labels_enabled=project.panel_labels_enabled,
+        share_x_axis=project.share_x_axis, share_y_axis=project.share_y_axis,
+        full_resolution=full_resolution,
+    )
+    return canvas
+
+
 class ExportPreviewPanel(QWidget):
     # 図か書き出しの設定が変わり、描いた絵が古くなった(タブが隠れていても出す)
     preview_outdated = Signal()
@@ -420,30 +451,9 @@ class ExportPreviewPanel(QWidget):
 
         full_resolution=True は間引かない。常に描き直すプレビューでは False、保存とコピーでだけ設定の値を渡す。
         """
-        mw = self.main_window
-        layout_mode = getattr(mw.project, 'layout_mode', 'grid')
-        if layout_mode == 'free':
-            rows, cols = 0, 0
-            if not mw.project.all_plot_settings:
-                return None
-        else:
-            rows = mw.subplot_rows_spinbox.value()
-            cols = mw.subplot_cols_spinbox.value()
-            if rows * cols == 0:
-                return None
-
-        temp_canvas = MplCanvas(width=width_in, height=height_in, dpi=dpi)
-        temp_canvas.dark_mode = mw.output_dark_mode()
-        if self.visible_range_checkbox.isChecked():
-            # 当て直すときに設定と合わない範囲を消すので、画面の記録を写して渡す
-            temp_canvas.view_overrides = copy.deepcopy(mw.canvas.view_overrides)
-        temp_canvas.redraw_all(
-            mw.project.datasets, rows, cols, mw.project.all_plot_settings, layout_mode=layout_mode,
-            panel_labels_enabled=mw.project.panel_labels_enabled,
-            share_x_axis=mw.project.share_x_axis, share_y_axis=mw.project.share_y_axis,
-            full_resolution=full_resolution,
-        )
-        if self._scale_reference is not None:
+        temp_canvas = draw_whole_figure(self.main_window, width_in, height_in, dpi, full_resolution=full_resolution,
+                                        visible_range=self.visible_range_checkbox.isChecked())
+        if temp_canvas is not None and self._scale_reference is not None:
             # 等倍で書き出した図と同じ配置にして、倍率が変わっても動かないようにする
             settle_layout(temp_canvas.fig, self.dpi_spinbox.value())
         return temp_canvas
