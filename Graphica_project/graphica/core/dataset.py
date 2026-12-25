@@ -412,6 +412,10 @@ class Dataset:
 
     def to_dict(self) -> dict:
         """JSON に保存できる dict にする。artist は含めない。"""
+        return {**self._settings_to_dict(), 'df': self._df_to_dict(self.df)}
+
+    def _settings_to_dict(self) -> dict:
+        """to_dict() のうち、データの表(df)を除いた部分。"""
         result = {}
         for f in fields(self):
             if f.name in ('artist', 'df'):
@@ -421,7 +425,6 @@ class Dataset:
                 # numpy.int64 が混ざることがある
                 value = [int(v) for v in value]
             result[f.name] = value
-        result['df'] = self._df_to_dict(self.df)
         return result
 
     @classmethod

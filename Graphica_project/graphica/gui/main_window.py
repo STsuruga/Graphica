@@ -333,6 +333,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # タブ名もこの値から作る(ProjectModel.current_filepath はオートセーブでも変わる)。
         self._current_project_path = None
         self._restored_unsaved = False  # オートセーブから復元し、まだ保存していない
+        self._unsaved_title = None  # まだ保存していない複製の名前(拡張子なし)
         # 開いている文書の印。同じタブに別のプロジェクトを開くと変わる(AI 連携の依頼と許可がどの文書のものか)
         self.document_id = secrets.token_hex(16)
         # 直前に保存/読み込みした時点の内容のハッシュ(未保存の変更の判定)。None はファイルと対応していない
@@ -871,6 +872,12 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
     def document_title(self):
         return project_files.document_title(self)
+
+    def project_snapshot(self):
+        return project_files.project_snapshot(self)
+
+    def open_snapshot(self, snapshot, title):
+        return project_files.open_snapshot(self, snapshot, title)
 
     def has_unsaved_changes(self):
         return project_files.has_unsaved_changes(self)
