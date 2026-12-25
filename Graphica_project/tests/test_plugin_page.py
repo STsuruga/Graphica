@@ -3,7 +3,7 @@ import os
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QDesktopServices, QImage
+from PySide6.QtGui import QColor, QDesktopServices, QImage, QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit
 
@@ -52,6 +52,11 @@ def register(api):
     api.register_processor("二乗", lambda ds, p: ds)
     api.register_analyzer("最大値", lambda ds, p: None)
 """
+
+
+def shortcut_text(keys):
+    """その OS での表記(Mac では ⌥⌘M のようになる)。"""
+    return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
 
 
 @pytest.fixture
@@ -120,7 +125,7 @@ def test_open_shows_the_panel_or_runs_the_first_menu_action(make_tab):
     write_plugin(make_tab.root, "menu", MENU_ONLY)
     tab = make_tab()
     page = tab.plugin_page
-    assert "Ctrl+Alt+M" in rows(page)["menu"].open_button.toolTip()
+    assert shortcut_text("Ctrl+Alt+M") in rows(page)["menu"].open_button.toolTip()
     rows(page)["menu"].open_button.click()
     from graphica_plugin_menu import ran
     assert ran == [("open", tab.plugin_context("menu"))]
@@ -537,7 +542,7 @@ def test_a_pinned_plugin_without_a_panel_keeps_the_selected_page(make_tab):
     assert ran == [("open", tab.plugin_context("menu"))]
     assert rail.current_page() == "notes" and rail.marked_button() is rail.page_button("notes")
     assert rail.page_button("notes").isChecked() and not rail.pin_button("menu").isChecked()
-    assert "Ctrl+Alt+M" in rail.pin_button("menu").toolTip()
+    assert shortcut_text("Ctrl+Alt+M") in rail.pin_button("menu").toolTip()
 
 
 def test_right_click_on_the_rail_adds_and_removes(make_tab, monkeypatch):
