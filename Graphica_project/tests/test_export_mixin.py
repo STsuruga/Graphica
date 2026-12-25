@@ -258,7 +258,7 @@ def test_print_plot_shows_warning_on_savefig_failure(tmp_path, monkeypatch):
     def broken_savefig(*a, **k):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(window.canvas.fig, "savefig", broken_savefig)
+    monkeypatch.setattr(Figure, "savefig", broken_savefig)
     warn_calls = []
     monkeypatch.setattr(notify_module.QMessageBox, "warning",
                          staticmethod(lambda *a, **k: warn_calls.append(a)))
