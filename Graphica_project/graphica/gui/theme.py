@@ -531,6 +531,10 @@ QScrollArea > QWidget {{
 QScrollArea > QWidget > QWidget {{
     background: {bg};
 }}
+/* 環境設定のタブ: 塗ると、タブの枠の角丸が隠れて欠ける */
+QScrollArea#preferences_page, QScrollArea#preferences_page > QWidget, QScrollArea#preferences_page > QWidget > QWidget {{
+    background: transparent;
+}}
 /* --- ドック: 枠と角丸で1枚のカードに見せる(積んだドックの間はスプリッターの隙間があるので二重線にならない) --- */
 QDockWidget {{
     /* 指定しないと OS のパレットの色が透け、背景のトークンが効かない */

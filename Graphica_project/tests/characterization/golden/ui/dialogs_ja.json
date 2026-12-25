@@ -5208,345 +5208,361 @@
          ]
         },
         {
-         "class": "QWidget",
+         "class": "_ScrollPage",
+         "name": "preferences_page",
          "visible": true,
          "enabled": true,
          "children": [
           {
-           "class": "QGroupBox",
-           "title": "外観",
+           "class": "QWidget",
+           "name": "qt_scrollarea_viewport",
            "visible": true,
            "enabled": true,
            "children": [
             {
-             "class": "QCheckBox",
-             "text": "ダークモードを有効にする",
-             "checked": false,
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QLabel",
-             "text": "テーマカラー",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QLabel",
-             "text": "#0F4C5C",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "既定に戻す",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QCheckBox",
-             "text": "画面の動き(タブの切り替え・節の開閉など)",
-             "checked": true,
-             "visible": true,
-             "enabled": true
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "言語",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "表示言語",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QComboBox",
-             "items": [
-              "日本語",
-              "English"
-             ],
-             "current": 0,
+             "class": "QWidget",
              "visible": true,
              "enabled": true,
              "children": [
               {
-               "class": "QFrame",
-               "visible": false,
+               "class": "QGroupBox",
+               "title": "外観",
+               "visible": true,
                "enabled": true,
                "children": [
                 {
-                 "class": "QListView",
-                 "visible": false,
+                 "class": "QCheckBox",
+                 "text": "ダークモードを有効にする",
+                 "checked": false,
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QLabel",
+                 "text": "テーマカラー",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QLabel",
+                 "text": "#0F4C5C",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "既定に戻す",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QCheckBox",
+                 "text": "画面の動き(タブの切り替え・節の開閉など)",
+                 "checked": true,
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QGroupBox",
+               "title": "言語",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "表示言語",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QComboBox",
+                 "items": [
+                  "日本語",
+                  "English"
+                 ],
+                 "current": 0,
+                 "visible": true,
                  "enabled": true,
                  "children": [
                   {
-                   "class": "QWidget",
-                   "name": "qt_scrollarea_viewport",
+                   "class": "QFrame",
                    "visible": false,
+                   "enabled": true,
+                   "children": [
+                    {
+                     "class": "QListView",
+                     "visible": false,
+                     "enabled": true,
+                     "children": [
+                      {
+                       "class": "QWidget",
+                       "name": "qt_scrollarea_viewport",
+                       "visible": false,
+                       "enabled": true
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "class": "QLabel",
+                 "text": "※ 言語の変更は次回起動時に反映されます。",
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QGroupBox",
+               "title": "保存",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "オートセーブ間隔",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QSpinBox",
+                 "value": "5 分",
+                 "visible": true,
+                 "enabled": true,
+                 "children": [
+                  {
+                   "class": "QLineEdit",
+                   "name": "qt_spinbox_lineedit",
+                   "text": "5 分",
+                   "visible": true,
+                   "enabled": true
+                  }
+                 ]
+                },
+                {
+                 "class": "QLabel",
+                 "text": "オートセーブ保存先",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QLineEdit",
+                 "text": "",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "参照...",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "既定に戻す",
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QGroupBox",
+               "title": "新しいプロジェクト",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "既定の書式テンプレート",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QLineEdit",
+                 "text": "",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "参照...",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "使わない",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QCheckBox",
+                 "text": "題・軸ラベル・範囲なども当てる",
+                 "checked": false,
+                 "visible": true,
+                 "enabled": true,
+                 "tooltip": "オフなら、色・線・文字などの見た目だけを当てます。オンにすると、範囲の外のデータは図に出なくなります。"
+                }
+               ]
+              },
+              {
+               "class": "QGroupBox",
+               "title": "グラフの操作",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "軸の上のホイールで拡大する速さ",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QComboBox",
+                 "items": [
+                  "遅い",
+                  "普通",
+                  "速い"
+                 ],
+                 "current": 1,
+                 "visible": true,
+                 "enabled": true,
+                 "children": [
+                  {
+                   "class": "QFrame",
+                   "visible": false,
+                   "enabled": true,
+                   "children": [
+                    {
+                     "class": "QListView",
+                     "visible": false,
+                     "enabled": true,
+                     "children": [
+                      {
+                       "class": "QWidget",
+                       "name": "qt_scrollarea_viewport",
+                       "visible": false,
+                       "enabled": true
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "class": "QGroupBox",
+               "title": "パフォーマンス",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "データ点ラベルの表示上限",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QSpinBox",
+                 "value": "1000 点",
+                 "visible": true,
+                 "enabled": true,
+                 "tooltip": "データ点にラベルを表示する機能は、データ点数が多いと描画が重くなり、アプリがフリーズする場合があります。この件数を超えるデータセットには、ラベルを有効にしていても自動的に表示しません。",
+                 "children": [
+                  {
+                   "class": "QLineEdit",
+                   "name": "qt_spinbox_lineedit",
+                   "text": "1000 点",
+                   "visible": true,
                    "enabled": true
                   }
                  ]
                 }
                ]
-              }
-             ]
-            },
-            {
-             "class": "QLabel",
-             "text": "※ 言語の変更は次回起動時に反映されます。",
-             "visible": true,
-             "enabled": true
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "保存",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "オートセーブ間隔",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QSpinBox",
-             "value": "5 分",
-             "visible": true,
-             "enabled": true,
-             "children": [
+              },
               {
-               "class": "QLineEdit",
-               "name": "qt_spinbox_lineedit",
-               "text": "5 分",
+               "class": "QGroupBox",
+               "title": "注釈",
                "visible": true,
-               "enabled": true
-              }
-             ]
-            },
-            {
-             "class": "QLabel",
-             "text": "オートセーブ保存先",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QLineEdit",
-             "text": "",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "参照...",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "既定に戻す",
-             "visible": true,
-             "enabled": true
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "新しいプロジェクト",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "既定の書式テンプレート",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QLineEdit",
-             "text": "",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "参照...",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": "使わない",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QCheckBox",
-             "text": "題・軸ラベル・範囲なども当てる",
-             "checked": false,
-             "visible": true,
-             "enabled": true,
-             "tooltip": "オフなら、色・線・文字などの見た目だけを当てます。オンにすると、範囲の外のデータは図に出なくなります。"
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "グラフの操作",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "軸の上のホイールで拡大する速さ",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QComboBox",
-             "items": [
-              "遅い",
-              "普通",
-              "速い"
-             ],
-             "current": 1,
-             "visible": true,
-             "enabled": true,
-             "children": [
-              {
-               "class": "QFrame",
-               "visible": false,
                "enabled": true,
                "children": [
                 {
-                 "class": "QListView",
-                 "visible": false,
+                 "class": "QCheckBox",
+                 "text": "スナップ・トゥ・グリッドを有効にする",
+                 "checked": false,
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QLabel",
+                 "text": "グリッド間隔",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QSpinBox",
+                 "value": "10 px",
+                 "visible": true,
                  "enabled": true,
                  "children": [
                   {
-                   "class": "QWidget",
-                   "name": "qt_scrollarea_viewport",
-                   "visible": false,
+                   "class": "QLineEdit",
+                   "name": "qt_spinbox_lineedit",
+                   "text": "10 px",
+                   "visible": true,
                    "enabled": true
                   }
                  ]
                 }
                ]
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "パフォーマンス",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "データ点ラベルの表示上限",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QSpinBox",
-             "value": "1000 点",
-             "visible": true,
-             "enabled": true,
-             "tooltip": "データ点にラベルを表示する機能は、データ点数が多いと描画が重くなり、アプリがフリーズする場合があります。この件数を超えるデータセットには、ラベルを有効にしていても自動的に表示しません。",
-             "children": [
+              },
               {
-               "class": "QLineEdit",
-               "name": "qt_spinbox_lineedit",
-               "text": "1000 点",
+               "class": "QCheckBox",
+               "text": "起動時にお知らせを表示する",
+               "checked": true,
                "visible": true,
-               "enabled": true
-              }
-             ]
-            }
-           ]
-          },
-          {
-           "class": "QGroupBox",
-           "title": "注釈",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QCheckBox",
-             "text": "スナップ・トゥ・グリッドを有効にする",
-             "checked": false,
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QLabel",
-             "text": "グリッド間隔",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QSpinBox",
-             "value": "10 px",
-             "visible": true,
-             "enabled": true,
-             "children": [
+               "enabled": true,
+               "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
+              },
               {
-               "class": "QLineEdit",
-               "name": "qt_spinbox_lineedit",
-               "text": "10 px",
+               "class": "QGroupBox",
+               "title": "ファイルの関連付け",
                "visible": true,
-               "enabled": true
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLabel",
+                 "text": "Windows の Graphica.exe から起動したときだけ登録できます。",
+                 "visible": true,
+                 "enabled": true
+                },
+                {
+                 "class": "QPushButton",
+                 "text": ".gra と .graphica を Graphica で開く",
+                 "visible": true,
+                 "enabled": false
+                },
+                {
+                 "class": "QPushButton",
+                 "text": "関連付けを解除",
+                 "visible": true,
+                 "enabled": false
+                }
+               ]
               }
              ]
-            }
-           ]
-          },
-          {
-           "class": "QCheckBox",
-           "text": "起動時にお知らせを表示する",
-           "checked": true,
-           "visible": true,
-           "enabled": true,
-           "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
-          },
-          {
-           "class": "QGroupBox",
-           "title": "ファイルの関連付け",
-           "visible": true,
-           "enabled": true,
-           "children": [
-            {
-             "class": "QLabel",
-             "text": "Windows の Graphica.exe から起動したときだけ登録できます。",
-             "visible": true,
-             "enabled": true
-            },
-            {
-             "class": "QPushButton",
-             "text": ".gra と .graphica を Graphica で開く",
-             "visible": true,
-             "enabled": false
-            },
-            {
-             "class": "QPushButton",
-             "text": "関連付けを解除",
-             "visible": true,
-             "enabled": false
             }
            ]
           }

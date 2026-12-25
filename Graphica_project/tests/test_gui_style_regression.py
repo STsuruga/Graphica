@@ -31,11 +31,12 @@ import sys
 import numpy as np
 import pandas as pd
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QRect, QSettings
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import graphica.gui.app_settings as app_settings_module
 from graphica.gui.main_window import PlotterApp
@@ -174,6 +175,11 @@ def test_main_window_dark_matches_baseline(tmp_path, monkeypatch):
 
 # --- 環境設定ダイアログ ---
 
+def _tall_screen():
+    """offscreen の画面(800)では中身がスクロールするので、全部の項目が写る高さの画面に見せる。"""
+    return SimpleNamespace(availableGeometry=lambda: QRect(0, 0, 1920, 1400))
+
+
 def test_preferences_dialog_light_matches_baseline(tmp_path, monkeypatch):
     from graphica.gui import theme
 
@@ -185,6 +191,7 @@ def test_preferences_dialog_light_matches_baseline(tmp_path, monkeypatch):
     #   戻してから開く。
     theme.apply_theme(QApplication.instance(), dark=False)
     dlg = PreferencesDialog(dark_mode=False, autosave_minutes=5)
+    dlg.screen = _tall_screen
     dlg.resize(640, 560)
     dlg.show()
     _assert_matches_baseline(dlg, "preferences_dialog_light")
@@ -196,6 +203,7 @@ def test_preferences_dialog_dark_matches_baseline(tmp_path, monkeypatch):
     theme.apply_theme(QApplication.instance(), dark=True)
     try:
         dlg = PreferencesDialog(dark_mode=True, autosave_minutes=5)
+        dlg.screen = _tall_screen
         dlg.resize(640, 560)
         dlg.show()
         _assert_matches_baseline(dlg, "preferences_dialog_dark")
