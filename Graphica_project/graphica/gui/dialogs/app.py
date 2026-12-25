@@ -323,13 +323,18 @@ class PreferencesDialog(QDialog):
             self.plugin_hook_errors_list.addItem(QListWidgetItem(text))
 
     def get_disabled_plugin_names(self):
-        """チェックを外したプラグイン名の集合(呼び出し側が保存し、次の起動から効く)。"""
-        disabled = set()
+        """無効にするプラグイン名の集合(呼び出し側が保存し、次の起動から効く)。"""
+        # 並んでいないもの(セーフモード、フォルダが見つからない)は利用者が選び直せないので、今の「無効」を残す
+        disabled = set(self._disabled_plugin_names)
         for i in range(self.plugin_list.count()):
             item = self.plugin_list.item(i)
             name = item.data(Qt.ItemDataRole.UserRole)
-            if name is not None and item.checkState() == Qt.CheckState.Unchecked:
+            if name is None:
+                continue
+            if item.checkState() == Qt.CheckState.Unchecked:
                 disabled.add(name)
+            else:
+                disabled.discard(name)
         return disabled
 
     def _refresh_file_association_state(self):

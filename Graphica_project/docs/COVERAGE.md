@@ -12,9 +12,9 @@ CI が master への push ごとに更新する。このファイルの数字は
 
 | 指標 | 値 |
 |---|---|
-| 行カバレッジ | **95.1%** (27,589 / 28,603 行) |
-| 分岐カバレッジ | 89.7% (6,627 / 7,386) |
-| 対象ファイル数 | 218 |
+| 行カバレッジ | **95.2%** (28,777 / 29,812 行) |
+| 分岐カバレッジ | 89.9% (6,906 / 7,684) |
+| 対象ファイル数 | 224 |
 
 ## パッケージ別
 
@@ -24,20 +24,20 @@ CI が master への push ごとに更新する。このファイルの数字は
 | `graphica/ai` | 7 | 91.5% |
 | `graphica/assets` | 1 | 0.0% |
 | `graphica/assets/icons` | 1 | 0.0% |
-| `graphica/core` | 55 | 97.6% |
-| `graphica/gui` | 51 | 95.9% |
+| `graphica/core` | 56 | 97.6% |
+| `graphica/gui` | 53 | 96.0% |
 | `graphica/gui/ai_link` | 5 | 93.8% |
-| `graphica/gui/builders` | 9 | 98.7% |
+| `graphica/gui/builders` | 9 | 98.6% |
 | `graphica/gui/datasets` | 12 | 97.4% |
 | `graphica/gui/datasets/operations` | 8 | 97.3% |
 | `graphica/gui/dialogs` | 7 | 97.8% |
-| `graphica/gui/mixins` | 6 | 95.1% |
-| `graphica/gui/panels` | 3 | 95.3% |
+| `graphica/gui/mixins` | 6 | 95.0% |
+| `graphica/gui/panels` | 3 | 95.4% |
 | `graphica/gui/rendering` | 8 | 98.7% |
-| `graphica/gui/shell` | 15 | 96.8% |
+| `graphica/gui/shell` | 17 | 97.1% |
 | `graphica/gui/tools` | 11 | 93.0% |
-| `graphica/gui/widgets` | 10 | 96.2% |
-| `graphica/models` | 2 | 99.2% |
+| `graphica/gui/widgets` | 11 | 96.6% |
+| `graphica/models` | 2 | 99.4% |
 | `graphica/plugin` | 3 | 97.8% |
 | `graphica/plugins/example_plugin` | 1 | 66.7% |
 | `graphica/sample_data` | 1 | 0.0% |

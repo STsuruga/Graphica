@@ -1125,7 +1125,7 @@
                {
                 "class": "QFrame",
                 "name": "rail_separator",
-                "visible": false,
+                "visible": true,
                 "enabled": true
                },
                {
@@ -1226,6 +1226,21 @@
                 "enabled": true,
                 "tooltip": "設定",
                 "receivers": {
+                 "pressed()": 1,
+                 "released()": 1,
+                 "clicked(bool)": 1,
+                 "clicked()": 1
+                }
+               },
+               {
+                "class": "QToolButton",
+                "name": "rail_button",
+                "text": "",
+                "visible": true,
+                "enabled": true,
+                "tooltip": "<qt>選択中データセットの点数を表示</qt>",
+                "receivers": {
+                 "customContextMenuRequested(QPoint)": 1,
                  "pressed()": 1,
                  "released()": 1,
                  "clicked(bool)": 1,

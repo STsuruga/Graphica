@@ -90,6 +90,8 @@
   "language": "en",
   "minimap_visible": false,
   "named_colors_json": "[{\"name\": \"\\u6c34\", \"color\": \"#1f77b4\"}]",
+  "plugin_rail_first_pins_done": true,
+  "plugin_rail_pins_json": "{\"example_plugin\": true}",
   "point_label_max_points": 300,
   "quick_access_pinned_actions": [
    "ファイル/上書き保存(P)"
