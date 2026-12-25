@@ -17,7 +17,6 @@ from graphica.core.plugin_manifest import (
 from graphica.core.plugin_types import (
     PluginAnalyzer, PluginMenuAction, PluginPanel, PluginProcessor, PluginRegistrationError,
 )
-from graphica.core.plugin_updates import plugin_page_url
 
 LOADED = "loaded"
 FAILED = "failed"
@@ -25,7 +24,6 @@ DISABLED = "disabled"
 NEW = "new"  # 起動した後に入れた(次の起動で初めて読み込む)
 
 _MAX_TEXT_LENGTH = 300
-_TRACKING_NUMBER = re.compile(r"\s*[((]P-\d+[))]\s*$")  # 説明の末尾の、開発用の番号
 _MNEMONIC = re.compile(r"\(&\w\)")  # メニューの文字の「(&O)」
 
 
@@ -37,10 +35,8 @@ class PluginEntry:
     status: str
     title: str = ""
     version: str = ""
-    description: str = ""
     directory: str | None = None
     icon_path: str | None = None
-    page_url: str | None = None
     # 登録したもの(登録の順)
     menu_actions: list[PluginMenuAction] = field(default_factory=list)
     panels: list[PluginPanel] = field(default_factory=list)
@@ -107,9 +103,6 @@ def _title(entry: PluginEntry, manifest: dict[str, Any] | None, language: str) -
 def _describe(entry: PluginEntry, manifest: dict[str, Any] | None) -> None:
     entry.name = _one_line((manifest or {}).get("name")) or entry.folder
     entry.version = _version_text(manifest)
-    description = (manifest or {}).get("description")
-    entry.description = _one_line(_TRACKING_NUMBER.sub("", description) if isinstance(description, str) else "")
-    entry.page_url = plugin_page_url(entry.folder, manifest)
     if entry.directory:
         entry.icon_path = manifest_icon_path(entry.directory, manifest)
 

@@ -35,7 +35,7 @@ PyInstaller のライセンスに縛られません。
 
 | 素材 | ライセンス | 出典 |
 |---|---|---|
-| Tabler Icons(`Graphica_project/graphica/assets/icons/*.svg`) | MIT | https://tabler.io/icons |
+| Tabler Icons(`Graphica_project/graphica/assets/icons/*.svg`。`plugin-*.svg` は Graphica で描いたもの) | MIT | https://tabler.io/icons |
 
 アイコンは SVG のまま同梱し、実行時に色を差し替えて `QIcon` として描画しています
 (`Graphica_project/graphica/gui/icon_utils.py`)。

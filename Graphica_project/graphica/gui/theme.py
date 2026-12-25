@@ -1306,6 +1306,10 @@ QToolButton#rail_button:hover {{
 QToolButton#rail_button:checked {{
     background: transparent;
 }}
+QFrame#rail_separator {{
+    background: {border_strong};
+    border: none;
+}}
 QStackedWidget#left_panel, QWidget#dataset_page {{
     background: {surface};
 }}
@@ -1366,11 +1370,14 @@ QPushButton#side_page_row:disabled {{
 /* 「プラグイン」のページの1行 */
 QFrame#plugin_row {{
     background: transparent;
-    border: none;
+    border: 1px solid transparent;
     border-radius: {radius_md};
 }}
 QFrame#plugin_row:hover {{
     background: {surface_2};
+}}
+QFrame#plugin_row:focus {{
+    border-color: {accent_fg};
 }}
 QLabel#plugin_row_icon {{
     background: transparent;
@@ -1400,7 +1407,7 @@ QPushButton#plugin_row_button {{
     background: {surface};
     border: 1px solid {border};
     border-radius: {radius_md};
-    padding: 3px 10px;
+    padding: 2px 9px;
 }}
 QPushButton#plugin_row_button:hover {{
     border-color: {accent_fg};

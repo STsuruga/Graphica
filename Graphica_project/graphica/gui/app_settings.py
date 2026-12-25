@@ -111,6 +111,8 @@ ACTIVE_COLOR_PALETTE = Setting(ACTIVE_PALETTE_SETTINGS_KEY, None, export_as=str,
 PAGE_MARGIN_PRESETS = Setting(PAGE_MARGINS_SETTINGS_KEY, "", export_as=str)
 QUICK_ACCESS_PINNED_ACTIONS = Setting(QUICK_ACCESS_SETTINGS_KEY, [], export_as=list)
 DISABLED_PLUGINS = Setting(DISABLED_PLUGINS_SETTINGS_KEY, [], export_as=list)
+# 左の帯に出すかどうかを利用者が選んだプラグイン。{フォルダ名: true / false} の JSON(選んでいないものは入れない)
+PLUGIN_RAIL_PINS = Setting("plugin_rail_pins_json", "", str, export_as=str)
 
 CLEAN_EXIT = Setting("clean_exit", True, bool)
 HAS_SHOWN_WELCOME = Setting("has_shown_welcome", False, bool)
@@ -134,6 +136,7 @@ AI_SCOPE = Setting("ai_scope", AI_SCOPE_OVERVIEW, str)
 EXPORTED_SETTINGS: tuple[Setting, ...] = (
     LANGUAGE, DARK_MODE, AUTOSAVE_INTERVAL_MIN, POINT_LABEL_MAX_POINTS, SNAP_TO_GRID_ENABLED, SNAP_GRID_INTERVAL_PX,
     CUSTOM_COLOR_PALETTES, ACTIVE_COLOR_PALETTE, QUICK_ACCESS_PINNED_ACTIONS, DISABLED_PLUGINS,
+    PLUGIN_RAIL_PINS,
     WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS, PAGE_MARGIN_PRESETS,
 )
 
