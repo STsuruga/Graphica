@@ -8,20 +8,21 @@ import os
 import logging
 from typing import NamedTuple
 
+from matplotlib.backend_bases import FigureCanvasBase
 from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                                QLabel, QComboBox, QCheckBox, QDoubleSpinBox, QSpinBox,
-                               QPushButton, QApplication)
+                               QMessageBox, QPushButton, QApplication)
 
 from graphica.core.i18n import tr
 from graphica.gui import motion, notify
-from graphica.gui import dialog_dirs
+from graphica.gui import app_settings, dialog_dirs
 from graphica.gui.canvas import MplCanvas
 from graphica.core.plugin_api import get_plugin_api, get_registered_exporters
 from graphica.core.plugin_types import PluginExecutionError
 from graphica.gui.export_settings import (
-    is_scalable_format, project_has_raster_gradient_fill, save_figure, settle_layout)
+    has_translucent_parts, is_scalable_format, project_has_raster_gradient_fill, save_figure, settle_layout)
 from graphica.gui.export_size import (
     MIN_PREVIEW_DPI, ExportSizeFields, confirm_output_size, convert_length, preview_dpi, preview_too_large_text)
 from graphica.gui.export_text_sizes import figure_text_sizes
@@ -46,7 +47,13 @@ EXPORT_UNITS = (
 )
 MILLIMETRE_UNIT = "ミリメートル (mm)"
 INCH_UNIT = "インチ (in)"
+COPY_FORMATS = ("PNG", "SVG")
 COPY_FORMAT_SEGMENTS_WIDTH = 96
+# 「名前を付けて保存」の形式と拡張子。名前だけを入れたときは先頭の拡張子を付ける
+SAVE_FORMATS = (
+    ("PNG", (".png",)), ("PDF", (".pdf",)), ("SVG", (".svg",)),
+    ("TIFF", (".tif", ".tiff")), ("JPEG", (".jpg", ".jpeg")), ("EPS", (".eps",)),
+)
 # 単位を換算したときの丸めで出る倍率のずれは、等倍とみなす
 TEXT_SCALE_TOLERANCE = 0.003
 NO_PREVIEW_TEXT = "プレビューを生成できませんでした\n(データセットがないか、設定を確認してください)"
@@ -241,9 +248,9 @@ class ExportPreviewPanel(QWidget):
         button_row.setSpacing(4)
         # SVG はベクター画像を受け付けるアプリ(Illustrator、Inkscape など)に貼れる
         self.copy_format_combo = QComboBox()
-        self.copy_format_combo.addItems(["PNG", "SVG"])
+        self.copy_format_combo.addItems(COPY_FORMATS)
         self.copy_format_segments = SegmentedControl()
-        for fmt in ("PNG", "SVG"):
+        for fmt in COPY_FORMATS:
             self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))
         self.copy_format_segments.setFixedWidth(COPY_FORMAT_SEGMENTS_WIDTH)
         button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo))
@@ -510,14 +517,15 @@ class ExportPreviewPanel(QWidget):
     def _on_copy_clicked(self):
         self.copy_to_clipboard()
 
-    def copy_to_clipboard(self):
-        """このタブの設定でコピーする(メニューの「グラフをコピー」もここを通る)。"""
+    def copy_to_clipboard(self, window=None):
+        """このタブの設定でコピーする(メニューの「グラフをコピー」もここを通る)。知らせは window(省略時はタブの画面)に出す。"""
+        window = window or self
         options = self.get_options()
         width_in, height_in = self.main_window._calculate_size_in_inches(options)
         if width_in <= 0 or height_in <= 0:
-            notify.warning(self, "コピーエラー", "コピーする画像がありません。")
+            notify.warning(window, "コピーエラー", "コピーする画像がありません。")
             return
-        if not confirm_output_size(self, width_in, height_in, options["dpi"]):
+        if not confirm_output_size(window, width_in, height_in, options["dpi"]):
             return
 
         scale = self.text_scale()
@@ -528,7 +536,7 @@ class ExportPreviewPanel(QWidget):
                 crop_outside_frame=options["crop_outside_frame"], scale=scale
             )
             if svg_bytes is None:
-                notify.warning(self, "コピーエラー", "コピーする画像がありません。")
+                notify.warning(window, "コピーエラー", "コピーする画像がありません。")
                 return
             mime_data = QMimeData()
             mime_data.setData("image/svg+xml", QByteArray(svg_bytes))
@@ -545,7 +553,7 @@ class ExportPreviewPanel(QWidget):
                     mime_data.setImageData(fallback_pixmap.toImage())
             QApplication.clipboard().setMimeData(mime_data)
             self.main_window.statusBar().showMessage("プレビュー画像をSVG形式でクリップボードにコピーしました", 3000)
-            motion.toast(self.main_window, tr("コピーしました"))
+            motion.toast(window, tr("コピーしました"))
         else:
             # 上と同じ理由で透過にしない
             png_bytes = self._render_full_figure_bytes(
@@ -553,47 +561,88 @@ class ExportPreviewPanel(QWidget):
                 full_resolution=options["full_resolution"], scale=scale
             )
             if png_bytes is None:
-                notify.warning(self, "コピーエラー", "コピーする画像がありません。")
+                notify.warning(window, "コピーエラー", "コピーする画像がありません。")
                 return
             pixmap = QPixmap()
             pixmap.loadFromData(png_bytes)
             QApplication.clipboard().setPixmap(pixmap)
             self.main_window.statusBar().showMessage("プレビュー画像をクリップボードにコピーしました", 3000)
-            motion.toast(self.main_window, tr("コピーしました"))
+            motion.toast(window, tr("コピーしました"))
 
     def _on_save_clicked(self):
         self.save_to_chosen_file()
 
-    def save_to_chosen_file(self):
+    def _ask_save_path(self, window):
+        """保存先を聞く。やめたら空。名前だけのときは選んだ形式の拡張子を付ける(付けない保存の画面がある)。"""
+        mw = self.main_window
+        settings = app_settings.open_settings()
+        formats = {f"{name} ({' '.join('*' + ext for ext in extensions)})": extensions
+                   for name, extensions in SAVE_FORMATS}
+        for exporter in get_registered_exporters():
+            formats.setdefault(f"{exporter.format_name} (*{exporter.extension})", (exporter.extension,))
+        last = app_settings.LAST_FIGURE_FORMAT.read(settings)
+        title = tr("プロットを保存")
+        path, chosen = dialog_dirs.get_save_file_name(
+            window, dialog_dirs.EXPORT, title, dialog_dirs.project_stem(mw), ";;".join(formats),
+            preferred_dir=dialog_dirs.output_dir(mw),
+            first_filter=next((text for text, extensions in formats.items() if last in extensions), ""))
+        if not path:
+            return ""
+        extension = os.path.splitext(path)[1].lower()
+        known = {ext for extensions in formats.values() for ext in extensions}
+        known |= {f".{fmt}" for fmt in FigureCanvasBase.get_supported_filetypes()}
+        if extension not in known and chosen in formats:
+            extension = formats[chosen][0]
+            path += extension
+            # 保存の画面は、拡張子を付ける前の名前でしか上書きを確かめていない
+            if os.path.exists(path):
+                question = tr("「{name}」はすでにあります。上書きしますか?").format(name=os.path.basename(path))
+                if notify.question(window, title, question) != QMessageBox.StandardButton.Yes:
+                    return ""
+        app_settings.LAST_FIGURE_FORMAT.write(settings, extension)
+        return path
+
+    def _warn_about_changed_look(self, window, file_ext, figure, by_plugin):
+        """ベクター形式で見た目や中身が変わる所を知らせる(書き出しは続ける)。"""
+        notes = []
+        if file_ext in ('.svg', '.pdf', '.eps') and project_has_raster_gradient_fill(self.main_window.project):
+            notes.append(tr("グラデーション塗りが有効なデータセットが含まれています。\n"
+                            "この部分は画像(ラスタ)として埋め込まれるため、拡大すると"
+                            "他の要素のようにはくっきり表示されません。"))
+        if file_ext == '.eps' and not by_plugin and has_translucent_parts(figure):
+            notes.append(tr("半透明の部分(塗り・誤差の帯・線など)が含まれています。\n"
+                            "EPS は半透明を表せないため、透けない濃い色で書き出されます。"))
+        if notes:
+            notify.warning(window, tr("ベクター出力時の注意"),
+                           "\n\n".join([*notes, tr("エクスポートは続行します。")]))
+
+    def save_to_chosen_file(self, window=None):
         """保存先を聞いて、このタブの設定で書き出す(メニューと上部バーの「エクスポート」もここを通る)。
 
         形式は拡張子で決める。プラグインの書き出しの拡張子なら、その writer に図を渡す。
+        保存の画面と知らせは window(省略時はメイン画面)の上に出す。
         """
         mw = self.main_window
+        window = window or mw
         options = self.get_options()
         width_in, height_in = mw._calculate_size_in_inches(options)
 
         layout_mode = getattr(mw.project, 'layout_mode', 'grid')
         if layout_mode == 'free':
             if not mw.project.all_plot_settings:
-                notify.warning(self, "保存エラー", "有効なプロットがありません。")
+                notify.warning(window, "保存エラー", "有効なプロットがありません。")
                 return
         else:
             rows = mw.subplot_rows_spinbox.value()
             cols = mw.subplot_cols_spinbox.value()
             if rows * cols == 0:
-                notify.warning(self, "保存エラー", "有効なプロットがありません。")
+                notify.warning(window, "保存エラー", "有効なプロットがありません。")
                 return
         # PDF・SVG でも、一時的な図をこの解像度で描いてから保存する
-        if not confirm_output_size(self, width_in, height_in, options["dpi"]):
+        if not confirm_output_size(window, width_in, height_in, options["dpi"]):
             return
 
-        filter_parts = ["PNG (*.png)", "PDF (*.pdf)", "SVG (*.svg)"]
-        filter_parts += [f"{exp.format_name} (*{exp.extension})" for exp in get_registered_exporters()]
-        file_path, _ = dialog_dirs.get_save_file_name(
-            mw, dialog_dirs.EXPORT, "プロットを保存", dialog_dirs.project_stem(mw), ";;".join(filter_parts),
-            preferred_dir=dialog_dirs.output_dir(mw)
-        )
+        file_path = self._ask_save_path(window)
         if not file_path:
             return
 
@@ -603,26 +652,18 @@ class ExportPreviewPanel(QWidget):
         scale = self.text_scale()
         if scale != 1 and (exporter is not None or not is_scalable_format(file_ext)):
             notify.warning(
-                mw, tr("この形式では縮められません"),
-                tr("「文字も一緒に縮める」で大きさを変えた図は、PNG・PDF・SVG にだけ書き出せます。\n"
+                window, tr("この形式では縮められません"),
+                tr("「文字も一緒に縮める」で大きさを変えた図は、PNG・PDF・SVG・TIFF・JPEG・EPS にだけ書き出せます。\n"
                    "形式を変えるか、「文字も一緒に縮める」をオフにしてください。"))
             return
-        # グラデーションの塗りはベクター形式でもラスタで埋め込まれる。書き出しは続け、知らせるだけ
-        if file_ext in ('.svg', '.pdf') and project_has_raster_gradient_fill(mw.project):
-            notify.warning(
-                mw, "ベクター出力時の注意",
-                "グラデーション塗りが有効なデータセットが含まれています。\n"
-                "この部分は画像(ラスタ)として埋め込まれるため、拡大すると"
-                "他の要素のようにはくっきり表示されません。\n\n"
-                "エクスポートは続行します。"
-            )
 
         temp_canvas = self._make_temp_canvas_for_output(
             width_in, height_in, options["dpi"], scale, options["full_resolution"])
         if temp_canvas is None:
-            notify.warning(self, "保存エラー", "有効なプロットがありません。")
+            notify.warning(window, "保存エラー", "有効なプロットがありません。")
             return
         try:
+            self._warn_about_changed_look(window, file_ext, temp_canvas.fig, exporter is not None)
             if exporter is not None:
                 try:
                     exporter.writer(temp_canvas.fig, file_path)
@@ -635,9 +676,9 @@ class ExportPreviewPanel(QWidget):
                             svg_text_as_path=options.get("svg_text_as_path", False),
                             crop_outside_frame=options.get("crop_outside_frame", False), scale=scale)
             mw.statusBar().showMessage(f"保存しました: {file_path}", 3000)
-            motion.toast(mw, tr("書き出しました"))
+            motion.toast(window, tr("書き出しました"))
         except Exception as e:
             logger.exception("エクスポートに失敗しました。")
-            notify.warning(mw, "保存エラー", f"エクスポート中にエラーが発生しました:\n{e}")
+            notify.warning(window, "保存エラー", f"エクスポート中にエラーが発生しました:\n{e}")
         finally:
             temp_canvas.deleteLater()

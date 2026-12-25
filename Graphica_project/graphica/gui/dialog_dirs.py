@@ -60,9 +60,10 @@ def remember(purpose, path):
     app_settings.LAST_DIALOG_DIRS.write(app_settings.open_settings(), json.dumps(remembered, ensure_ascii=False))
 
 
-def get_save_file_name(parent, purpose, title, file_name, file_filter, preferred_dir=None):
-    path, selected_filter = notify.get_save_file_name(
-        parent, title, start_path(purpose, file_name, preferred_dir), file_filter)
+def get_save_file_name(parent, purpose, title, file_name, file_filter, preferred_dir=None, first_filter=""):
+    """first_filter は、開いたときに選んでおく形式(file_filter の中の1つ)。"""
+    args = [parent, title, start_path(purpose, file_name, preferred_dir), file_filter]
+    path, selected_filter = notify.get_save_file_name(*args, *([first_filter] if first_filter else []))
     remember(purpose, path)
     return path, selected_filter
 

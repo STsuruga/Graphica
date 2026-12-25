@@ -3,7 +3,7 @@
   {
    "kind": "QFileDialog.getSaveFileName",
    "caption": "プロットを保存",
-   "filter": "PNG (*.png);;PDF (*.pdf);;SVG (*.svg)"
+   "filter": "PNG (*.png);;PDF (*.pdf);;SVG (*.svg);;TIFF (*.tif *.tiff);;JPEG (*.jpg *.jpeg);;EPS (*.eps)"
   }
  ],
  "status": "保存しました: <CASE>/figure.png",

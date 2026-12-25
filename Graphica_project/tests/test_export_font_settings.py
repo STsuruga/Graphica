@@ -19,9 +19,14 @@ from graphica.gui.export_settings import export_rc_params
 from graphica.gui.main_window import PlotterApp
 
 
-@pytest.mark.parametrize("fmt", ["pdf", ".pdf", "PDF", "eps", "ps"])
-def test_pdf_like_formats_embed_truetype_fonts(fmt):
-    assert export_rc_params(fmt) == {"pdf.fonttype": 42, "ps.fonttype": 42}
+@pytest.mark.parametrize("fmt", ["pdf", ".pdf", "PDF"])
+def test_pdf_embeds_truetype_fonts(fmt):
+    assert export_rc_params(fmt) == {"pdf.fonttype": 42}
+
+
+@pytest.mark.parametrize("fmt", ["eps", ".EPS", "ps"])
+def test_eps_embeds_the_shapes_of_the_characters(fmt):
+    assert export_rc_params(fmt) == {"ps.fonttype": 3}
 
 
 @pytest.mark.parametrize("as_path, fonttype", [(False, "none"), (True, "path")])

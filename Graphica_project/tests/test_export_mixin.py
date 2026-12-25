@@ -46,7 +46,7 @@ def _make_fig():
 
 
 def test_pdf_export_embeds_truetype_fonts(tmp_path):
-    """PDF保存時、pdf.fonttype/ps.fonttypeが42(TrueType埋め込み)で呼ばれること。
+    """PDF保存時、pdf.fonttypeが42(TrueType埋め込み)で呼ばれること。
     実際にsavefigさせず、rcParamsの値だけをフックして確認する。"""
     fig = _make_fig()
     out_path = tmp_path / "out.pdf"
@@ -56,7 +56,6 @@ def test_pdf_export_embeds_truetype_fonts(tmp_path):
 
     def spy_savefig(*args, **kwargs):
         observed['pdf.fonttype'] = mpl.rcParams['pdf.fonttype']
-        observed['ps.fonttype'] = mpl.rcParams['ps.fonttype']
         return original_savefig(*args, **kwargs)
 
     fig.savefig = spy_savefig
@@ -66,7 +65,6 @@ def test_pdf_export_embeds_truetype_fonts(tmp_path):
     )
 
     assert observed['pdf.fonttype'] == 42
-    assert observed['ps.fonttype'] == 42
     assert out_path.exists()
 
 
