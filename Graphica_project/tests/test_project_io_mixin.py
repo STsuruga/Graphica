@@ -69,6 +69,9 @@ def _patch_preferences_dialog(monkeypatch, accepted=True, settings_tuple=None, d
         def get_ai_link_settings(self):
             return captured['kwargs']['ai_link_enabled'], captured['kwargs']['ai_scope']
 
+        def get_startup_notices(self):
+            return captured['kwargs'].get('startup_notices', True)
+
         def get_animations(self):
             return captured['kwargs'].get('animations', True)
 

@@ -125,6 +125,7 @@ class HelpMixin:
 
     def _show_update_available_dialog(self, update_info):
         """新しいバージョンが見つかった場合の通知(起動時自動確認・手動確認で共通)。配布の形に合った更新の方法を出す。"""
+        self._update_notice_shown = True
         kind = updater.install_kind()
         asset = pick_asset(update_info, kind)
         dialog = UpdateDialog(update_info, __version__, kind, asset is not None, self)

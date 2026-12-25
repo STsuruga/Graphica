@@ -83,6 +83,7 @@ def check_now(app):
 def offer_updates(app, updates):
     """新しい版の一覧を出し、選んだものを入れ替える。"""
     from graphica.gui.dialogs import PluginUpdatesDialog
+    app._update_notice_shown = True
     dialog = PluginUpdatesDialog(updates, app)
     if dialog.exec() != dialog.DialogCode.Accepted:
         return

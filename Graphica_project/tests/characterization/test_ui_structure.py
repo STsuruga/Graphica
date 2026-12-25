@@ -248,6 +248,7 @@ def _dialog_factories(tmp_path):
         "SavGolDialog": lambda: d.SavGolDialog("ds", 11),
         "ShortcutsDialog": lambda: d.ShortcutsDialog(actions),
         "TextAnnotationDialog": lambda: d.TextAnnotationDialog(),
+        "NoticeDialog": lambda: d.NoticeDialog("見本のお知らせ", "1行目\n2行目"),
         "UpdateDialog": lambda: d.UpdateDialog(
             # 今の版はアプリの版を渡す(記録では <VERSION> に置き換わるので、版を上げても基準が変わらない)
             {'tag_name': 'v9.9.9', 'body': '- note'}, __version__, 'installer', True),

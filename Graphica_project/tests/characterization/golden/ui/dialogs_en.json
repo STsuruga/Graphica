@@ -5517,6 +5517,14 @@
            ]
           },
           {
+           "class": "QCheckBox",
+           "text": "Show notices at startup",
+           "checked": true,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "Shows short notices from the author of Graphica at startup, once each. When off, Graphica does not look for them at all. No information about you is sent either way."
+          },
+          {
            "class": "QGroupBox",
            "title": "File association",
            "visible": true,
@@ -6327,6 +6335,50 @@
       {
        "class": "QPushButton",
        "text": "Cancel",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    }
+   ]
+  },
+  "modals": []
+ },
+ "NoticeDialog": {
+  "tree": {
+   "class": "NoticeDialog",
+   "window_title": "Notice",
+   "visible": false,
+   "enabled": true,
+   "children": [
+    {
+     "class": "QLabel",
+     "name": "notice_title",
+     "text": "見本のお知らせ",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QLabel",
+     "name": "notice_text",
+     "text": "1行目\n2行目",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QDialogButtonBox",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QPushButton",
+       "text": "Learn More",
+       "visible": true,
+       "enabled": true
+      },
+      {
+       "class": "QPushButton",
+       "text": "Close",
        "visible": true,
        "enabled": true
       }

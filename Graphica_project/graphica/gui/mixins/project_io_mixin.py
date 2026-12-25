@@ -131,6 +131,7 @@ class ProjectIOMixin:
             theme_color=theme.current_theme_color(),
             on_check_plugin_updates=self._on_check_plugin_updates,
             animations=app_settings.ANIMATIONS.read(self.settings),
+            startup_notices=app_settings.STARTUP_NOTICES.read(self.settings),
             ai_link_enabled=app_settings.AI_LINK_ENABLED.read(self.settings),
             ai_scope=app_settings.AI_SCOPE.read(self.settings),
         )
@@ -174,6 +175,11 @@ class ProjectIOMixin:
         if new_animations != app_settings.ANIMATIONS.read(self.settings):
             app_settings.ANIMATIONS.write(self.settings, new_animations)
             motion.set_enabled(new_animations)
+
+        # 次の起動から効く
+        new_startup_notices = dlg.get_startup_notices()
+        if new_startup_notices != app_settings.STARTUP_NOTICES.read(self.settings):
+            app_settings.STARTUP_NOTICES.write(self.settings, new_startup_notices)
 
         self._apply_ai_link_settings(*dlg.get_ai_link_settings())
 
