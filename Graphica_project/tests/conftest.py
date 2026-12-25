@@ -105,8 +105,18 @@ def no_network():
             return real_urlopen(request, *args, **kwargs)
         raise urllib.error.URLError("テスト中は通信しない")
 
+    real_open = urllib.request.OpenerDirector.open
+
+    def offline_opener(self, fullurl, *args, **kwargs):
+        url = fullurl.full_url if isinstance(fullurl, urllib.request.Request) else fullurl
+        if url.startswith("file:"):
+            return real_open(self, fullurl, *args, **kwargs)
+        raise urllib.error.URLError("テスト中は通信しない")
+
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(urllib.request, "urlopen", offline)
+        # build_opener() で作ったものは urlopen を通らない
+        mp.setattr(urllib.request.OpenerDirector, "open", offline_opener)
         yield
 
 
