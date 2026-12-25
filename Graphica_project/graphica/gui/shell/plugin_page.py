@@ -475,10 +475,26 @@ class PluginPage(QWidget):
         return self._can_pin(entry) and _pin_choices(self._app.settings).get(
             entry.folder, self._panel_name(entry) is not None)
 
+    def pin_installed_plugins_once(self):
+        """帯ができた版の最初の起動で1回だけ、入っているプラグインを(パネルの無いものも)全部帯に出す。
+
+        利用者が選んだものは変えない。読み込んでいない起動(セーフモード)や1つも読めなかった起動では、次に持ち越す。
+        """
+        settings = self._app.settings
+        records = get_loaded_plugin_records()
+        if records is None or app_settings.PLUGIN_RAIL_FIRST_PINS_DONE.read(settings):
+            return
+        enabled = [r for r in records if not r["disabled"]]
+        if enabled and all(r["error"] for r in enabled):
+            return
+        choices = _pin_choices(settings)
+        added = {e.folder: True for e in self._catalog() if self._can_pin(e) and e.folder not in choices}
+        if added:
+            _write_pin_choices(settings, {**choices, **added})
+        app_settings.PLUGIN_RAIL_FIRST_PINS_DONE.write(settings, True)
+
     def set_pinned(self, entry, pinned):
-        choices = _pin_choices(self._app.settings)
-        choices[entry.folder] = pinned
-        app_settings.PLUGIN_RAIL_PINS.write(self._app.settings, json.dumps(choices, ensure_ascii=False))
+        _write_pin_choices(self._app.settings, {**_pin_choices(self._app.settings), entry.folder: pinned})
         for page in _plugin_pages():
             page.refresh_pins()
 
@@ -670,6 +686,10 @@ def _pin_choices(settings):
     except (TypeError, ValueError):
         return {}
     return {k: v for k, v in choices.items() if isinstance(v, bool)} if isinstance(choices, dict) else {}
+
+
+def _write_pin_choices(settings, choices):
+    app_settings.PLUGIN_RAIL_PINS.write(settings, json.dumps(choices, ensure_ascii=False))
 
 
 def _plugin_pages():

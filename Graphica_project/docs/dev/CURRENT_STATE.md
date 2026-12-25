@@ -40,6 +40,8 @@
 - **master に入れた新機能(次の版で出す)**: 左の帯の「プラグイン」のページを、入れているプラグイン全部の一覧にした
   (`gui/shell/plugin_page.py`・`core/plugin_catalog.py`。`plugin.json` に任意の `display_name` と `icon`。API は 2.4 のまま)。
   ユーザーが試用版を触った感想を受けて、パネルを持つプラグインを帯に固定し(下)、一覧から説明と紹介ページへの入口を外した。
+- **帯ができた版の最初の起動で1回だけ、入っているプラグインを全部帯に出す**(ユーザー決定。`PluginPage.pin_installed_plugins_once()`)。
+  済んだかどうかは版の番号ではなく設定 `plugin_rail_first_pins_done` で決める。セーフモードと、1つも読めなかった起動では印を付けない。
 - **帯への固定のつくり**: 何を固定し、押したら何を開くかは `PluginPage` が決め、`ActivityRail` は並べて描くだけ(`pins_changed`・
   `shown_plugin_changed`)。設定 `plugin_rail_pins_json` には利用者が選んだものだけを入れ、選んでいなければ「パネルがあれば固定」。
   固定のボタンはレイアウトに入れず `_place_pins()` が入る分だけ置く(入れると窓の最小の高さが増える)。固定・行・「開く」は

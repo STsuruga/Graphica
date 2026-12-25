@@ -515,6 +515,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
         self._create_menu_bar()
         populate_side_pages(self)
+        if self._run_startup_checks:
+            self.plugin_page.pin_installed_plugins_once()
         self.plugin_page.refresh_pins()
         add_color_studio_button(self)
         canvas_area.finish_card(self)

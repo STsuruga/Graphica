@@ -113,6 +113,8 @@ QUICK_ACCESS_PINNED_ACTIONS = Setting(QUICK_ACCESS_SETTINGS_KEY, [], export_as=l
 DISABLED_PLUGINS = Setting(DISABLED_PLUGINS_SETTINGS_KEY, [], export_as=list)
 # 左の帯に出すかどうかを利用者が選んだプラグイン。{フォルダ名: true / false} の JSON(選んでいないものは入れない)
 PLUGIN_RAIL_PINS = Setting("plugin_rail_pins_json", "", str, export_as=str)
+# 帯ができた版の最初の起動で、入っているプラグインを1回だけ全部帯に出した印。この PC で済んだかどうかなので書き出さない
+PLUGIN_RAIL_FIRST_PINS_DONE = Setting("plugin_rail_first_pins_done", False, bool)
 
 CLEAN_EXIT = Setting("clean_exit", True, bool)
 HAS_SHOWN_WELCOME = Setting("has_shown_welcome", False, bool)

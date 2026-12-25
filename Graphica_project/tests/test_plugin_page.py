@@ -3,7 +3,7 @@ import os
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor, QDesktopServices, QImage
+from PySide6.QtGui import QColor, QDesktopServices, QImage, QKeySequence
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit
 
@@ -54,6 +54,11 @@ def register(api):
 """
 
 
+def shortcut_text(keys):
+    """その OS での表記(Mac では ⌥⌘M のようになる)。"""
+    return QKeySequence(keys).toString(QKeySequence.SequenceFormat.NativeText)
+
+
 @pytest.fixture
 def make_tab(tmp_path, monkeypatch, keep_fit_functions):  # noqa: F811
     """プラグインのフォルダ(tmp_path/plugins)を起動時と同じように読んだタブを作る。"""
@@ -63,8 +68,8 @@ def make_tab(tmp_path, monkeypatch, keep_fit_functions):  # noqa: F811
     monkeypatch.setattr(plugin_api_module, "_singleton_manager", None)
     monkeypatch.setattr(main_window_module, "plugin_search_paths", lambda: [str(root)])
 
-    def make():
-        tab = PlotterApp(run_startup_checks=False, tab_id=2)
+    def make(first_tab=False):
+        tab = PlotterApp(run_startup_checks=first_tab, tab_id=None if first_tab else 2)
         tab.show()
         tab.activity_rail.select_page("plugins")
         QApplication.processEvents()
@@ -120,7 +125,7 @@ def test_open_shows_the_panel_or_runs_the_first_menu_action(make_tab):
     write_plugin(make_tab.root, "menu", MENU_ONLY)
     tab = make_tab()
     page = tab.plugin_page
-    assert "Ctrl+Alt+M" in rows(page)["menu"].open_button.toolTip()
+    assert shortcut_text("Ctrl+Alt+M") in rows(page)["menu"].open_button.toolTip()
     rows(page)["menu"].open_button.click()
     from graphica_plugin_menu import ran
     assert ran == [("open", tab.plugin_context("menu"))]
@@ -537,7 +542,7 @@ def test_a_pinned_plugin_without_a_panel_keeps_the_selected_page(make_tab):
     assert ran == [("open", tab.plugin_context("menu"))]
     assert rail.current_page() == "notes" and rail.marked_button() is rail.page_button("notes")
     assert rail.page_button("notes").isChecked() and not rail.pin_button("menu").isChecked()
-    assert "Ctrl+Alt+M" in rail.pin_button("menu").toolTip()
+    assert shortcut_text("Ctrl+Alt+M") in rail.pin_button("menu").toolTip()
 
 
 def test_right_click_on_the_rail_adds_and_removes(make_tab, monkeypatch):
@@ -589,6 +594,77 @@ def test_a_low_window_hides_the_pins_that_do_not_fit(make_tab):
     assert rail.marked_button() is rail.page_button("plugins")
     rail.resize(rail.width(), 800)
     assert rail.marked_button() is rail.pin_button("p00")
+
+
+# --- 帯ができた版の最初の起動 ---
+
+@pytest.fixture
+def restart(make_tab, monkeypatch):
+    """前の版の設定(印も固定の設定も無い)から始め、呼ぶたびに起動し直したタブを返す。"""
+    from graphica.gui import plugin_update_flow
+
+    # 最初のタブだけが行う復元の確認・案内・更新の確認は、ここでは要らない
+    for name in ("_check_autosave_recovery", "_check_first_launch", "_start_startup_update_check"):
+        monkeypatch.setattr(PlotterApp, name, lambda self: None)
+    monkeypatch.setattr(plugin_update_flow, "start_startup_check", lambda app: None)
+
+    def run(safe_mode=False):
+        monkeypatch.setattr(plugin_api_module, "_singleton_api", None)
+        monkeypatch.setattr(plugin_api_module, "_singleton_manager", None)
+        monkeypatch.setattr(plugin_api_module, "_safe_mode_enabled", safe_mode)
+        return make_tab(first_tab=True)
+    return run
+
+
+def first_pins_done():
+    return app_settings.PLUGIN_RAIL_FIRST_PINS_DONE.read(app_settings.open_settings())
+
+
+def test_the_first_start_pins_every_installed_plugin_once(make_tab, restart):
+    write_plugin(make_tab.root, "both", MENU_AND_PANEL)
+    write_plugin(make_tab.root, "menu", MENU_ONLY)
+    write_plugin(make_tab.root, "processing", PROCESSING)  # 開くものが無い
+    write_plugin(make_tab.root, "off", MENU_ONLY)
+    write_plugin(make_tab.root, "failed", "raise RuntimeError('止まる')\n")
+    app_settings.DISABLED_PLUGINS.write(app_settings.open_settings(), ["off"])
+    tab = restart()
+    assert sorted(tab.activity_rail.pin_keys()) == ["both", "menu"] and first_pins_done()
+    assert sorted(make_tab().activity_rail.pin_keys()) == ["both", "menu"]  # 2つ目のタブ
+
+    # 外したものは戻らず、後から入れたパネルの無いものは出ない(パネルのあるものは今の決まりどおり出る)
+    trigger(tab.plugin_page, "menu", "帯から外す")
+    trigger(tab.plugin_page, "both", "帯から外す")
+    write_plugin(make_tab.root, "later_menu", MENU_ONLY.replace("Alt+M", "Alt+L"))
+    write_plugin(make_tab.root, "later_panel", MENU_AND_PANEL.replace("Both の表", "後の表"))
+    assert restart().activity_rail.pin_keys() == ["later_panel"]
+
+
+def test_the_first_start_keeps_what_the_user_chose(make_tab, restart):
+    for folder in ("a", "b"):
+        write_plugin(make_tab.root, folder, MENU_ONLY)
+    write_plugin(make_tab.root, "both", MENU_AND_PANEL)
+    app_settings.PLUGIN_RAIL_PINS.write(app_settings.open_settings(), '{"a": false, "both": false, "gone": false}')
+    assert restart().activity_rail.pin_keys() == ["b"]
+    assert '"gone": false' in app_settings.PLUGIN_RAIL_PINS.read(app_settings.open_settings())
+
+
+def test_safe_mode_and_a_start_that_loads_nothing_wait_for_the_next_start(make_tab, restart):
+    write_plugin(make_tab.root, "menu", MENU_ONLY)
+    assert restart(safe_mode=True).activity_rail.pin_keys() == [] and not first_pins_done()
+    write_plugin(make_tab.root, "menu", "raise RuntimeError('止まる')\n")
+    assert restart().activity_rail.pin_keys() == [] and not first_pins_done()
+    write_plugin(make_tab.root, "menu", MENU_ONLY + "# 直した\n")
+    assert restart().activity_rail.pin_keys() == ["menu"] and first_pins_done()
+
+
+def test_the_first_start_without_plugins_is_marked_too(make_tab, restart):
+    assert restart().activity_rail.pin_keys() == [] and first_pins_done()
+    write_plugin(make_tab.root, "menu", MENU_ONLY)
+    assert restart().activity_rail.pin_keys() == []
+
+
+def test_the_mark_stays_on_this_computer():
+    assert app_settings.PLUGIN_RAIL_FIRST_PINS_DONE not in app_settings.EXPORTED_SETTINGS
 
 
 # --- 色の欄のカラースタジオのボタン ---

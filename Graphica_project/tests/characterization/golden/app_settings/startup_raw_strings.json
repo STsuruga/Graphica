@@ -77,6 +77,8 @@
   "has_shown_welcome": true,
   "language": "en",
   "minimap_visible": "false",
+  "plugin_rail_first_pins_done": true,
+  "plugin_rail_pins_json": "{\"example_plugin\": true}",
   "point_label_max_points": "50",
   "quick_access_pinned_actions": "ファイル/上書き保存(P)",
   "recent_colors": "#abcdef",
