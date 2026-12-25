@@ -298,6 +298,48 @@ def test_on_show_preferences_language_change_shows_restart_notice(tmp_path, monk
     assert window.settings.value("language") == other_language
 
 
+@pytest.mark.parametrize("safe_mode", [True, False])
+def test_closing_preferences_keeps_disabled_plugins_that_are_not_listed(tmp_path, monkeypatch, safe_mode):
+    """セーフモードや、フォルダが見つからないときに OK を押しても、並んでいないプラグインの「無効」は消えない。"""
+    import graphica.core.plugin_api as plugin_api_module
+    import graphica.gui.main_window as main_window_module
+    from PySide6.QtCore import Qt
+
+    from graphica.gui import app_settings
+    from graphica.gui.dialogs import PreferencesDialog
+
+    for name in ("off", "on"):
+        folder = tmp_path / "plugins" / name
+        folder.mkdir(parents=True)
+        (folder / "__init__.py").write_text("def register(api):\n    pass\n", encoding="utf-8")
+        (folder / "plugin.json").write_text(
+            json.dumps({"name": name, "version": "1.0", "api_version": "2.0"}), encoding="utf-8")
+    monkeypatch.setattr(plugin_api_module, "_singleton_api", None)
+    monkeypatch.setattr(plugin_api_module, "_singleton_manager", None)
+    monkeypatch.setattr(plugin_api_module, "_safe_mode_enabled", safe_mode)
+    monkeypatch.setattr(main_window_module, "plugin_search_paths", lambda: [str(tmp_path / "plugins")])
+    app_settings.DISABLED_PLUGINS.write(app_settings.open_settings(), ["off", "missing"])
+    window = main_window_module.PlotterApp(run_startup_checks=False, tab_id=2)
+
+    monkeypatch.setattr(PreferencesDialog, "exec", lambda self: PreferencesDialog.DialogCode.Accepted)
+    window.show_preferences()
+    assert app_settings.disabled_plugin_names(window.settings) == {"off", "missing"}
+    if safe_mode:
+        return
+
+    def swap_checks(dialog):
+        for i in range(dialog.plugin_list.count()):
+            item = dialog.plugin_list.item(i)
+            checked = item.checkState() == Qt.CheckState.Checked
+            item.setCheckState(Qt.CheckState.Unchecked if checked else Qt.CheckState.Checked)
+        return PreferencesDialog.DialogCode.Accepted
+
+    # 並んでいるものの付け外しは、そのまま効く
+    monkeypatch.setattr(PreferencesDialog, "exec", swap_checks)
+    window.show_preferences()
+    assert app_settings.disabled_plugin_names(window.settings) == {"on", "missing"}
+
+
 def test_on_show_preferences_disabled_plugin_names_are_persisted(tmp_path, monkeypatch):
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
     from graphica.gui.app_settings import DISABLED_PLUGINS_SETTINGS_KEY
