@@ -309,49 +309,55 @@
   <section id="plugins">
     <div class="wrap">
       <h2>プラグイン</h2>
-      <p class="sub">分野に合わせた機能を、zip ファイル1つで追加できます。どれも無料です。</p>
+      <p class="sub">分野に合わせた機能を、zip ファイル1つで追加できます。どれも無料です。「ダウンロード」を押すと、最新版の zip が保存されます。</p>
       <div class="plugins">
         <div class="plugin">
-          <h3>NMR パック</h3>
+          <h3><a href="plugins/nmr/">NMR パック</a></h3>
           <p>Bruker TopSpin で処理した1次元 NMR(¹H・¹³C)を開き、位相・ベースライン・化学シフトの補正、積分、ピーク検出をしてグラフに送ります。</p>
           <p class="needs">Graphica v2.8.0 以降</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-nmr/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="nmr" href="https://github.com/STsuruga/graphica-plugin-nmr/releases/latest" aria-label="NMR パックをダウンロード">ダウンロード</a><a href="plugins/nmr/" aria-label="NMR パックをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="nmr" aria-live="polite"></p>
         </div>
         <div class="plugin">
-          <h3>質量分析 (MS) パック</h3>
+          <h3><a href="plugins/mass-spec/">質量分析 (MS) パック</a></h3>
           <p>Bruker の .d や mzML を開き、TIC とスペクトルの表示、組成式から計算した同位体パターンとの照合ができます。</p>
           <p class="needs">Graphica v2.6.0 以降・macOS でも使えます</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-mass-spec/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="mass-spec" href="https://github.com/STsuruga/graphica-plugin-mass-spec/releases/latest" aria-label="質量分析 (MS) パックをダウンロード">ダウンロード</a><a href="plugins/mass-spec/" aria-label="質量分析 (MS) パックをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="mass-spec" aria-live="polite"></p>
         </div>
         <div class="plugin">
-          <h3>データシート</h3>
+          <h3><a href="plugins/sheet/">データシート</a></h3>
           <p>Excel に似た操作の表で csv や xlsx を開き、選んだ範囲からグラフを作ります。表の値を直すと、グラフも変わります。</p>
           <p class="needs">Graphica v2.8.0 以降</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-sheet/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="sheet" href="https://github.com/STsuruga/graphica-plugin-sheet/releases/latest" aria-label="データシートをダウンロード">ダウンロード</a><a href="plugins/sheet/" aria-label="データシートをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="sheet" aria-live="polite"></p>
         </div>
         <div class="plugin">
-          <h3>グラフのデジタイズ</h3>
+          <h3><a href="plugins/digitizer/">グラフのデジタイズ</a></h3>
           <p>論文や資料の図の画像から数値を読み取り、データセットにします。文献の値(近似値)を、自分のデータに重ねて描けます。</p>
           <p class="needs">Graphica v2.8.0 以降</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-digitizer/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="digitizer" href="https://github.com/STsuruga/graphica-plugin-digitizer/releases/latest" aria-label="グラフのデジタイズをダウンロード">ダウンロード</a><a href="plugins/digitizer/" aria-label="グラフのデジタイズをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="digitizer" aria-live="polite"></p>
         </div>
         <div class="plugin">
-          <h3>元素・物理定数テーブル</h3>
+          <h3><a href="plugins/element-constants/">元素・物理定数テーブル</a></h3>
           <p>118 元素・同位体・物理定数(NIST / CODATA の値)を、元素記号や日本語名で検索できるパネルを追加します。</p>
           <p class="needs">Graphica v2.0.0 以降</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-element-constants/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="element-constants" href="https://github.com/STsuruga/graphica-plugin-element-constants/releases/latest" aria-label="元素・物理定数テーブルをダウンロード">ダウンロード</a><a href="plugins/element-constants/" aria-label="元素・物理定数テーブルをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="element-constants" aria-live="polite"></p>
         </div>
         <div class="plugin">
-          <h3>カラースタジオ</h3>
+          <h3><a href="plugins/color-studio/">カラースタジオ</a></h3>
           <p>グラデーションや配色パレットを作り、データセットの色や Graphica の配色パレットとして使えます。</p>
           <p class="needs">Graphica v2.6.0 以降</p>
-          <a href="https://github.com/STsuruga/graphica-plugin-color-studio/releases/latest">ダウンロード(Releases)</a>
+          <p class="actions"><a class="btn primary compact" data-plugin="color-studio" href="https://github.com/STsuruga/graphica-plugin-color-studio/releases/latest" aria-label="カラースタジオをダウンロード">ダウンロード</a><a href="plugins/color-studio/" aria-label="カラースタジオをくわしく">くわしく</a></p>
+          <p class="dl-meta" data-plugin-meta="color-studio" aria-live="polite"></p>
         </div>
       </div>
       <p class="small">macOS で使えることを確かめているのは、質量分析 (MS) パックだけです。ほかの5つは Windows で確かめています。<br>Bruker・TopSpin は Bruker の商標です。NMR パックと質量分析 (MS) パックは、Bruker とは関係がありません。</p>
       <h3 style="margin-top:28px">入れ方</h3>
       <ol class="steps">
-        <li>プラグインの zip ファイルを保存します(展開せずにそのまま使います)。</li>
+        <li>プラグインの「ダウンロード」を押して、zip ファイルを保存します(展開せずにそのまま使います)。</li>
         <li>Graphica の左下の <strong>⚙</strong> から「環境設定...」を開き、「プラグイン」タブの「プラグインをインストール...」で zip を選びます。</li>
         <li>Graphica を再起動します。</li>
       </ol>
@@ -404,5 +410,6 @@ fetch('https://api.github.com/repos/STsuruga/Graphica/releases/latest')
   })
   .catch(function () {});
 </script>
+<script src="plugins/download.js" defer></script>
 </body>
 </html>
