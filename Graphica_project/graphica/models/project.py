@@ -7,6 +7,7 @@ import uuid
 from PySide6.QtCore import QObject, Signal
 
 from graphica.core.atomic_write import write_text_atomically
+from graphica.core.axis_settings import axis_inverted, axis_setting
 from graphica.core.dataset import Dataset
 from graphica.core.json_utils import GraphicaJSONEncoder
 
@@ -80,7 +81,7 @@ class ProjectModel(QObject):
         # (a)(b)(c)… は描くときに並びから決めるので、文字は保存しない
         self.panel_labels_enabled = False
 
-        # 同じ行(sharex)・同じ列(sharey)のサブプロットの軸を束ね、内側の目盛りラベルを隠す。グリッドのときだけ
+        # 全部のサブプロットの軸を束ね、内側の目盛りラベルを隠す。グリッドのときだけ
         self.share_x_axis = False
         self.share_y_axis = False
 
@@ -89,6 +90,27 @@ class ProjectModel(QObject):
 
     def notify_changed(self):
         self.changed.emit()
+
+    def shared_axes(self):
+        """全部のサブプロットで束ねて描く軸('x'・'y')。"""
+        if self.layout_mode == 'free':
+            return ()
+        return tuple(key for key, shared in (('x', self.share_x_axis), ('y', self.share_y_axis)) if shared)
+
+    def match_shared_directions(self, leader=-1):
+        """束ねた軸の向きを、leader 番目のサブプロットにそろえる。変えた {番号: 元の設定} を返す。
+
+        束ねた軸の向きは1つなので、違う設定が残っていると、最後に描いたサブプロットのものになってしまう。
+        """
+        settings_list, replaced = self.all_plot_settings, {}
+        for axis_key in self.shared_axes() if settings_list else ():
+            inverted = axis_inverted(settings_list[leader], axis_key)
+            for index, settings in enumerate(settings_list):
+                if axis_inverted(settings, axis_key) != inverted:
+                    replaced.setdefault(index, settings)
+                    key = f'{axis_key}_invert'
+                    settings_list[index] = {**settings, key: not axis_setting(settings, key)}
+        return replaced
 
     def save_project(self, filepath):
         """JSON で保存する(開いてもコードが実行されない)。拡張子は .gra か .graphica。"""

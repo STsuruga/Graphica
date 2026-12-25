@@ -3453,15 +3453,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "2.0000",
+     "class": "NumberField",
+     "value": "2",
      "visible": true,
      "enabled": true,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "2.0000",
+       "text": "2",
        "visible": true,
        "enabled": true
       }
@@ -3474,15 +3474,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "4.0000",
+     "class": "NumberField",
+     "value": "4",
      "visible": true,
      "enabled": true,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "4.0000",
+       "text": "4",
        "visible": true,
        "enabled": true
       }
@@ -3502,15 +3502,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "0.0000",
+     "class": "NumberField",
+     "value": "0",
      "visible": true,
      "enabled": false,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "0.0000",
+       "text": "0",
        "visible": true,
        "enabled": false
       }
@@ -3523,15 +3523,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "1.0000",
+     "class": "NumberField",
+     "value": "1",
      "visible": true,
      "enabled": false,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "1.0000",
+       "text": "1",
        "visible": true,
        "enabled": false
       }
@@ -4569,15 +4569,15 @@
      "enabled": true
     },
     {
-     "class": "QDoubleSpinBox",
-     "value": "0.000000",
+     "class": "NumberField",
+     "value": "0",
      "visible": true,
      "enabled": false,
      "children": [
       {
        "class": "QLineEdit",
        "name": "qt_spinbox_lineedit",
-       "text": "0.000000",
+       "text": "0",
        "visible": true,
        "enabled": false
       }
@@ -5816,15 +5816,15 @@
          "enabled": true
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "0.000000",
+         "class": "NumberField",
+         "value": "0",
          "visible": false,
          "enabled": true,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "0.000000",
+           "text": "0",
            "visible": false,
            "enabled": true
           }
@@ -5837,15 +5837,15 @@
          "enabled": true
         },
         {
-         "class": "QDoubleSpinBox",
-         "value": "10.000000",
+         "class": "NumberField",
+         "value": "10",
          "visible": false,
          "enabled": true,
          "children": [
           {
            "class": "QLineEdit",
            "name": "qt_spinbox_lineedit",
-           "text": "10.000000",
+           "text": "10",
            "visible": false,
            "enabled": true
           }

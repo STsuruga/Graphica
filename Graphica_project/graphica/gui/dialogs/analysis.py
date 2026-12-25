@@ -974,9 +974,7 @@ class NormalizeDatasetDialog(QDialog):
         self.mode_combo.addItems(self.MODES)
         form.addRow("基準", self.mode_combo)
 
-        self.reference_x_spinbox = QDoubleSpinBox()
-        self.reference_x_spinbox.setRange(-1e12, 1e12)
-        self.reference_x_spinbox.setDecimals(6)
+        self.reference_x_spinbox = NumberField()
         self.reference_x_spinbox.setEnabled(False)
         if x_min is not None:
             self.reference_x_spinbox.setValue(x_min)
@@ -1057,16 +1055,12 @@ class ResampleDatasetDialog(QDialog):
 
         linspace_page = QWidget()
         linspace_form = QFormLayout(linspace_page)
-        self.linspace_start_spinbox = QDoubleSpinBox()
-        self.linspace_start_spinbox.setRange(-1e12, 1e12)
-        self.linspace_start_spinbox.setDecimals(6)
+        self.linspace_start_spinbox = NumberField()
         if x_min is not None:
             self.linspace_start_spinbox.setValue(x_min)
         linspace_form.addRow("開始X", self.linspace_start_spinbox)
 
-        self.linspace_stop_spinbox = QDoubleSpinBox()
-        self.linspace_stop_spinbox.setRange(-1e12, 1e12)
-        self.linspace_stop_spinbox.setDecimals(6)
+        self.linspace_stop_spinbox = NumberField()
         if x_max is not None:
             self.linspace_stop_spinbox.setValue(x_max)
         linspace_form.addRow("終了X", self.linspace_stop_spinbox)

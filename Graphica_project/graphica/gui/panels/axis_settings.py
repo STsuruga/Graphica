@@ -129,8 +129,26 @@ class AxisSettingsPanel:
         self._app.project.layout_rows = self._app.subplot_rows_spinbox.value()
         self._app.project.layout_cols = self._app.subplot_cols_spinbox.value()
         taken = self.refit_to_grid()
-        layout.record(before, "行数・列数の変更", taken)
+        self.record_layout(before, "行数・列数の変更", taken, leader=0)
         self._app._update_plot()
+
+    def record_layout(self, before, description, taken=None, leader=-1):
+        """配置の変更を Undo に積む。軸の共有で向きを leader 番目にそろえた分も、同じ1回に入れる。"""
+        app = self._app
+        turned = app.project.match_shared_directions(leader)
+        if not turned:
+            app.subplot_layout.record(before, description, taken)
+            return
+        app.begin_batched_undo_group(description)
+        app.subplot_layout.record(before, description, taken)
+        self.record_axis_changes(turned, description)
+        app.end_batched_undo_group()
+        self._show_active_axis_if_in(turned)
+
+    def _show_active_axis_if_in(self, indices):
+        active = self._app.project.active_axis_index
+        if active in indices:
+            self._apply_settings_to_ui_controls(self._app.project.all_plot_settings[active])
 
     def refit_to_grid(self):
         """サブプロットを行数×列数に合わせて、欄に出し直す。減らした分を返す。"""
@@ -144,7 +162,7 @@ class AxisSettingsPanel:
         before = self._app.subplot_layout.shape()
         self._app.project.share_x_axis = self._app.share_x_checkbox.isChecked()
         self._app.project.share_y_axis = self._app.share_y_checkbox.isChecked()
-        self._app.subplot_layout.record(before, "軸の共有の変更")
+        self.record_layout(before, "軸の共有の変更")
         self._app._update_plot()
 
     def _on_active_axis_changed(self, index):
@@ -171,7 +189,8 @@ class AxisSettingsPanel:
         if before is None:
             before = settings_list[index]
         settings_list[index] = self._gather_settings_from_ui()
-        self.record_axis_changes({index: before}, follows=follows)
+        turned = self._app.project.match_shared_directions(index)
+        self.record_axis_changes({index: before, **turned}, follows=follows)
         self._app._update_plot_appearance()
 
     @contextmanager

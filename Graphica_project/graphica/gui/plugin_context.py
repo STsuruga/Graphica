@@ -76,18 +76,20 @@ class TabPluginContext(PluginContext):
 
     def set_x_axis_inverted(self, inverted, subplot=0, description=None):
         app = self._app
-        settings_list = app.project.all_plot_settings
+        project = app.project
+        settings_list = project.all_plot_settings
         if isinstance(subplot, bool) or not isinstance(subplot, int) or not 0 <= subplot < len(settings_list):
             raise ValueError(f"サブプロット {subplot} はありません(0〜{len(settings_list) - 1})。")
-        settings = settings_list[subplot]
+        targets = range(len(settings_list)) if 'x' in project.shared_axes() else [subplot]
         # 手動の範囲で最小に大きい方を入れていると、設定の値と実際の向きが逆になる
-        if axis_inverted(settings, 'x') == bool(inverted):
+        targets = [i for i in targets if axis_inverted(settings_list[i], 'x') != bool(inverted)]
+        if not targets:
             return
-        old = bool(axis_setting(settings, 'x_invert'))
+        old = {i: bool(axis_setting(settings_list[i], 'x_invert')) for i in targets}
         self._start_pending_undo_group()
         app.undo_stack.push(ChangeLookCommand(
-            app.project, [(subplot, {'x_invert': old}, {'x_invert': not old})], [],
-            on_applied=lambda: app.refresh_after_look_change([], [subplot]),
+            project, [(i, {'x_invert': old[i]}, {'x_invert': not old[i]}) for i in targets], [],
+            on_applied=lambda: app.refresh_after_look_change([], targets),
             description=description or f"[{self._plugin_name}] X 軸の向き",
         ))
 

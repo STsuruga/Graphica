@@ -118,6 +118,11 @@ CASES = {
                        {}, {"y_autoscale_margin": True}, {"y_autoscale_margin": True}, {}, rows=2, cols=2),
     "shared axes": project_of([dataset(), dataset("b", x=X * 3, y=Y * 2, subplot_target=1)], {}, {}, cols=2,
                               share_x_axis=True, share_y_axis=True),
+    "shared and inverted": project_of([dataset(), dataset("b", x=X * 3, y=Y * 2, subplot_target=1)],
+                                      {"x_invert": True, "y_invert": True}, {"x_invert": True, "y_invert": True},
+                                      cols=2, share_x_axis=True, share_y_axis=True),
+    "shared, only the first inverted": project_of([dataset(), dataset("b", x=X * 3, subplot_target=1)],
+                                                  {"x_invert": True}, {}, rows=2, share_x_axis=True),
     "free layout": project_of([dataset(), dataset("b", subplot_target=1)], {"free_rect": [0.1, 0.1, 0.3, 0.8]},
                               {"free_rect": [0.5, 0.1, 0.4, 0.8]}, layout_mode="free"),
 }

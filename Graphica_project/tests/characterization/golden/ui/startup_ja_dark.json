@@ -4899,8 +4899,8 @@
                                       "enabled": true
                                      },
                                      {
-                                      "class": "QDoubleSpinBox",
-                                      "value": "0.00",
+                                      "class": "NumberField",
+                                      "value": "0",
                                       "visible": false,
                                       "enabled": false,
                                       "receivers": {
@@ -4910,7 +4910,7 @@
                                        {
                                         "class": "QLineEdit",
                                         "name": "qt_spinbox_lineedit",
-                                        "text": "0.00",
+                                        "text": "0",
                                         "visible": false,
                                         "enabled": false,
                                         "receivers": {
@@ -4927,8 +4927,8 @@
                                       "enabled": true
                                      },
                                      {
-                                      "class": "QDoubleSpinBox",
-                                      "value": "1.00",
+                                      "class": "NumberField",
+                                      "value": "1",
                                       "visible": false,
                                       "enabled": false,
                                       "receivers": {
@@ -4938,7 +4938,7 @@
                                        {
                                         "class": "QLineEdit",
                                         "name": "qt_spinbox_lineedit",
-                                        "text": "1.00",
+                                        "text": "1",
                                         "visible": false,
                                         "enabled": false,
                                         "receivers": {
@@ -5012,8 +5012,8 @@
                                       "enabled": true
                                      },
                                      {
-                                      "class": "QDoubleSpinBox",
-                                      "value": "1.00",
+                                      "class": "NumberField",
+                                      "value": "1",
                                       "visible": false,
                                       "enabled": false,
                                       "receivers": {
@@ -5023,7 +5023,7 @@
                                        {
                                         "class": "QLineEdit",
                                         "name": "qt_spinbox_lineedit",
-                                        "text": "1.00",
+                                        "text": "1",
                                         "visible": false,
                                         "enabled": false,
                                         "receivers": {
@@ -5051,8 +5051,8 @@
                                       "enabled": true
                                      },
                                      {
-                                      "class": "QDoubleSpinBox",
-                                      "value": "0.50",
+                                      "class": "NumberField",
+                                      "value": "0.5",
                                       "visible": false,
                                       "enabled": false,
                                       "receivers": {
@@ -5062,7 +5062,7 @@
                                        {
                                         "class": "QLineEdit",
                                         "name": "qt_spinbox_lineedit",
-                                        "text": "0.50",
+                                        "text": "0.5",
                                         "visible": false,
                                         "enabled": false,
                                         "receivers": {
@@ -9867,8 +9867,8 @@
                                   "enabled": false
                                  },
                                  {
-                                  "class": "QDoubleSpinBox",
-                                  "value": "0.0000",
+                                  "class": "NumberField",
+                                  "value": "0",
                                   "visible": false,
                                   "enabled": false,
                                   "receivers": {
@@ -9878,7 +9878,7 @@
                                    {
                                     "class": "QLineEdit",
                                     "name": "qt_spinbox_lineedit",
-                                    "text": "0.0000",
+                                    "text": "0",
                                     "visible": false,
                                     "enabled": false,
                                     "receivers": {
@@ -9895,8 +9895,8 @@
                                   "enabled": false
                                  },
                                  {
-                                  "class": "QDoubleSpinBox",
-                                  "value": "1.0000",
+                                  "class": "NumberField",
+                                  "value": "1",
                                   "visible": false,
                                   "enabled": false,
                                   "receivers": {
@@ -9906,7 +9906,7 @@
                                    {
                                     "class": "QLineEdit",
                                     "name": "qt_spinbox_lineedit",
-                                    "text": "1.0000",
+                                    "text": "1",
                                     "visible": false,
                                     "enabled": false,
                                     "receivers": {
