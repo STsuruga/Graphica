@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -22,8 +23,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtCore import QEvent, QUrl, Qt
-from PySide6.QtGui import QDesktopServices, QKeySequence
+from PySide6.QtCore import QEvent, QSize, QUrl, Qt
+from PySide6.QtGui import QDesktopServices, QKeySequence, QPixmap
 from graphica.gui import notify
 import os
 from graphica.gui import dialog_dirs
@@ -41,7 +42,7 @@ class PreferencesDialog(QDialog):
                  plugin_records=None, plugin_registration_errors=None, disabled_plugin_names=None,
                  default_style_template="", wheel_zoom_speed="normal", theme_color=DEFAULT_THEME_COLOR,
                  on_check_plugin_updates=None, animations=True, ai_link_enabled=False, ai_scope="overview",
-                 default_style_template_with_content=False):
+                 default_style_template_with_content=False, startup_notices=True):
         """plugin_records=None は一度も読み込んでいない(セーフモードなど)。空のリスト(1つも無い)とは区別して表示する。"""
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
@@ -192,6 +193,17 @@ class PreferencesDialog(QDialog):
         annotation_form.addRow(tr("グリッド間隔"), self.snap_grid_interval_spinbox)
         annotation_layout.addLayout(annotation_form)
         layout.addWidget(annotation_group)
+
+        # このタブはもう縦に長く、枠を足すと低い画面で OK が押せなくなる
+        self.startup_notices_checkbox = QCheckBox(tr("起動時にお知らせを表示する"))
+        self.startup_notices_checkbox.setToolTip(tr(
+            "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。"
+            "オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"))
+        self.startup_notices_checkbox.setChecked(bool(startup_notices))
+        notice_row = QHBoxLayout()
+        notice_row.setContentsMargins(9, 0, 9, 0)  # 上下の枠の中身と左端をそろえる
+        notice_row.addWidget(self.startup_notices_checkbox)
+        layout.addLayout(notice_row)
 
         # exe だけを置いた人向け。インストーラーで入れた人はインストーラーが登録・解除する
         association_group = QGroupBox(tr("ファイルの関連付け"))
@@ -432,6 +444,9 @@ class PreferencesDialog(QDialog):
 
     def get_animations(self):
         return self.animations_checkbox.isChecked()
+
+    def get_startup_notices(self):
+        return self.startup_notices_checkbox.isChecked()
 
     def get_wheel_zoom_speed(self):
         """'slow' / 'normal' / 'fast'。"""
@@ -842,6 +857,65 @@ class UpdateDialog(QDialog):
     def _finish(self, choice):
         self.choice = choice
         self.accept()
+
+
+class NoticeDialog(QDialog):
+    """起動時のお知らせ。「詳しく見る」なら Accepted。文はネットから来るので、書式なしの文字としてだけ出す。"""
+
+    TEXT_WIDTH = 400
+    IMAGE_SIZE = QSize(TEXT_WIDTH, 225)
+
+    def __init__(self, title, text, image=None, parent=None):
+        """image は QImage か None(大きければ、縦横の比を保って縮める)。"""
+        super().__init__(parent)
+        from graphica.core.i18n import tr
+        self.setWindowTitle(tr("お知らせ"))
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setSpacing(12)
+        # 文の量に合わせた高さにする(折り返す文は、幅が決まらないと高さも決まらない)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+
+        if image is not None:
+            image_label = QLabel()
+            image_label.setObjectName("notice_image")
+            image_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            image_label.setPixmap(self._fitted_pixmap(image))
+            layout.addWidget(image_label)
+
+        for name, body in (("notice_title", title), ("notice_text", text)):
+            label = QLabel()
+            label.setObjectName(name)
+            label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setWordWrap(True)
+            label.setFixedWidth(self.TEXT_WIDTH)
+            label.setText(body)
+            layout.addWidget(label)
+        title_label = self.findChild(QLabel, "notice_title")
+        font = title_label.font()
+        font.setBold(True)
+        font.setPointSizeF(max(font.pointSizeF(), 9.0) + 2.0)
+        title_label.setFont(font)
+
+        buttons = QDialogButtonBox()
+        self.details_button = buttons.addButton(tr("詳しく見る"), QDialogButtonBox.ButtonRole.AcceptRole)
+        self.close_button = buttons.addButton(tr("閉じる"), QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        # 打鍵の途中に出ても、ブラウザーを開かないように
+        self.details_button.setAutoDefault(False)
+        self.close_button.setDefault(True)
+        self.close_button.setFocus()
+        layout.addWidget(buttons)
+
+    def _fitted_pixmap(self, image):
+        ratio = self.devicePixelRatioF()
+        box = self.IMAGE_SIZE * ratio
+        if image.width() > box.width() or image.height() > box.height():
+            image = image.scaled(box, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        pixmap = QPixmap.fromImage(image)
+        pixmap.setDevicePixelRatio(ratio)
+        return pixmap
 
 
 class PluginUpdatesDialog(QDialog):

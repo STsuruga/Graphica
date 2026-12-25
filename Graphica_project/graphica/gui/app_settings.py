@@ -97,6 +97,10 @@ LAST_DIALOG_DIRS = Setting("last_dialog_dirs_json", "", str)
 LAST_FIGURE_FORMAT = Setting("last_figure_format", "", str)
 # プラグインの更新を最後に調べた日(起動時の確認は1日1回)
 PLUGIN_UPDATE_LAST_CHECK = Setting("plugin_update_last_check", "", str)
+# 起動時に、配布元からのお知らせを読みに行って出すか
+STARTUP_NOTICES = Setting("startup_notices", True, bool, export_as=bool)
+# 見たお知らせの id の JSON 配列。この PC で見たかどうかなので書き出さない
+SEEN_NOTICE_IDS = Setting("seen_notice_ids_json", "", str)
 POINT_LABEL_MAX_POINTS = Setting("point_label_max_points", DEFAULT_POINT_LABEL_MAX_POINTS, int, export_as=int)
 SNAP_TO_GRID_ENABLED = Setting("snap_to_grid_enabled", DEFAULT_SNAP_TO_GRID_ENABLED, bool, export_as=bool)
 SNAP_GRID_INTERVAL_PX = Setting("snap_grid_interval_px", DEFAULT_SNAP_GRID_INTERVAL_PX, int, export_as=int)
@@ -139,7 +143,7 @@ EXPORTED_SETTINGS: tuple[Setting, ...] = (
     LANGUAGE, DARK_MODE, AUTOSAVE_INTERVAL_MIN, POINT_LABEL_MAX_POINTS, SNAP_TO_GRID_ENABLED, SNAP_GRID_INTERVAL_PX,
     CUSTOM_COLOR_PALETTES, ACTIVE_COLOR_PALETTE, QUICK_ACCESS_PINNED_ACTIONS, DISABLED_PLUGINS,
     PLUGIN_RAIL_PINS,
-    WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS, PAGE_MARGIN_PRESETS,
+    WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS, STARTUP_NOTICES, PAGE_MARGIN_PRESETS,
 )
 
 

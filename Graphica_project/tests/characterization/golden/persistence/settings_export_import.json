@@ -21,6 +21,7 @@
    "theme_color": "#0F4C5C",
    "ui_mode": "",
    "ui_animations": true,
+   "startup_notices": true,
    "page_margins_json": ""
   }
  },

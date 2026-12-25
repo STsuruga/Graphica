@@ -5517,6 +5517,14 @@
            ]
           },
           {
+           "class": "QCheckBox",
+           "text": "起動時にお知らせを表示する",
+           "checked": true,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
+          },
+          {
            "class": "QGroupBox",
            "title": "ファイルの関連付け",
            "visible": true,
@@ -6327,6 +6335,50 @@
       {
        "class": "QPushButton",
        "text": "Cancel",
+       "visible": true,
+       "enabled": true
+      }
+     ]
+    }
+   ]
+  },
+  "modals": []
+ },
+ "NoticeDialog": {
+  "tree": {
+   "class": "NoticeDialog",
+   "window_title": "お知らせ",
+   "visible": false,
+   "enabled": true,
+   "children": [
+    {
+     "class": "QLabel",
+     "name": "notice_title",
+     "text": "見本のお知らせ",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QLabel",
+     "name": "notice_text",
+     "text": "1行目\n2行目",
+     "visible": true,
+     "enabled": true
+    },
+    {
+     "class": "QDialogButtonBox",
+     "visible": true,
+     "enabled": true,
+     "children": [
+      {
+       "class": "QPushButton",
+       "text": "詳しく見る",
+       "visible": true,
+       "enabled": true
+      },
+      {
+       "class": "QPushButton",
+       "text": "閉じる",
        "visible": true,
        "enabled": true
       }

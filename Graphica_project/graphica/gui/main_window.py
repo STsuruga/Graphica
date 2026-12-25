@@ -102,6 +102,7 @@ from PySide6.QtWidgets import QMessageBox  # noqa: F401
 from graphica.core.app_paths import get_app_data_dir  # noqa: F401
 from graphica.gui import project_files
 from graphica.gui import plugin_update_flow
+from graphica.gui import startup_notice_flow
 from graphica.gui.data_import_flow import (  # noqa: F401
     SUPPORTED_DATA_FILE_EXTENSIONS, find_unevaluated_formula_cells)
 from graphica.gui.project_files import (  # noqa: F401
@@ -295,6 +296,9 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # 以降に作るメニューやボタンの tr() に効くので、画面を組み立てる前に
         set_language(app_settings.LANGUAGE.read(self.settings))
 
+        # 初回の案内(_check_first_launch)が印を付ける前に見ておく
+        self._is_first_launch = not app_settings.HAS_SHOWN_WELCOME.read(self.settings)
+
         # 起動時に False にし、正常に閉じたときだけ closeEvent で True に戻す。次の起動で False なら異常終了とみなし、
         # オートセーブからの復元を勧める。アプリ全体で1つの値なので、2つ目以降のタブは触らない
         if self._run_startup_checks:
@@ -322,6 +326,9 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self._update_check_task_runner = None
         self._update_download_runner = None
         self._plugin_update_runner = None
+        self._notice_task_runner = None
+        # この起動で、Graphica かプラグインの新しい版の知らせを出したか(出した回は、お知らせを出さない)
+        self._update_notice_shown = False
         # 閉じ始めたか。起動時の確認のタイマーは、閉じたあとアプリが終わるまでの間にも届く
         self._closing = False
         # 複数ファイルをまとめて読み込むときの待ち行列と進捗
@@ -588,6 +595,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
             QTimer.singleShot(1500, self, self._start_startup_update_check)
             # プラグインの新しい版の確認は1日1回(入れたプラグインが無ければ通信しない)
             QTimer.singleShot(3000, self, lambda: plugin_update_flow.start_startup_check(self))
+            QTimer.singleShot(startup_notice_flow.START_DELAY_MS, self,
+                              lambda: startup_notice_flow.start_startup_check(self))
 
         # 項目の間の余白を広げる。フォームが全部できた最後に
         apply_form_spacing(self)
@@ -649,6 +658,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
             self._update_download_runner = None
 
         plugin_update_flow.stop(self)
+        startup_notice_flow.stop(self)
 
         if self._run_startup_checks:
             app_settings.CLEAN_EXIT.write(self.settings, True)
