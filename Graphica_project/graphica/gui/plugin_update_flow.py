@@ -14,6 +14,7 @@ from graphica.core.plugin_install import PluginInstallError, install_plugin_zip
 from graphica.core.plugin_manifest import PluginManifestError
 from graphica.core.plugin_updates import check_plugin_updates, check_update_zip
 from graphica.gui import app_settings, notify
+from graphica.gui.shell.plugin_page import refresh_visible_plugin_pages
 from graphica.gui.task_runner import TaskRunner
 from graphica.gui.updater import download_file, update_download_dir
 
@@ -132,6 +133,7 @@ def apply_updates(app, updates):
 def _on_installed(app, results):
     _finish(app)
     app.statusBar().clearMessage()
+    refresh_visible_plugin_pages()
     done = [update for update, error in results if error is None]
     failed = [(update, error) for update, error in results if error is not None]
     lines = []

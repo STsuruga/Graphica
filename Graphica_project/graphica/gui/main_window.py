@@ -496,6 +496,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
                     "[plugin:%s] パネル '%s' の構築に失敗しました: %s",
                     panel.plugin_name, panel.name, e,
                 )
+                self.plugin_page.add_panel_error(panel.name, e)
                 continue
             widget.setObjectName(f"PluginPanel_{panel.name}")
             self.plugin_page.add_panel(panel.name, widget)

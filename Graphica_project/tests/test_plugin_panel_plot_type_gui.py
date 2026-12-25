@@ -68,11 +68,10 @@ def test_plugin_panel_area_is_only_a_hint_and_every_panel_goes_to_the_plugin_pag
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
 
     assert set(window.plugin_page.panels) == {"Left Panel", "Bottom Panel"}
-    # 2つ以上なら上の欄で選ぶ
-    assert not window.plugin_page.selector.isHidden()
     window.show_plugin_panel("Bottom Panel")
     assert window.left_panel.currentWidget() is window.plugin_page
-    assert window.plugin_page.stack.currentWidget() is window._plugin_panels["Bottom Panel"]
+    assert window.plugin_page.views.currentWidget() is window.plugin_page.panel_view
+    assert window.plugin_page.panel_stack.currentWidget() is window._plugin_panels["Bottom Panel"]
     assert window.activity_rail.current_page() == "plugins"
 
 
@@ -124,8 +123,9 @@ def test_no_panels_registered_leaves_docks_dict_empty(tmp_path, monkeypatch):
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
 
     assert window._plugin_panels == {}
-    # パネルが無いときは、案内を出す
-    assert window.plugin_page.stack.currentWidget() is window.plugin_page.empty
+    # 何も入っていないときは、案内を出す
+    window.plugin_page.refresh()
+    assert window.plugin_page.list_stack.currentWidget() is window.plugin_page.empty
 
 
 # --- register_plot_type() (項目D-2) ---

@@ -433,26 +433,8 @@ class PreferencesDialog(QDialog):
         return self.wheel_zoom_speed_combo.currentData()
 
     def _on_install_plugin(self):
-        from graphica.core.i18n import tr
-        zip_path, _ = dialog_dirs.get_open_file_name(
-            self, dialog_dirs.OTHER, tr("プラグインをインストール"), tr("Zip files (*.zip)")
-        )
-        if not zip_path:
-            return
-
-        from graphica.core.plugin_install import install_plugin_zip, PluginInstallError
-        try:
-            installed_name = install_plugin_zip(zip_path)
-        except PluginInstallError as e:
-            notify.critical(self, tr("インストール失敗"), str(e))
-            return
-
-        notify.information(
-            self, tr("インストール完了"),
-            tr("プラグイン '{name}' をインストールしました。次回起動時に有効になります。").format(
-                name=installed_name
-            ),
-        )
+        from graphica.gui.plugin_install_flow import choose_and_install_zip
+        choose_and_install_zip(self)
 
     def show_page(self, page):
         if page == "ai":

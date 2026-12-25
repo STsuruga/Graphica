@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "c2f0309e7f970559ebb110ce710011363c90cb7eeb710dd61dd5ec69741b8be9",
+  "stylesheet_sha256": "357b958904e8fca0565b63c42892f4f8b8596bd9faa56b341d1aa2a6c2779038",
   "palette": {
    "Window": "#fff1f2f4",
    "WindowText": "#ff191d1f",
@@ -1646,75 +1646,163 @@
                 "enabled": true,
                 "children": [
                  {
-                  "class": "QLabel",
-                  "name": "panel_title",
-                  "text": "Plugins",
-                  "visible": false,
-                  "enabled": true
-                 },
-                 {
-                  "class": "QComboBox",
-                  "name": "plugin_panel_selector",
-                  "items": [],
-                  "current": -1,
-                  "visible": false,
-                  "enabled": true,
-                  "receivers": {
-                   "currentIndexChanged(int)": 1
-                  },
-                  "children": [
-                   {
-                    "class": "QFrame",
-                    "visible": false,
-                    "enabled": true,
-                    "receivers": {
-                     "itemSelected(QModelIndex)": 1,
-                     "resetButton()": 1
-                    },
-                    "children": [
-                     {
-                      "class": "QListView",
-                      "visible": false,
-                      "enabled": true,
-                      "children": [
-                       {
-                        "class": "QWidget",
-                        "name": "qt_scrollarea_viewport",
-                        "visible": false,
-                        "enabled": true
-                       }
-                      ]
-                     }
-                    ]
-                   }
-                  ]
-                 },
-                 {
                   "class": "QStackedWidget",
                   "visible": false,
                   "enabled": true,
                   "children": [
                    {
                     "class": "QWidget",
+                    "name": "side_page",
                     "visible": false,
                     "enabled": true,
                     "children": [
                      {
+                      "class": "QWidget",
+                      "visible": false,
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QPushButton",
+                        "text": "",
+                        "visible": false,
+                        "enabled": true,
+                        "tooltip": "Back to the Plugin List",
+                        "receivers": {
+                         "clicked(bool)": 1,
+                         "clicked()": 1
+                        }
+                       },
+                       {
+                        "class": "ClampedLabel",
+                        "name": "panel_title",
+                        "text": "",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "ClampedLabel",
+                        "name": "plugin_row_note",
+                        "text": "",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
+                     },
+                     {
+                      "class": "QStackedWidget",
+                      "visible": false,
+                      "enabled": true
+                     }
+                    ]
+                   },
+                   {
+                    "class": "QWidget",
+                    "name": "side_page",
+                    "visible": false,
+                    "enabled": true,
+                    "children": [
+                     {
+                      "class": "QWidget",
+                      "visible": false,
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "panel_title",
+                        "text": "Plugins",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QPushButton",
+                        "text": "Add",
+                        "visible": false,
+                        "enabled": true,
+                        "receivers": {
+                         "clicked(bool)": 1,
+                         "clicked()": 1
+                        }
+                       }
+                      ]
+                     },
+                     {
                       "class": "QLabel",
-                      "name": "side_page_note",
-                      "text": "No plugin panels. You can add plugins in Preferences.",
+                      "name": "plugin_restart_notice",
+                      "text": "Restart Graphica to apply the changes.",
                       "visible": false,
                       "enabled": true
                      },
                      {
-                      "class": "QPushButton",
-                      "text": "Open Preferences...",
+                      "class": "QStackedWidget",
                       "visible": false,
                       "enabled": true,
-                      "receivers": {
-                       "clicked(bool)": 1,
-                       "clicked()": 1
-                      }
+                      "children": [
+                       {
+                        "class": "QScrollArea",
+                        "name": "side_page_scroll",
+                        "visible": false,
+                        "enabled": true,
+                        "children": [
+                         {
+                          "class": "QWidget",
+                          "name": "qt_scrollarea_viewport",
+                          "visible": false,
+                          "enabled": true,
+                          "children": [
+                           {
+                            "class": "QWidget",
+                            "name": "side_page_body",
+                            "visible": false,
+                            "enabled": true
+                           }
+                          ]
+                         }
+                        ]
+                       },
+                       {
+                        "class": "QWidget",
+                        "visible": false,
+                        "enabled": true,
+                        "children": [
+                         {
+                          "class": "QLabel",
+                          "name": "side_page_note",
+                          "text": "",
+                          "visible": false,
+                          "enabled": true
+                         },
+                         {
+                          "class": "QPushButton",
+                          "text": "Add",
+                          "visible": false,
+                          "enabled": true,
+                          "receivers": {
+                           "clicked(bool)": 1,
+                           "clicked()": 1
+                          }
+                         }
+                        ]
+                       }
+                      ]
+                     },
+                     {
+                      "class": "QFrame",
+                      "name": "panel_foot",
+                      "visible": false,
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QPushButton",
+                        "name": "side_page_row",
+                        "text": "Check for Updates...",
+                        "visible": false,
+                        "enabled": true,
+                        "receivers": {
+                         "clicked(bool)": 1,
+                         "clicked()": 1
+                        }
+                       }
+                      ]
                      }
                     ]
                    }

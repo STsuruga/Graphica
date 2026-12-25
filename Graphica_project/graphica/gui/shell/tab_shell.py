@@ -5,9 +5,9 @@ from graphica.core.i18n import tr
 from graphica.gui import motion
 from graphica.gui.shell.bottom_panel import build_bottom_panel
 from graphica.gui.shell.dataset_page import LEFT_PANEL_WIDTH, DatasetPage
+from graphica.gui.shell.plugin_page import PluginPage
 from graphica.gui.shell.rail import ActivityRail
 from graphica.gui.shell.settings_popover import toggle_settings_popover
-from graphica.gui.shell.side_pages import PluginPage
 
 
 def build_tab_shell(app):

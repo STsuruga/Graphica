@@ -1,11 +1,10 @@
-"""左パネルの「解析」「注釈」「レイアウト」「プラグイン」のページ。
+"""左パネルの「解析」「注釈」「レイアウト」のページ(「プラグイン」は plugin_page.py)。
 
 まずは今の操作を節ごとのボタンの並びで出す(GUI 刷新の決定 6。中身の作り込みは刷新の後)。押したときの動きは
 メニューやボタンと同じ(同じ QAction か、同じメソッドを呼ぶ)。
 """
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QComboBox, QLabel, QPushButton, QScrollArea, QSizePolicy, QStackedWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from graphica.core.i18n import tr
 from graphica.gui.datasets.operations.processing import PROCESSING_OPERATIONS
@@ -154,73 +153,3 @@ def build_layout_page(app):
 def _open_layout_popover(app):
     """サブプロットの行と列は、グラフのカードのレイアウトのボタンで開くポップアップにある。それを開く。"""
     app.layout_popover.open_below(app.card_layout_button)
-
-
-class PluginPage(QWidget):
-    """プラグインが register_panel で登録したパネル。上で選び、下に1つずつ出す。"""
-
-    def __init__(self, app, parent=None):
-        super().__init__(parent)
-        self.setObjectName("side_page")
-        self.setFixedWidth(LEFT_PANEL_WIDTH)
-        self._app = app
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        heading = QLabel(tr("プラグイン"))
-        heading.setObjectName("panel_title")
-        heading.setFixedHeight(52)
-        heading.setContentsMargins(14, 0, 0, 0)
-        layout.addWidget(heading)
-        self.selector = QComboBox()
-        self.selector.setObjectName("plugin_panel_selector")
-        self.selector.currentIndexChanged.connect(self._on_selected)
-        selector_row = QVBoxLayout()
-        selector_row.setContentsMargins(12, 0, 12, 8)
-        selector_row.addWidget(self.selector)
-        layout.addLayout(selector_row)
-        self.stack = QStackedWidget()
-        layout.addWidget(self.stack, 1)
-
-        self.empty = QWidget()
-        empty_layout = QVBoxLayout(self.empty)
-        empty_layout.setContentsMargins(14, 8, 14, 8)
-        message = QLabel(tr("プラグインのパネルはありません。プラグインは環境設定から追加できます。"))
-        message.setObjectName("side_page_note")
-        message.setWordWrap(True)
-        manage = QPushButton(tr("環境設定を開く..."))
-        manage.clicked.connect(lambda _checked=False: app._on_show_preferences())
-        empty_layout.addWidget(message)
-        empty_layout.addWidget(manage, 0, Qt.AlignmentFlag.AlignLeft)
-        empty_layout.addStretch(1)
-        self.stack.addWidget(self.empty)
-        self.panels = {}
-        self._refresh_selector()
-
-    def add_panel(self, name, widget):
-        self.panels[name] = widget
-        self.stack.addWidget(widget)
-        self.selector.addItem(name)
-        self._refresh_selector()
-
-    def show_panel(self, name):
-        index = self.selector.findText(name)
-        if index >= 0:
-            self.selector.setCurrentIndex(index)
-
-    def _refresh_selector(self):
-        # 1つだけなら選ぶ欄は要らない
-        self.selector.setVisible(len(self.panels) > 1)
-        if not self.panels:
-            self.stack.setCurrentWidget(self.empty)
-        elif self.selector.currentIndex() < 0:
-            self.selector.setCurrentIndex(0)
-        else:
-            self._on_selected(self.selector.currentIndex())
-
-    def _on_selected(self, index):
-        if index < 0:
-            return
-        widget = self.panels.get(self.selector.itemText(index))
-        if widget is not None:
-            self.stack.setCurrentWidget(widget)
