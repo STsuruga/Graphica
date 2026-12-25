@@ -8,6 +8,7 @@ from matplotlib.figure import Figure
 
 from graphica.core.axis_settings import axis_setting
 from graphica.gui.app_settings import DEFAULT_POINT_LABEL_MAX_POINTS
+from graphica.gui.matplotlib_fixes import ignore_embedded_bitmaps
 from graphica.gui.rendering import annotations, appearance, data_1d, data_2d, thinning
 # 描画の定数と補助は rendering/common.py にある。テストとほかのモジュールがここから読むので同じ名前で出す
 from graphica.gui.rendering.common import (  # noqa: F401
@@ -24,6 +25,9 @@ from graphica.gui.rendering.common import (  # noqa: F401
     LIGHT_LEGEND_EDGECOLOR, DARK_GRID_COLOR, LIGHT_GRID_COLOR)
 
 logger = logging.getLogger(__name__)
+
+# プロセス全体に効く(ミニマップ・数式の見本・レポート・プラグインの図も)。どの図を描くより先に済ませる
+ignore_embedded_bitmaps()
 
 
 class _CanvasDrawingMixin:
