@@ -577,7 +577,7 @@ def register(api):
 | `add_dataset(dataset, description=None)` | データセットを追加(Undo 可) |
 | `set_dataset_properties(dataset, values, description=None)` | 属性をまとめて変更して再描画(Undo 可)。例: `{"color": "#1f77b4", "linewidth": 2.0}`。`Dataset` に無い属性名は `AttributeError` |
 | `undo_group(description)` | `with ctx.undo_group("配色を適用"):` の中で行った `add_dataset` / `set_dataset_properties` / `set_x_axis_inverted` を Undo 1回分にまとめる(2.1)。何も変えなければ積まない。入れ子は外側にまとまる。中で足したデータセットのグラフの描き直しは、抜けるとき(と、その Undo / Redo のとき)の1回にまとまる |
-| `set_x_axis_inverted(inverted, subplot=0, description=None)` | X 軸を右ほど小さい向き(`True`)か大きい向き(`False`)にする(2.4、Undo 可)。すでにその向きなら何もしない。無いサブプロットは `ValueError`。化学シフトや波数のデータを足すときは、`undo_group` の中で `add_dataset` と一緒に呼ぶ |
+| `set_x_axis_inverted(inverted, subplot=0, description=None)` | X 軸を右ほど小さい向き(`True`)か大きい向き(`False`)にする(2.4、Undo 可)。すでにその向きなら何もしない。X 軸を共有しているときは、全部のサブプロットの向きが変わる。無いサブプロットは `ValueError`。化学シフトや波数のデータを足すときは、`undo_group` の中で `add_dataset` と一緒に呼ぶ |
 | `redraw()` | グラフを描き直す |
 | `on_datasets_changed(callback)` | 追加・削除・変更・読み込みのあとに `callback()`。描き直しのたびに呼ばれるので軽くする |
 | `on_selection_changed(callback)` | 選択が変わったら `callback(current_dataset)` |

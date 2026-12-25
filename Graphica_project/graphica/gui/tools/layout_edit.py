@@ -52,7 +52,7 @@ class LayoutEditTool:
             # 自由配置で増減した分を行数×列数に合わせないと、入りきらないサブプロットのデータがどこにも描かれない
             taken = self._app.panels['axis_settings'].refit_to_grid()
 
-        self._app.subplot_layout.record(before, "自由配置の切り替え", taken)
+        self._app.panels['axis_settings'].record_layout(before, "自由配置の切り替え", taken)
         self._app._update_plot()
 
     def show_layout_mode(self, checked):

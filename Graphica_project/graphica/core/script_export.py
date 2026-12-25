@@ -246,8 +246,8 @@ def _emit_2d_dataset_plot_call(lines: list[str], ax_var: str, mesh_var: str, ds:
 
 
 def _emit_range_and_direction(lines: list[str], ax_var: str, settings: dict[str, Any], axis_key: str,
-                              is_category_x: bool = False) -> None:
-    """画面と同じ判定(manual_axis_range / axis_inverted)で範囲と向きを書く。"""
+                              is_category_x: bool = False, shared: bool = False) -> None:
+    """画面と同じ判定(manual_axis_range / axis_inverted)で範囲と向きを書く。shared はサブプロットで共有する軸。"""
     which = 'x' if axis_key == 'x' else 'y'
     manual = manual_axis_range(settings, axis_key)
     if (which == 'x' and is_category_x) or axis_setting(settings, f'{axis_key}_autoscale'):
@@ -256,7 +256,10 @@ def _emit_range_and_direction(lines: list[str], ax_var: str, settings: dict[str,
             lines.append(f"{ax_var}.set_ymargin({Y_AUTOSCALE_MARGIN!r})")
     elif manual is not None:
         lines.append(f"{ax_var}.set_{which}lim({manual[0]!r}, {manual[1]!r})")
-    if axis_inverted(settings, axis_key):
+    if shared:
+        # invert_xaxis() は今の向きを逆にするので、共有した軸に2回書くと元に戻る
+        lines.append(f"{ax_var}.{which}axis.set_inverted({axis_inverted(settings, axis_key)!r})")
+    elif axis_inverted(settings, axis_key):
         lines.append(f"{ax_var}.invert_{which}axis()")
 
 
@@ -299,7 +302,7 @@ def _emit_legend(lines: list[str], ax_var: str, settings: dict[str, Any], second
 
 
 def _emit_appearance_calls(lines: list[str], ax_var: str, settings: dict[str, Any], mesh_var: str | None = None,
-                           is_category_x: bool = False) -> None:
+                           is_category_x: bool = False, shared_axes: tuple[str, ...] = ()) -> None:
     if axis_setting(settings, 'title'):
         lines.append(f"{ax_var}.set_title({settings['title']!r})")
     if axis_setting(settings, 'x_label') and axis_setting(settings, 'x_label_visible'):
@@ -310,8 +313,8 @@ def _emit_appearance_calls(lines: list[str], ax_var: str, settings: dict[str, An
         lines.append(f"{ax_var}.set_xscale('log')")
     if axis_setting(settings, 'y_log'):
         lines.append(f"{ax_var}.set_yscale('log')")
-    _emit_range_and_direction(lines, ax_var, settings, 'x', is_category_x)
-    _emit_range_and_direction(lines, ax_var, settings, 'y')
+    _emit_range_and_direction(lines, ax_var, settings, 'x', is_category_x, shared='x' in shared_axes)
+    _emit_range_and_direction(lines, ax_var, settings, 'y', shared='y' in shared_axes)
     if axis_setting(settings, 'grid_visible'):
         lines.append(f"{ax_var}.grid(True)")
 
@@ -422,7 +425,8 @@ def generate_python_script(project: "ProjectModel", view_limits: dict[int, dict[
 
     for i, settings in enumerate(all_plot_settings[:subplot_count]):
         secondary_var = f'ax{i}_secondary' if i in secondary_axis_indices else None
-        _emit_appearance_calls(lines, f'axes[{i}]', settings, mesh_var_by_axis.get(i), x_kinds[i] == 'category')
+        _emit_appearance_calls(lines, f'axes[{i}]', settings, mesh_var_by_axis.get(i), x_kinds[i] == 'category',
+                               project.shared_axes())
         if secondary_var:
             if x_kinds[i] == 'category' or axis_setting(settings, 'x_autoscale'):
                 # X は2つの軸で共通なので、余白を片方だけ 0 にしても残る

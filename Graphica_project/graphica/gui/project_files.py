@@ -320,6 +320,8 @@ def load_project_from_path(app, filepath, add_to_recent=True):
         app.subplot_layout.forget_kept()
 
         show_layout_of_the_project(app)
+        if app.project.match_shared_directions():
+            app._apply_settings_to_ui_controls(app.project.all_plot_settings[app.project.active_axis_index])
 
         # 前の文書へのコマンドは datasets をリストごと差し戻すので、残すと
         # Undo 1回で読み込んだ内容が前の文書に置き換わる。

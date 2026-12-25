@@ -73,7 +73,7 @@ class PluginContext:
                 ctx.add_dataset(spectrum)
                 ctx.set_x_axis_inverted(True)
 
-        すでにその向きなら何もしない。
+        すでにその向きなら何もしない。X 軸を共有しているときは、全部のサブプロットの向きが変わる。
 
         Args:
             inverted (bool): True なら右ほど小さい。
