@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from graphica.core.atomic_write import write_text_atomically
 from graphica.core.axis_settings import axis_inverted, axis_setting
 from graphica.core.dataset import Dataset
-from graphica.core.json_utils import GraphicaJSONEncoder
+from graphica.core.json_utils import GraphicaJSONEncoder, to_plain_json
 
 logger = logging.getLogger(__name__)
 
@@ -188,11 +188,25 @@ class ProjectModel(QObject):
         text = json.dumps(payload, cls=GraphicaJSONEncoder, sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
-    def _json_payload(self):
-        """.graphica に書き出す辞書(保存と content_fingerprint で共有)。"""
+    def snapshot(self):
+        """今の中身の、何も共有しない写し(load_snapshot に渡す)。
+
+        保存して開き直すのと同じ変換を通す。データの表だけは、大きいと JSON にするのに何十秒もかかるので、そのまま写す。
+        """
+        payload = self._json_payload(dataset_to_dict=Dataset._settings_to_dict)
+        return to_plain_json(payload), [ds.df.copy() for ds in self.datasets]
+
+    def load_snapshot(self, snapshot):
+        """snapshot() の中身にする。ファイルとは対応しない。"""
+        data, tables = snapshot
+        self._load_project_data(data, tables)
+        self.current_filepath = ""
+
+    def _json_payload(self, dataset_to_dict=Dataset.to_dict):
+        """.graphica に書き出す辞書(保存・snapshot・content_fingerprint で共有)。"""
         payload = {
             'format_version': CURRENT_FORMAT_VERSION,
-            'datasets': [ds.to_dict() for ds in self.datasets],
+            'datasets': [dataset_to_dict(ds) for ds in self.datasets],
             'dataset_group_tree': self._tree_to_json(self.dataset_group_tree),
             'all_plot_settings': self.all_plot_settings,
             'active_axis_index': self.active_axis_index,
@@ -216,10 +230,14 @@ class ProjectModel(QObject):
     def _load_project_json(self, filepath):
         with open(filepath, 'r', encoding='utf-8') as f:
             data = json.load(f)
+        self._load_project_data(_migrate_project_data(data))
 
-        data = _migrate_project_data(data)
-
+    def _load_project_data(self, data, tables=None):
+        """data は _json_payload() の形。tables があれば、データセットの表は data でなくそこから取る。"""
         self.datasets = [Dataset.from_dict(d) for d in data.get('datasets', [])]
+        if tables is not None:
+            for ds, table in zip(self.datasets, tables, strict=True):
+                ds.df = table
         dataset_map = {}
         for ds in self.datasets:
             dataset_map.setdefault(ds.dataset_id, []).append(ds)

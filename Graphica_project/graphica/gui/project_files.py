@@ -145,7 +145,7 @@ def document_title(app):
         return os.path.basename(app._current_project_path)
     if app._restored_unsaved:
         return tr("無題のプロジェクト(復元)")
-    return tr("無題のプロジェクト")
+    return app._unsaved_title or tr("無題のプロジェクト")
 
 
 def has_unsaved_changes(app):
@@ -234,7 +234,11 @@ def manual_save(app):
 
 def manual_save_as(app):
     # 保存したことがあればその場所と名前、まだならデータの隣、どちらも無ければ前回のプロジェクトのフォルダ
-    file_name = os.path.basename(app._current_project_path) if app._current_project_path else ''
+    file_name = ''
+    if app._current_project_path:
+        file_name = os.path.basename(app._current_project_path)
+    elif app._unsaved_title:
+        file_name = app._unsaved_title + PROJECT_FILE_EXTENSION
     filepath, _ = dialog_dirs.get_save_file_name(
         app, dialog_dirs.PROJECT, "名前を付けて保存", file_name, f"Graphica Project (*{PROJECT_FILE_EXTENSION})",
         preferred_dir=dialog_dirs.output_dir(app),
@@ -304,37 +308,57 @@ def show_layout_of_the_project(app):
     app._update_subplot_combos()
 
 
+def _show_replaced_project(app):
+    """app.project の中身を別の文書に入れ替えた後、タブの状態と画面を合わせる(保存先は無しになる)。"""
+    app.document_id = secrets.token_hex(16)
+    # 中身はもう入れ替わっている。この先で失敗したとき前のファイルが保存先に
+    # 残っていると、上書き保存でそのファイルを別の内容で壊してしまう。
+    app._current_project_path = None
+    app._saved_content_fingerprint = None
+    app._restored_unsaved = False
+    app._unsaved_title = None
+
+    app._rebuild_dataset_tree_widget()
+
+    app.subplot_layout.forget_kept()
+
+    show_layout_of_the_project(app)
+    if app.project.match_shared_directions():
+        app._apply_settings_to_ui_controls(app.project.all_plot_settings[app.project.active_axis_index])
+
+    # 前の文書へのコマンドは datasets をリストごと差し戻すので、残すと
+    # Undo 1回で読み込んだ内容が前の文書に置き換わる。
+    app.undo_stack.clear()
+    # マウスで変えた表示範囲は前の文書のもの
+    app.view_navigation.forget_all_views()
+    app._forget_default_style_template()
+    # 描き直しと _remember_saved_content より前に知らせる(後だと、開いたままのプラグインの画面が
+    # 前の文書のデータを新しい文書へ書いてしまう)
+    app._notify_plugins_project_loaded()
+
+    app.property_panel.update_ui_state()
+    app._update_plot()
+
+
+def project_snapshot(app):
+    """保存すると書き出される、今の中身の写し(open_snapshot に渡す)。保存と同じで、入力の途中の欄の値は入らない。"""
+    app._sync_project_from_ui()
+    return app.project.snapshot()
+
+
+def open_snapshot(app, snapshot, title):
+    """別のタブの project_snapshot() を、まだ保存していないプロジェクト title として開く。失敗は呼ぶ側に任せる。"""
+    app.project.load_snapshot(snapshot)
+    _show_replaced_project(app)
+    app._unsaved_title = title
+    app.project_state_changed.emit()
+
+
 def load_project_from_path(app, filepath, add_to_recent=True):
     """add_to_recent=False はオートセーブからの復元。最近使ったファイルに載せず、上書き保存の対象にもしない。"""
     try:
         app.project.load_project(filepath)
-        app.document_id = secrets.token_hex(16)
-        # 中身はもう入れ替わっている。この先で失敗したとき前のファイルが保存先に
-        # 残っていると、上書き保存でそのファイルを別の内容で壊してしまう。
-        app._current_project_path = None
-        app._saved_content_fingerprint = None
-        app._restored_unsaved = False
-
-        app._rebuild_dataset_tree_widget()
-
-        app.subplot_layout.forget_kept()
-
-        show_layout_of_the_project(app)
-        if app.project.match_shared_directions():
-            app._apply_settings_to_ui_controls(app.project.all_plot_settings[app.project.active_axis_index])
-
-        # 前の文書へのコマンドは datasets をリストごと差し戻すので、残すと
-        # Undo 1回で読み込んだ内容が前の文書に置き換わる。
-        app.undo_stack.clear()
-        # マウスで変えた表示範囲は前の文書のもの
-        app.view_navigation.forget_all_views()
-        app._forget_default_style_template()
-        # 描き直しと下の _remember_saved_content より前に知らせる(後だと、開いたままのプラグインの画面が
-        # 前の文書のデータを新しい文書へ書いてしまう)
-        app._notify_plugins_project_loaded()
-
-        app.property_panel.update_ui_state()
-        app._update_plot()
+        _show_replaced_project(app)
 
         app.statusBar().showMessage("プロジェクトを読み込みました", 3000)
         if add_to_recent:

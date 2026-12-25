@@ -3,13 +3,14 @@
 QTabWidget は帯と中身を1つの部品に持つので、帯だけを上部バーへ移せない。今まで QTabWidget で使っていた呼び方
 (addTab・removeTab・widget・indexOf・count・currentIndex・tabText など)はそのまま使える。
 """
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QStackedWidget, QTabBar, QVBoxLayout, QWidget
 
 
 class ProjectTabs(QWidget):
     currentChanged = Signal(int)
     tabCloseRequested = Signal(int)
+    tabMenuRequested = Signal(int, QPoint)  # 右クリックしたタブの番号と、画面上の位置
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -27,6 +28,8 @@ class ProjectTabs(QWidget):
         self._bar.currentChanged.connect(self._on_bar_current_changed)
         self._bar.tabCloseRequested.connect(self.tabCloseRequested)
         self._bar.tabMoved.connect(self._on_tab_moved)
+        self._bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._bar.customContextMenuRequested.connect(self._on_bar_menu_requested)
 
     def tabBar(self):
         return self._bar
@@ -42,10 +45,18 @@ class ProjectTabs(QWidget):
         self._stack.insertWidget(to_index, widget)
         self._stack.setCurrentIndex(self._bar.currentIndex())
 
+    def _on_bar_menu_requested(self, pos):
+        index = self._bar.tabAt(pos)
+        if index != -1:
+            self.tabMenuRequested.emit(index, self._bar.mapToGlobal(pos))
+
     def addTab(self, widget, text):
+        return self.insertTab(self.count(), widget, text)
+
+    def insertTab(self, index, widget, text):
         # 先に中身を足す(帯に足した時点で currentChanged が出て、その先が中身を引く)
-        self._stack.addWidget(widget)
-        return self._bar.addTab(text)
+        index = self._stack.insertWidget(index, widget)
+        return self._bar.insertTab(index, text)
 
     def removeTab(self, index):
         if not 0 <= index < self._stack.count():

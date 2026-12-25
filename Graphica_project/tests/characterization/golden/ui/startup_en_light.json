@@ -802,6 +802,7 @@
         "enabled": true,
         "receivers": {
          "currentChanged(int)": 1,
+         "customContextMenuRequested(QPoint)": 1,
          "tabCloseRequested(int)": 1,
          "tabMoved(int,int)": 1
         },
@@ -1024,7 +1025,8 @@
       "enabled": true,
       "receivers": {
        "currentChanged(int)": 2,
-       "tabCloseRequested(int)": 1
+       "tabCloseRequested(int)": 1,
+       "tabMenuRequested(int,QPoint)": 1
       },
       "children": [
        {
