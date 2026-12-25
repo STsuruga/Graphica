@@ -106,6 +106,10 @@ Trusted Publishing で公開するので、PyPI 側に「この GitHub のワー
 
 - [ ] ダウンロードして実際に起動できることを、可能なら Windows/macOS 両方で確認。
 - [ ] `docs/dev/CURRENT_STATE.md` の「現在地」をリリース済みの状態に更新。
+- [ ] wiki を新しい版に合わせる(push の前にユーザーに見せる): Home と `_Footer` の版の番号、「19-前の版から変わったこと」、
+      「直した不具合のことを書いた文」(v2.10.0 では 06 の「画像の右上にある名前と行数は…」)。
+      v2.10.0 の次の版では、下のパネルの右上の名前と行数が出るようになる(#254)ので、下のパネルが写った wiki の画像も撮り直す:
+      `main_window`・`01_screen_layout`・`03_main_with_folder`・`05_subplots`・`07_baseline_result`・`08_fit_result_window`・`09_peak_result_window`。
 
 ---
 
