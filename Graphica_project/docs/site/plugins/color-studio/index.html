@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>カラースタジオ | グラデーションと配色パレットを作る Graphica のプラグイン</title>
+<meta name="description" content="グラデーションや配色パレットを作り、Graphica のデータセットの色や配色パレットとして使える、無料のプラグインです。">
+<link rel="canonical" href="https://stsuruga.github.io/Graphica/plugins/color-studio/">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../../images/icon-180.png">
+<meta name="theme-color" content="#0f4c5c">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Graphica">
+<meta property="og:title" content="カラースタジオ | Graphica のプラグイン">
+<meta property="og:description" content="グラデーションや配色パレットを作り、Graphica のデータセットの色や配色パレットとして使える、無料のプラグインです。">
+<meta property="og:url" content="https://stsuruga.github.io/Graphica/plugins/color-studio/">
+<meta property="og:image" content="https://stsuruga.github.io/Graphica/plugins/color-studio/main.png">
+<meta property="og:image:width" content="2000">
+<meta property="og:image:height" content="965">
+<meta property="og:image:alt" content="グラデーションの画面。3つの色の点から、等間隔に6色を抜き出している">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "カラースタジオ(Graphica のプラグイン)",
+  "description": "グラデーションや配色パレットを作り、Graphica のデータセットの色や配色パレットとして使える、無料のプラグインです。",
+  "url": "https://stsuruga.github.io/Graphica/plugins/color-studio/",
+  "applicationCategory": "ScientificApplication",
+  "operatingSystem": "Windows",
+  "downloadUrl": "https://github.com/STsuruga/graphica-plugin-color-studio/releases/latest",
+  "screenshot": "https://stsuruga.github.io/Graphica/plugins/color-studio/main.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "inLanguage": "ja",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "JPY"
+  },
+  "isPartOf": {
+    "@type": "SoftwareApplication",
+    "name": "Graphica",
+    "url": "https://stsuruga.github.io/Graphica/"
+  }
+}
+</script>
+
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="logo" href="../../"><img src="../../images/icon-64.png" alt="" width="28" height="28">Graphica</a>
+    <nav class="top" aria-label="ページ内の移動">
+      <a href="#features">できること</a>
+      <a href="#usage">使い方</a>
+      <a href="#notes">注意</a>
+      <a href="#install">入れ方</a>
+      <a href="../../#plugins">プラグイン一覧</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap crumbs"><a href="../../">Graphica</a> › <a href="../../#plugins">プラグイン</a> › カラースタジオ</div>
+  <div class="hero plugin-hero">
+    <div class="wrap">
+      <h1>カラースタジオ</h1>
+      <p class="lead">グラデーションや配色パレットを作り、重ねて描いたデータにまとめて色を付けます。温度や濃度の順に並んだデータの色分けに使えます。</p>
+      <div class="badges"><span class="badge">Graphica v2.6.0 以降</span><span class="badge">無料(MIT License)</span></div>
+      <div class="cta">
+        <a class="btn primary big" data-plugin="color-studio" data-eager href="https://github.com/STsuruga/graphica-plugin-color-studio/releases/latest">最新版をダウンロード</a>
+      </div>
+      <p class="dl-meta" data-plugin-meta="color-studio" aria-live="polite">最新版の zip は、GitHub のリリースのページにあります。</p>
+      <p class="dl-hint">保存した zip は、展開しないでそのまま使います。<a href="#install">入れ方</a></p>
+      <div class="shot">
+        <img src="main.png" width="2000" height="965" alt="グラデーションの画面。3つの色の点から、等間隔に6色を抜き出している">
+      </div>
+    </div>
+  </div>
+
+  <section class="soft" id="facts">
+    <div class="wrap">
+      <h2>自分の作業に使えるか</h2>
+      <p class="sub">対応しているものと、できないことです。</p>
+      <div class="table-wrap">
+        <table class="facts">
+          <tr><th scope="row">作れるもの</th><td>2色以上からのグラデーション(等間隔に好きな数の色)と、3〜10色の配色パレット</td></tr>
+          <tr><th scope="row">使い道</th><td>選択中のデータセットに色を付ける、Graphica の配色パレットや登録色にする、HEX の値をコピーする</td></tr>
+          <tr><th scope="row">必要な Graphica</th><td>v2.6.0 以降(それより前の v2.x では <a href="https://github.com/STsuruga/graphica-plugin-color-studio/releases/tag/v1.0.0">v1.0.0</a> を使ってください)</td></tr>
+          <tr><th scope="row">動作を確かめた環境</th><td>Windows(macOS では確認していません)</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>できること</h2>
+      <p class="sub">画面とグラフは、説明用に合成したデータです。画像を押すと、大きく表示します。</p>
+      <div class="step full">
+        <div class="text">
+          <span class="label">グラデーション</span>
+          <h3>条件の順番が、色で分かるようにする</h3>
+          <ul>
+            <li>2色以上を置いて、端から端まで等間隔に色を抜き出します。</li>
+            <li>間の色の作り方は、OKLab・OKLCH・RGB・HSV から選べます。</li>
+            <li>「選択中のデータセットに適用」で、表示の順に色が付きます。</li>
+          </ul>
+        </div>
+        <div class="pair">
+          <figure><a href="graph-before.png"><img src="graph-before.png" width="1181" height="850" alt="6本のスペクトルが同じ色で重なったグラフ" loading="lazy"></a><figcaption>適用する前</figcaption></figure>
+          <figure><a href="graph-after.png"><img src="graph-after.png" width="1181" height="850" alt="6本のスペクトルが緑から黄色のグラデーションで色分けされたグラフ" loading="lazy"></a><figcaption>6色のグラデーションを適用した後</figcaption></figure>
+        </div>
+      </div>
+      <div class="step">
+        <div class="text">
+          <span class="label">配色パレット</span>
+          <h3>基準の色・画像・カラーホイールから作る</h3>
+          <ul>
+            <li>類似色、補色、トライアドなどのルールから選びます。</li>
+            <li>カラーホイールの点をドラッグして調整できます。</li>
+            <li>画像から色を取り出すこともできます。</li>
+          </ul>
+        </div>
+        <a class="pic" href="palette.png"><img src="palette.png" width="2000" height="1440" alt="配色パレットの画面。カラーホイールの上にトライアドの5色が並ぶ" loading="lazy"></a>
+      </div>
+      <div class="step full">
+        <div class="text">
+          <span class="label">ライブラリ</span>
+          <h3>作った配色を残して、使い回す</h3>
+          <ul>
+            <li>名前を付けて保存します。JSON ファイルに書き出して、ほかの人に渡せます。</li>
+            <li>登録色(「名前 → 1色」)にすると、同じ試料にいつも同じ色を使えます。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="soft" id="usage">
+    <div class="wrap">
+      <h2>使い方の流れ</h2>
+      <ol class="flow">
+        <li>色を付けるデータセットを、Graphica で選んでおきます。</li>
+        <li><strong>≡ ▸ プラグイン ▸ カラースタジオを開く...</strong> でウィンドウを開きます。</li>
+        <li>「グラデーション」か「配色パレット」で色を作ります。</li>
+        <li>「選択中のデータセットに適用」を押します。後で使うなら「ライブラリに保存...」を押します。</li>
+      </ol>
+      <p>くわしい操作は <a href="https://github.com/STsuruga/Graphica/wiki/17-プラグイン一覧#カラースタジオ">使い方(Wiki)</a> にあります。</p>
+    </div>
+  </section>
+
+  <section id="notes">
+    <div class="wrap">
+      <h2>知っておくこと</h2>
+      <ul class="notes">
+        <li>「選択中のデータセットに適用」を元に戻すとき(Ctrl+Z)は、データセット1件ずつ戻ります。</li>
+        <li>登録した配色パレットは、Graphica の「パレット管理」で選ぶと「自動配色」で使えます。パレット管理を開いたままのときは、開き直すと一覧に出ます。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="soft" id="install">
+    <div class="wrap">
+      <h2>入れ方と更新</h2>
+      <ol class="flow">
+        <li>上の「最新版をダウンロード」で、zip を保存します。展開はしません。</li>
+        <li>Graphica の左下の <strong>⚙</strong> から「環境設定...」を開き、「プラグイン」タブの「プラグインをインストール...」で zip を選びます。</li>
+        <li>Graphica を再起動します。</li>
+      </ol>
+      <p>Graphica をまだ入れていない場合は、先に <a href="../../#download">Graphica をダウンロード</a>してください(無料)。</p>
+      <div class="note"><strong>macOS の Safari で保存するとき</strong><br>zip が自動で展開されて、フォルダになることがあります。そのときは、Safari ▸ 設定... ▸ 一般 の「ダウンロード後、“安全な”ファイルを開く」をオフにして、もう一度ダウンロードしてください。</div>
+      <h3 style="margin-top:28px">新しい版に更新する</h3>
+      <p>Graphica が1日1回、起動したときに新しい版を調べて知らせます。<strong>≡ ▸ ヘルプ ▸ プラグインの更新を確認...</strong> でも調べて更新できます。このページから新しい zip を保存し、同じ手順で入れても上書きされます。</p>
+    </div>
+  </section>
+
+  <section id="others">
+    <div class="wrap">
+      <h2>ほかのプラグイン</h2>
+      <ul class="others">
+        <li><a class="btn compact" href="../nmr/">NMR パック</a></li>
+        <li><a class="btn compact" href="../mass-spec/">質量分析 (MS) パック</a></li>
+        <li><a class="btn compact" href="../sheet/">データシート</a></li>
+        <li><a class="btn compact" href="../digitizer/">グラフのデジタイズ</a></li>
+        <li><a class="btn compact" href="../element-constants/">元素・物理定数テーブル</a></li>
+      </ul>
+      <p><a href="../../">Graphica のホームページへ</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/STsuruga/graphica-plugin-color-studio/releases">更新履歴</a>
+      <a href="https://github.com/STsuruga/Graphica/wiki/17-プラグイン一覧#カラースタジオ">使い方(Wiki)</a>
+      <a href="https://github.com/STsuruga/graphica-plugin-color-studio/issues">不具合の報告・要望</a>
+      <a href="https://github.com/STsuruga/graphica-plugin-color-studio">ソースコード</a>
+      <a href="../../">Graphica</a>
+    </div>
+    <p>カラースタジオは MIT License のオープンソースソフトウェアです。</p>
+  </div>
+</footer>
+
+<script src="../download.js" defer></script>
+</body>
+</html>
