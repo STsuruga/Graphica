@@ -63,6 +63,8 @@
  ],
  "settings_after_start": {
   "clean_exit": false,
-  "has_shown_welcome": true
+  "has_shown_welcome": true,
+  "plugin_rail_first_pins_done": true,
+  "plugin_rail_pins_json": "{\"example_plugin\": true}"
  }
 }

@@ -62,11 +62,9 @@ def make_tab(tmp_path, monkeypatch, keep_fit_functions):  # noqa: F811
     monkeypatch.setattr(plugin_api_module, "_singleton_api", None)
     monkeypatch.setattr(plugin_api_module, "_singleton_manager", None)
     monkeypatch.setattr(main_window_module, "plugin_search_paths", lambda: [str(root)])
-    # 最初の起動で1回だけ全部を帯に出すのは、済んだことにする(確かめるテストは印を外す)
-    app_settings.PLUGIN_RAIL_FIRST_PINS_DONE.write(app_settings.open_settings(), True)
 
-    def make():
-        tab = PlotterApp(run_startup_checks=False, tab_id=2)
+    def make(first_tab=False):
+        tab = PlotterApp(run_startup_checks=first_tab, tab_id=None if first_tab else 2)
         tab.show()
         tab.activity_rail.select_page("plugins")
         QApplication.processEvents()
@@ -598,13 +596,18 @@ def test_a_low_window_hides_the_pins_that_do_not_fit(make_tab):
 @pytest.fixture
 def restart(make_tab, monkeypatch):
     """前の版の設定(印も固定の設定も無い)から始め、呼ぶたびに起動し直したタブを返す。"""
-    app_settings.open_settings().remove(app_settings.PLUGIN_RAIL_FIRST_PINS_DONE.key)
+    from graphica.gui import plugin_update_flow
+
+    # 最初のタブだけが行う復元の確認・案内・更新の確認は、ここでは要らない
+    for name in ("_check_autosave_recovery", "_check_first_launch", "_start_startup_update_check"):
+        monkeypatch.setattr(PlotterApp, name, lambda self: None)
+    monkeypatch.setattr(plugin_update_flow, "start_startup_check", lambda app: None)
 
     def run(safe_mode=False):
         monkeypatch.setattr(plugin_api_module, "_singleton_api", None)
         monkeypatch.setattr(plugin_api_module, "_singleton_manager", None)
         monkeypatch.setattr(plugin_api_module, "_safe_mode_enabled", safe_mode)
-        return make_tab()
+        return make_tab(first_tab=True)
     return run
 
 
@@ -621,6 +624,7 @@ def test_the_first_start_pins_every_installed_plugin_once(make_tab, restart):
     app_settings.DISABLED_PLUGINS.write(app_settings.open_settings(), ["off"])
     tab = restart()
     assert sorted(tab.activity_rail.pin_keys()) == ["both", "menu"] and first_pins_done()
+    assert sorted(make_tab().activity_rail.pin_keys()) == ["both", "menu"]  # 2つ目のタブ
 
     # 外したものは戻らず、後から入れたパネルの無いものは出ない(パネルのあるものは今の決まりどおり出る)
     trigger(tab.plugin_page, "menu", "帯から外す")

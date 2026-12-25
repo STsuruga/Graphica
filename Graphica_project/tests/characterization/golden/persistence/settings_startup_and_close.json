@@ -5,6 +5,8 @@
   "dark_mode": false,
   "has_shown_welcome": true,
   "language": "ja",
+  "plugin_rail_first_pins_done": true,
+  "plugin_rail_pins_json": "{\"example_plugin\": true}",
   "ui_mode": "lite"
  },
  "after_close": {
@@ -15,6 +17,8 @@
   "dock_layout_version": 6,
   "has_shown_welcome": true,
   "language": "ja",
+  "plugin_rail_first_pins_done": true,
+  "plugin_rail_pins_json": "{\"example_plugin\": true}",
   "ui_mode": "lite",
   "window_geometry": {
    "bytes_sha256": "8f9f776e48073b52",

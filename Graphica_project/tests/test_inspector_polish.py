@@ -239,11 +239,14 @@ def test_no_discarded_widget_sits_over_the_screen_before_the_event_loop(main_win
     """
     from PySide6.QtWidgets import QAbstractScrollArea, QSplitter, QStackedWidget, QTabBar, QToolBar, QWidget
 
+    from graphica.gui.shell.rail import ActivityRail
+
     main_window.show()
     tab.inspector.show_page("axes")
     tab.ui.axis_tab_widget.setCurrentIndex(tab.ui.axis_tab_widget.indexOf(tab.ui.tab_3))
     _pump()
-    managed_by_parent = (QAbstractScrollArea, QSplitter, QStackedWidget, QTabBar, QToolBar)
+    # 帯は、固定したプラグインのボタンを入る分だけ自分で並べる(ActivityRail._place_pins)
+    managed_by_parent = (QAbstractScrollArea, QSplitter, QStackedWidget, QTabBar, QToolBar, ActivityRail)
     strays = []
     for widget in main_window.findChildren(QWidget):
         parent = widget.parentWidget()
