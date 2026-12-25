@@ -4806,22 +4806,6 @@
                                               "enabled": true
                                              }
                                             ]
-                                           },
-                                           {
-                                            "class": "QWidget",
-                                            "visible": false,
-                                            "enabled": true,
-                                            "receivers": {
-                                             "doScroll(int)": 1
-                                            }
-                                           },
-                                           {
-                                            "class": "QWidget",
-                                            "visible": false,
-                                            "enabled": true,
-                                            "receivers": {
-                                             "doScroll(int)": 1
-                                            }
                                            }
                                           ]
                                          }
@@ -5693,22 +5677,6 @@
                                               "enabled": true
                                              }
                                             ]
-                                           },
-                                           {
-                                            "class": "QWidget",
-                                            "visible": false,
-                                            "enabled": true,
-                                            "receivers": {
-                                             "doScroll(int)": 1
-                                            }
-                                           },
-                                           {
-                                            "class": "QWidget",
-                                            "visible": false,
-                                            "enabled": true,
-                                            "receivers": {
-                                             "doScroll(int)": 1
-                                            }
                                            }
                                           ]
                                          }
@@ -8530,22 +8498,6 @@
                                         "enabled": false
                                        }
                                       ]
-                                     },
-                                     {
-                                      "class": "QWidget",
-                                      "visible": false,
-                                      "enabled": false,
-                                      "receivers": {
-                                       "doScroll(int)": 1
-                                      }
-                                     },
-                                     {
-                                      "class": "QWidget",
-                                      "visible": false,
-                                      "enabled": false,
-                                      "receivers": {
-                                       "doScroll(int)": 1
-                                      }
                                      }
                                     ]
                                    }
@@ -8874,22 +8826,6 @@
                                           "enabled": false
                                          }
                                         ]
-                                       },
-                                       {
-                                        "class": "QWidget",
-                                        "visible": false,
-                                        "enabled": false,
-                                        "receivers": {
-                                         "doScroll(int)": 1
-                                        }
-                                       },
-                                       {
-                                        "class": "QWidget",
-                                        "visible": false,
-                                        "enabled": false,
-                                        "receivers": {
-                                         "doScroll(int)": 1
-                                        }
                                        }
                                       ]
                                      }
@@ -9073,22 +9009,6 @@
                                         "enabled": false
                                        }
                                       ]
-                                     },
-                                     {
-                                      "class": "QWidget",
-                                      "visible": false,
-                                      "enabled": false,
-                                      "receivers": {
-                                       "doScroll(int)": 1
-                                      }
-                                     },
-                                     {
-                                      "class": "QWidget",
-                                      "visible": false,
-                                      "enabled": false,
-                                      "receivers": {
-                                       "doScroll(int)": 1
-                                      }
                                      }
                                     ]
                                    }
