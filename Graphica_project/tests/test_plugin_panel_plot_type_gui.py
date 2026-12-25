@@ -68,6 +68,9 @@ def test_plugin_panel_area_is_only_a_hint_and_every_panel_goes_to_the_plugin_pag
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
 
     assert set(window.plugin_page.panels) == {"Left Panel", "Bottom Panel"}
+    # 帯から開くと一覧。パネルは自動では選ばず、選んだものだけを出す
+    window.activity_rail.page_button("plugins").click()
+    assert window.plugin_page.views.currentWidget() is window.plugin_page.list_view
     window.show_plugin_panel("Bottom Panel")
     assert window.left_panel.currentWidget() is window.plugin_page
     assert window.plugin_page.views.currentWidget() is window.plugin_page.panel_view

@@ -1114,7 +1114,8 @@
               "visible": true,
               "enabled": true,
               "receivers": {
-               "page_requested(QString)": 1
+               "page_requested(QString)": 1,
+               "page_clicked(QString)": 1
               },
               "children": [
                {

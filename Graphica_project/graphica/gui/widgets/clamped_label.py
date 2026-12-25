@@ -18,6 +18,7 @@ class ClampedLabel(QLabel):
         super().__init__(parent)
         self._full_text = ""
         self._max_lines = max_lines
+        self._tooltip_note = ""
         self.setTextFormat(Qt.TextFormat.PlainText)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -27,6 +28,11 @@ class ClampedLabel(QLabel):
         self._full_text = text or ""
         self._clamp()
         self.updateGeometry()
+
+    def set_tooltip_note(self, text):
+        """省いていなくてもツールチップに出す文。"""
+        self._tooltip_note = text
+        self._clamp()
 
     def text(self):
         return self._full_text
@@ -55,7 +61,8 @@ class ClampedLabel(QLabel):
         shown = "\n".join(lines)
         if shown != super().text():
             super().setText(shown)
-        super().setToolTip(plain_tooltip(self._full_text) if cut else "")
+        super().setToolTip(plain_tooltip("\n".join(
+            text for text in (self._full_text if cut else "", self._tooltip_note) if text)))
 
     def _break_lines(self, width):
         """(折った行, 省いたか)。元の文の改行も残す。"""

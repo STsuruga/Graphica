@@ -5,6 +5,7 @@
 読み込んだときの記録と比べて決める。
 """
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -24,14 +25,17 @@ DISABLED = "disabled"
 NEW = "new"  # 起動した後に入れた(次の起動で初めて読み込む)
 
 _MAX_TEXT_LENGTH = 300
+_TRACKING_NUMBER = re.compile(r"\s*[((]P-\d+[))]\s*$")  # 説明の末尾の、開発用の番号
+_MNEMONIC = re.compile(r"\(&\w\)")  # メニューの文字の「(&O)」
 
 
 @dataclass
 class PluginEntry:
-    """一覧の1行。folder はフォルダ名(登録と設定で使う名前)、name は plugin.json の表示名。"""
+    """一覧の1行。folder はフォルダ名(登録と設定で使う名前)、name は plugin.json の name、title は一覧に出す名前。"""
     folder: str
     name: str
     status: str
+    title: str = ""
     version: str = ""
     description: str = ""
     directory: str | None = None
@@ -78,10 +82,33 @@ def _version_text(manifest: dict[str, Any] | None) -> str:
     return _one_line(version if isinstance(version, str) else "" if version is None else str(version))
 
 
+def _title(entry: PluginEntry, manifest: dict[str, Any] | None, language: str) -> str:
+    """一覧に出す名前。plugin.json の display_name、日本語なら登録したパネルかメニュー項目の名前、name の順。
+
+    name は英語のことが多く、日本語の画面ではどれか分かりにくいため。
+    """
+    names = (manifest or {}).get("display_name")
+    declared = _one_line(names.get(language)) if isinstance(names, dict) else ""
+    if declared:
+        return declared
+    if language == "ja":
+        if entry.panels:
+            registered = _one_line(entry.panels[0].name)
+        elif entry.menu_actions:
+            text = _MNEMONIC.sub("", str(entry.menu_actions[0].text)).replace("&", "")
+            registered = _one_line(text).removesuffix("...").removesuffix("…").rstrip()
+        else:
+            registered = ""
+        if registered:
+            return registered
+    return entry.name
+
+
 def _describe(entry: PluginEntry, manifest: dict[str, Any] | None) -> None:
     entry.name = _one_line((manifest or {}).get("name")) or entry.folder
     entry.version = _version_text(manifest)
-    entry.description = _one_line((manifest or {}).get("description"))
+    description = (manifest or {}).get("description")
+    entry.description = _one_line(_TRACKING_NUMBER.sub("", description) if isinstance(description, str) else "")
     entry.page_url = plugin_page_url(entry.folder, manifest)
     if entry.directory:
         entry.icon_path = manifest_icon_path(entry.directory, manifest)
@@ -128,7 +155,7 @@ def _installed_folders(search_dirs: list[str]) -> dict[str, str]:
 
 
 def build_plugin_catalog(api: GraphicaPluginAPI, records: list[dict[str, Any]] | None, search_dirs: list[str],
-                         disabled_names: set[str]) -> list[PluginEntry]:
+                         disabled_names: set[str], language: str = "ja") -> list[PluginEntry]:
     """一覧の行を、名前の順で返す。
 
     Args:
@@ -136,6 +163,7 @@ def build_plugin_catalog(api: GraphicaPluginAPI, records: list[dict[str, Any]] |
         records: get_loaded_plugin_records() の結果(未読み込みなら None)。
         search_dirs: get_plugin_search_dirs() の結果。起動した後に入れたものを探す。
         disabled_names: 今の設定で無効になっているフォルダ名(次の起動で効く)。
+        language: 名前を選ぶ言語("ja" / "en")。
     """
     entries = []
     seen = set()
@@ -153,6 +181,7 @@ def build_plugin_catalog(api: GraphicaPluginAPI, records: list[dict[str, Any]] |
         _describe(entry, manifest)
         _note_api_version(entry, manifest)
         _collect_registrations(entry, api)
+        entry.title = _title(entry, manifest, language)
         _note_replacement(entry, record)
         entries.append(entry)
     for folder in _registered_plugin_names(api):
@@ -160,14 +189,17 @@ def build_plugin_catalog(api: GraphicaPluginAPI, records: list[dict[str, Any]] |
             seen.add(folder)
             entry = PluginEntry(folder=folder, name=folder, status=LOADED, disabled_next=folder in disabled_names)
             _collect_registrations(entry, api)
+            entry.title = _title(entry, None, language)
             entries.append(entry)
     for folder, path in _installed_folders(search_dirs).items():
         if folder not in seen:
             entry = PluginEntry(folder=folder, name=folder, status=NEW, directory=path,
                                 disabled_next=folder in disabled_names)
-            _describe(entry, read_manifest_loosely(path))
+            manifest = read_manifest_loosely(path)
+            _describe(entry, manifest)
+            entry.title = _title(entry, manifest, language)
             entries.append(entry)
-    return sorted(entries, key=lambda e: (e.name.casefold(), e.folder))
+    return sorted(entries, key=lambda e: (e.title.casefold(), e.folder))
 
 
 def _note_api_version(entry: PluginEntry, manifest: dict[str, Any] | None) -> None:

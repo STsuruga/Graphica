@@ -141,6 +141,37 @@ def test_registration_errors_belong_to_their_plugin(tmp_path):
     assert "同じ名前" in entries["b"].registration_errors[0].message
 
 
+MENU_ONLY = "def register(api):\n    api.register_menu_action('{}', lambda ctx: None)\n"
+
+
+@pytest.mark.parametrize("code, manifest, ja, en", [
+    (EVERYTHING, {}, "パネル 1", "Pack"),
+    (MENU_ONLY.format("図を読む..."), {}, "図を読む", "Pack"),
+    (MENU_ONLY.format("表を開く(&O)…"), {}, "表を開く", "Pack"),
+    (MENU_ONLY.format("..."), {}, "Pack", "Pack"),
+    ("def register(api):\n    pass\n", {}, "Pack", "Pack"),
+    (EVERYTHING, {"display_name": {"ja": "表示名", "en": "Shown"}}, "表示名", "Shown"),
+    (EVERYTHING, {"display_name": {"en": "Shown"}}, "パネル 1", "Shown"),
+    (EVERYTHING, {"display_name": {"ja": 5, "en": " "}}, "パネル 1", "Pack"),
+    (EVERYTHING, {"display_name": "文字だけ"}, "パネル 1", "Pack"),
+])
+def test_the_name_shown_in_each_language(tmp_path, code, manifest, ja, en):
+    write_plugin(tmp_path, "p", code, name="Pack", **manifest)
+    api = GraphicaPluginAPI()
+    records = PluginManager(str(tmp_path)).load_all(api)
+    shown = [build_plugin_catalog(api, records, [str(tmp_path)], set(), language)[0].title for language in ("ja", "en")]
+    assert shown == [ja, en]
+
+
+@pytest.mark.parametrize("text, shown", [
+    ("表を開く(P-116)", "表を開く"), ("Opens tables (P-116) ", "Opens tables"), ("表(P-1)", "表"),
+    ("(P-1) の表", "(P-1) の表"), ("式 (P-T 図)", "式 (P-T 図)"),
+])
+def test_the_tracking_number_is_not_shown(tmp_path, text, shown):
+    write_plugin(tmp_path, "p", description=text)
+    assert catalog(tmp_path)["p"].description == shown
+
+
 # --- icon ---
 
 def test_icon_is_a_picture_inside_the_plugin_folder(tmp_path):

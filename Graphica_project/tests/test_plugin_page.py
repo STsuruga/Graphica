@@ -91,7 +91,10 @@ def test_every_plugin_has_a_row_and_open_runs_the_first_menu_action(make_tab):
     write_plugin(make_tab.root, "processing", PROCESSING, name="Processing")
     tab = make_tab()
     page = tab.plugin_page
-    assert [row.entry.name for row in page.rows] == ["A Panels", "Both", "Passive", "Processing"]
+    assert [row.entry.name for row in page.rows] == ["Both", "Passive", "Processing", "A Panels"]
+    # 日本語の画面では、登録したパネルかメニュー項目の名前を出し、元の名前はツールチップに出す
+    assert [row.name_label.text() for row in page.rows] == ["Both の表", "Passive", "Processing", "こわれたパネル"]
+    assert "Both 1.0" in rows(page)["both"].name_label.toolTip()
     both = rows(page)["both"]
     assert both.open_button.text() == "開く" and both.note_texts()[0] == "説明"
     both.open_button.click()
@@ -158,7 +161,8 @@ def test_the_panel_keeps_its_state_and_says_whose_it_is(make_tab):
     assert any("こわれたパネル" in text and "division by zero" in text for text in row.note_texts())
     row.open_button.click()  # 作れなかった1つ目は飛ばす
     assert page.views.currentWidget() is page.panel_view
-    assert (page.panel_plugin_label.text(), page.panel_name_label.text()) == ("Panel Pack", "表 & 図")
+    assert (page.panel_plugin_label.text(), page.panel_name_label.text()) == ("こわれたパネル", "表 & 図")
+    assert "Panel Pack 1.0" in page.panel_plugin_label.toolTip()
     edit = page.panel_stack.currentWidget()
     assert isinstance(edit, QLineEdit)
     edit.setText("途中の入力")
@@ -167,14 +171,55 @@ def test_the_panel_keeps_its_state_and_says_whose_it_is(make_tab):
     assert page.views.currentWidget() is page.list_view
     trigger(page, "panels", "パネル「もう1つ」を表示")
     assert page.panel_stack.currentWidget() is tab._plugin_panels["もう1つ"]
-    # 帯でほかのページへ行って戻っても、同じパネルのまま
-    tab.activity_rail.select_page("datasets")
-    tab.activity_rail.select_page("plugins")
-    assert page.views.currentWidget() is page.panel_view
     page.show_list()
     tab._on_toggle_dark_mode(True)  # 一覧の行は作り直すが、パネルはそのまま
     tab.show_plugin_panel("表 & 図")
     assert page.panel_stack.currentWidget() is edit and edit.text() == "途中の入力"
+
+
+def test_the_rail_always_starts_from_the_list(make_tab):
+    write_plugin(make_tab.root, "both", MENU_AND_PANEL)
+    tab = make_tab()
+    page, rail = tab.plugin_page, tab.activity_rail
+    # パネルが1つだけでも自動では開かない(起動した直後・新しいタブ)
+    assert page.views.currentWidget() is page.list_view
+    tab.show_plugin_panel("Both の表")
+    edit = page.panel_stack.currentWidget()
+    edit.setText("途中の入力")
+    rail.page_button("datasets").click()
+    rail.page_button("plugins").click()
+    assert tab.left_panel.currentWidget() is page and page.views.currentWidget() is page.list_view
+    trigger(page, "both", "パネル「Both の表」を表示")
+    assert page.panel_stack.currentWidget() is edit and edit.text() == "途中の入力"
+    rail.page_button("plugins").click()  # パネルを出しているときに、もう一度押す
+    assert tab.left_panel.currentWidget() is page and page.views.currentWidget() is page.list_view
+    second = make_tab()
+    assert second.plugin_page.views.currentWidget() is second.plugin_page.list_view
+
+
+@pytest.mark.parametrize("start", ["datasets", "plugins"])
+def test_the_menu_opens_a_panel_without_passing_the_list(make_tab, monkeypatch, start):
+    """≡ ▸ プラグイン ▸ パネル から開くとき、一覧が見えている瞬間が無い(切り替えの絵にも写らない)。"""
+    write_plugin(make_tab.root, "both", MENU_AND_PANEL)
+    tab = make_tab()
+    page = tab.plugin_page
+    tab.activity_rail.page_button(start).click()
+    seen = []
+    page.views.currentChanged.connect(lambda _i: seen.append(("view", page.views.currentWidget())))
+    tab.left_panel.currentChanged.connect(lambda _i: seen.append(("page", page.views.currentWidget())))
+    panel_menu = next(a.menu() for a in tab._plugin_menu.actions() if a.menu() and a.text() == "パネル")
+    panel_menu.actions()[0].trigger()
+    assert tab.left_panel.currentWidget() is page and page.views.currentWidget() is page.panel_view
+    assert seen and all(view is page.panel_view for _what, view in seen)
+    assert tab.activity_rail.current_page() == "plugins"
+
+
+def test_the_english_screen_uses_the_manifest_name(make_tab, monkeypatch):
+    write_plugin(make_tab.root, "both", MENU_AND_PANEL, name="Both Pack", description="Reads things (P-116)")
+    monkeypatch.setattr(plugin_page_module, "get_language", lambda: "en")
+    row = rows(make_tab().plugin_page)["both"]
+    assert row.name_label.text() == "Both Pack" and row.name_label.toolTip() == ""
+    assert row.note_texts()[0] == "Reads things"
 
 
 def test_a_plugin_that_raises_does_not_stop_the_app(make_tab, monkeypatch):
@@ -258,7 +303,7 @@ def test_adding_a_zip_shows_it_as_available_after_the_restart(make_tab, monkeypa
     monkeypatch.setattr(notify, "information", lambda *a: None)
     page = make_tab().plugin_page
     page.build_add_menu().actions()[0].trigger()
-    assert [row.entry.name for row in page.rows] == ["Added Pack"]
+    assert [row.name_label.text() for row in page.rows] == ["Added Pack"]
     assert page.rows[0].note_texts() == ["次の起動から使えます。"]
     assert not page.restart_notice.isHidden()
 
@@ -301,7 +346,7 @@ def test_only_the_published_or_declared_page_is_opened(make_tab, monkeypatch):
 def test_twenty_plugins_and_long_names_fit_the_width(make_tab):
     for i in range(20):
         write_plugin(make_tab.root, f"p{i:02}", MENU_AND_PANEL.replace("Both の表", f"パネル {i}"),
-                     name=f"{i:02} " + "とても長い名前のプラグイン" * 4, description="LongUnbrokenDescription" * 10)
+                     display_name={"ja": f"{i:02} " + "とても長い名前のプラグイン" * 4}, description="LongUnbrokenDescription" * 10)
     page = make_tab().plugin_page
     assert len(page.rows) == 20
     body = page.scroll.widget()

@@ -11,7 +11,7 @@ from PySide6.QtGui import QDesktopServices, QImageReader, QKeySequence, QPixmap
 from PySide6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QPushButton,
                                QScrollArea, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
-from graphica.core.i18n import tr
+from graphica.core.i18n import get_language, tr
 from graphica.core.plugin_api import (
     get_loaded_plugin_records, get_plugin_search_dirs, is_safe_mode_enabled,
 )
@@ -66,6 +66,11 @@ def _shortcut_text(menu_action):
     if not menu_action.shortcut:
         return ""
     return QKeySequence(menu_action.shortcut).toString(QKeySequence.SequenceFormat.NativeText)
+
+
+def _original_name(entry):
+    """plugin.json の name と違う名前を出しているときの、元の名前と版。同じなら空。"""
+    return f"{entry.name} {entry.version}".rstrip() if entry.title != entry.name else ""
 
 
 def _join(names):
@@ -124,7 +129,8 @@ class PluginRow(QFrame):
         self._set_icon()
         grid.addWidget(self.icon_label, 0, 0, 2, 1, Qt.AlignmentFlag.AlignTop)
 
-        self.name_label = ClampedLabel(entry.name, max_lines=2)
+        self.name_label = ClampedLabel(entry.title, max_lines=2)
+        self.name_label.set_tooltip_note(_original_name(entry))
         self.name_label.setObjectName("plugin_row_name")
         grid.addWidget(self.name_label, 0, 1, Qt.AlignmentFlag.AlignVCenter)
 
@@ -139,11 +145,11 @@ class PluginRow(QFrame):
             self.open_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             self.open_button.setCursor(Qt.CursorShape.PointingHandCursor)
             self.open_button.setToolTip(plain_tooltip(tooltip))
-            self.open_button.setAccessibleName(f"{text}: {entry.name}")
+            self.open_button.setAccessibleName(f"{text}: {entry.title}")
             self.open_button.clicked.connect(lambda _checked=False: slot())
             buttons.addWidget(self.open_button)
         self.more_button = _icon_button("dots", tr("ほかの操作"), size=26)
-        self.more_button.setAccessibleName(f"{tr('ほかの操作')}: {entry.name}")
+        self.more_button.setAccessibleName(f"{tr('ほかの操作')}: {entry.title}")
         self.more_button.clicked.connect(lambda _checked=False: page.show_row_menu(
             entry, self.more_button.mapToGlobal(self.more_button.rect().bottomLeft())))
         buttons.addWidget(self.more_button)
@@ -342,8 +348,9 @@ class PluginPage(QWidget):
             return
         self.refresh()
         entry = next((e for e in self.entries if any(p.name == name for p in e.panels)), None)
-        plugin_name = entry.name if entry is not None else name
+        plugin_name = entry.title if entry is not None else name
         self.panel_plugin_label.setText(plugin_name)
+        self.panel_plugin_label.set_tooltip_note(_original_name(entry) if entry is not None else "")
         self.panel_name_label.setText(name)
         self.panel_name_label.setVisible(name != plugin_name)
         self.panel_stack.setCurrentWidget(widget)
@@ -369,7 +376,7 @@ class PluginPage(QWidget):
     def refresh(self, force=False):
         """一覧を今の状態に合わせる。変わっていなければ何もしない(スクロールの位置もそのまま)。"""
         entries = build_plugin_catalog(self._app.plugin_api, get_loaded_plugin_records(), get_plugin_search_dirs(),
-                                       app_settings.disabled_plugin_names(self._app.settings))
+                                       app_settings.disabled_plugin_names(self._app.settings), get_language())
         if self._built and not force and entries == self.entries:
             return
         self._built = True
@@ -436,7 +443,7 @@ class PluginPage(QWidget):
             if entry.disabled_next:
                 notes.append((tr("無効にしています。右クリックから有効に戻せます。"), "", 3))
         elif entry.description:
-            notes.append((entry.description, "", 2))
+            notes.append((entry.description, "", 1))
         if entry.status == LOADED:
             shortcut = _shortcut_text(entry.menu_actions[0]) if entry.menu_actions else ""
             if shortcut:
