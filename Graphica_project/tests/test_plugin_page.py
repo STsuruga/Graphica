@@ -249,14 +249,15 @@ def test_disable_and_enable_use_the_same_setting_as_preferences(make_tab):
     tab, other = make_tab(), make_tab()
     page = tab.plugin_page
     assert page.restart_notice.isHidden()
+    app_settings.DISABLED_PLUGINS.write(tab.settings, ["missing"])  # 今はフォルダが見つからないもの
     trigger(page, "a", "無効にする")
-    assert app_settings.disabled_plugin_names(tab.settings) == {"a"}
+    assert app_settings.disabled_plugin_names(tab.settings) == {"a", "missing"}
     assert rows(page)["a"].open_button is not None  # 今の起動では、まだ使える
     assert rows(page)["a"].note_texts()[-1] == "次の起動から無効になります。"
     assert not page.restart_notice.isHidden()
     assert not other.plugin_page.restart_notice.isHidden()  # 見えているほかのタブの一覧も直る
     trigger(page, "a", "有効にする")
-    assert app_settings.disabled_plugin_names(tab.settings) == set()
+    assert app_settings.disabled_plugin_names(tab.settings) == {"missing"}
     assert page.restart_notice.isHidden()
 
 
