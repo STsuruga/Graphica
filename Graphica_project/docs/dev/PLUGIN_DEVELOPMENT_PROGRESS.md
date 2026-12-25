@@ -64,6 +64,10 @@ README.md / .gitignore / requirements-dev.txt
 | P-116 | データシート(Excel 互換の表計算、範囲からプロット)v1.0.0 | ✅ リリース | 2026-12-24 | 最初の公開リリース https://github.com/STsuruga/graphica-plugin-sheet/releases/tag/v1.0.0 。csv / txt / xlsx などを開き、Excel と同じ書き方の数式・書式・並べ替え・フィルター・連続データを使える表。選んだ範囲をプロットし、シートの値を直すとグラフも変わる。シートは .gra に一緒に保存する。api_version 2.3(本体 2.8.0 以上)。v2.8.1 の exe と PyPI の 2.8.0・2.8.1 で確認済み。macOS は未確認。 |
 | P-310 | NMR パック v0.1.0 | ✅ リリース | 2026-12-24 | 最初の公開リリース https://github.com/STsuruga/graphica-plugin-nmr/releases/tag/v0.1.0 。Bruker TopSpin の処理済みの1次元の測定(¹H・¹³C)を開き、位相・ベースライン・化学シフトの補正、積分、ピーク検出をしてグラフに送る(P-107 の読み込みを含む)。補正の値は .gra に保存し、測定フォルダには書き込まない。api_version 2.3(本体 2.8.0 以上)。PyPI の 2.8.1 で CI 通過(73 件)、v2.8.1 の exe で確認済み。ユーザーの手での動作確認はまだ。X 軸の反転をプラグインから切り替える窓口の要望は #175。 |
 | P-115 | グラフのデジタイズ(図の画像から数値を読み取る)v1.0.0 | ✅ リリース | 2026-12-24 | 最初の公開リリース https://github.com/STsuruga/graphica-plugin-digitizer/releases/tag/v1.0.0 。図の画像を開く・貼り付け・ドラッグ&ドロップで入れ、軸を較正し(線形・対数・傾いた図)、クリックか、色を指定した自動抽出(線とマーカー)で点を取って、データセットにする。画像・較正・点は .gra に保存する。api_version 2.3(本体 2.8.0 以上)。PyPI の 2.8.1 で CI 通過(101 件)、v2.8.1 の exe(Windows)は自動操作で通し確認済み。macOS は未確認。日付軸とエラーバーは次の版。本体への要望なし。 |
+| P-316 | 質量分析 (MS) パック v1.2.0 | ✅ リリース | 2026-12-25 | https://github.com/STsuruga/graphica-plugin-mass-spec/releases/tag/v1.2.0 。計算の点検の M-1〜M-6 を修正(棒のスキャンの平均、0 の点を省いた波形、正負を切り替えた測定、棒/波形の見分け、M+k の名前、付加イオンの書き方)。m/z の並びがそろった波形の値は変わらない。196 passed、本体 2.10.0 でも合格。 |
+| P-116 | データシート v1.0.1 | ✅ リリース | 2026-12-25 | https://github.com/STsuruga/graphica-plugin-sheet/releases/tag/v1.0.1 。数式の計算を Excel 16 の値に合わせた(INT・MODE・TEXT・比べ方など。変わる条件はそのリポジトリの CHANGELOG)。865 passed、本体 2.10.0 でも合格。 |
+| P-310 | NMR パック v0.1.1 | ✅ リリース | 2026-12-25 | https://github.com/STsuruga/graphica-plugin-nmr/releases/tag/v0.1.1 。保存した後に TopSpin で処理し直した測定で、積分とピークの場所がずれるのを修正。本体 2.10.0 以上では、送ると X 軸の向きもそろう(API 2.4。2.8〜2.9 でも動く)。105 passed。 |
+| P-115 | グラフのデジタイズ v1.0.1 | ✅ リリース | 2026-12-25 | https://github.com/STsuruga/graphica-plugin-digitizer/releases/tag/v1.0.1 。目盛りの値「10³」の読み違いと、似た色の線の取り違えを修正。164 passed、本体 2.10.0 でも合格。 |
 
 ## 次にやること
 
