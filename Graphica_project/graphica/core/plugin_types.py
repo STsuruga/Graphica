@@ -39,6 +39,7 @@ class PluginImporter:
     loader: Callable[[str], Any]  # (パス) -> pandas.DataFrame
     name: str                 # エラー表示用(通常はプラグイン名)
     priority: int = 0
+    plugin_name: str = ""     # 登録したプラグイン(name はプラグインが付けた表示名のことがある)
 
 
 @dataclass
@@ -47,6 +48,14 @@ class PluginExporter:
     extension: str            # ピリオド付きの小文字
     writer: Callable[[Any, str], Any]  # (matplotlib の Figure, 出力パス) -> None
     name: str
+    plugin_name: str = ""
+
+
+@dataclass
+class PluginFitFunction:
+    """登録したことの記録だけ(関数そのものは core/analysis.py の辞書にある)。"""
+    name: str
+    plugin_name: str
 
 
 @dataclass

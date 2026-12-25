@@ -13,6 +13,8 @@ from typing import Any
 PLUGIN_API_VERSION = "2.4"
 PLUGIN_MANIFEST_FILENAME = "plugin.json"
 
+ICON_SUFFIXES = (".png", ".jpg", ".jpeg")
+
 _REQUIRED_MANIFEST_KEYS = ("name", "version", "api_version")
 
 
@@ -51,6 +53,47 @@ def load_plugin_manifest(plugin_dir: str) -> dict[str, Any]:
         )
 
     return manifest
+
+
+def read_manifest_loosely(plugin_dir: str) -> dict[str, Any] | None:
+    """検証せずに読む(使えないプラグインの名前や版を見せるため)。辞書として読めなければ None。"""
+    try:
+        with open(os.path.join(plugin_dir, PLUGIN_MANIFEST_FILENAME), encoding='utf-8') as f:
+            manifest = json.load(f)
+    except (OSError, ValueError, RecursionError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def manifest_mtime(plugin_dir: str) -> int | None:
+    """plugin.json の更新時刻。入れ直すと変わる。無ければ None。"""
+    try:
+        return os.stat(os.path.join(plugin_dir, PLUGIN_MANIFEST_FILENAME)).st_mtime_ns
+    except OSError:
+        return None
+
+
+def manifest_icon_path(plugin_dir: str, manifest: dict[str, Any] | None) -> str | None:
+    """plugin.json の icon が指す画像の絶対パス。無い・使えないときは None。
+
+    プラグインのフォルダの中の PNG / JPEG だけ。SVG は別のファイルを参照できるので受け付けない。文字列だけで
+    分かる外への指定(絶対パス、ドライブ、\\\\server\\share、..)は、ファイルに触る前に断る。
+    """
+    value = (manifest or {}).get("icon")
+    if not isinstance(value, str) or not value.strip():
+        return None
+    parts = value.strip().replace("\\", "/").split("/")
+    if ":" in value or "\0" in value or any(part in ("", ".", "..") for part in parts):
+        return None
+    if not parts[-1].lower().endswith(ICON_SUFFIXES):
+        return None
+    root = os.path.realpath(plugin_dir)
+    path = os.path.realpath(os.path.join(root, *parts))  # リンクで外へ出ていないかは、たどった先で確かめる
+    try:
+        inside = os.path.commonpath([root, path]) == root
+    except ValueError:
+        return None
+    return path if inside and os.path.isfile(path) else None
 
 
 def parse_api_version(text: object) -> tuple[int, int] | None:

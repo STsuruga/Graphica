@@ -497,6 +497,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
                     "[plugin:%s] パネル '%s' の構築に失敗しました: %s",
                     panel.plugin_name, panel.name, e,
                 )
+                self.plugin_page.add_panel_error(panel.name, e)
                 continue
             widget.setObjectName(f"PluginPanel_{panel.name}")
             self.plugin_page.add_panel(panel.name, widget)
@@ -834,8 +835,9 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
     def show_plugin_panel(self, name):
         """左端の帯の「プラグイン」のページを開き、そのパネルを出す。"""
-        self.activity_rail.select_page("plugins")
+        # 先にパネルに替えてからページを出す(逆だと、一覧が一瞬見える)
         self.plugin_page.show_panel(name)
+        self.activity_rail.select_page("plugins")
 
     def plugin_context(self, plugin_name):
         context = self._plugin_contexts.get(plugin_name)

@@ -13,6 +13,7 @@ from graphica.gui.builders import canvas_area
 from graphica.gui.theme_color import normalize_hex
 from graphica.gui.dialogs import PreferencesDialog
 from graphica.gui.datasets.operations.transfer import STYLE_ATTRS
+from graphica.gui.shell.plugin_page import refresh_visible_plugin_pages
 from graphica.core.i18n import tr, get_language
 
 logger = logging.getLogger(__name__)
@@ -135,7 +136,10 @@ class ProjectIOMixin:
         )
         if page is not None:
             dlg.show_page(page)
-        if dlg.exec() != PreferencesDialog.DialogCode.Accepted:
+        accepted = dlg.exec() == PreferencesDialog.DialogCode.Accepted
+        if not accepted:
+            # zip を入れるのは、環境設定をキャンセルで閉じても済んでいる
+            refresh_visible_plugin_pages()
             return
 
         (new_dark_mode, new_autosave_minutes, new_language,
@@ -146,6 +150,7 @@ class ProjectIOMixin:
         new_disabled_plugin_names = dlg.get_disabled_plugin_names()
         if new_disabled_plugin_names != current_disabled_plugin_names:
             app_settings.DISABLED_PLUGINS.write(self.settings, list(new_disabled_plugin_names))
+        refresh_visible_plugin_pages()
 
         if new_autosave_dir != current_autosave_dir:
             app_settings.AUTOSAVE_DIR.write(self.settings, new_autosave_dir)

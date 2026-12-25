@@ -21,9 +21,11 @@ import sys
 
 from graphica.core.analysis import register_fit_function
 # 外部プラグインが core.plugin_api から import している可能性があるため再公開する。
-from graphica.core.plugin_manifest import PLUGIN_API_VERSION, PluginManifestError, load_plugin_manifest  # noqa: F401
+from graphica.core.plugin_manifest import (  # noqa: F401
+    PLUGIN_API_VERSION, PluginManifestError, load_plugin_manifest, manifest_mtime,
+)
 from graphica.core.plugin_types import (
-    PluginAnalyzer, PluginExporter, PluginHookKind, PluginImporter, PluginMenuAction,
+    PluginAnalyzer, PluginExporter, PluginFitFunction, PluginHookKind, PluginImporter, PluginMenuAction,
     PluginPanel, PluginPlotType, PluginProcessor, PluginRegistrationError,
     PluginRenderBackend, RenderBackend,
 )
@@ -70,6 +72,7 @@ class GraphicaPluginAPI:
         self._panels: dict[str, PluginPanel] = {}
         self._plot_types: dict[str, PluginPlotType] = {}
         self._render_backends: dict[str, PluginRenderBackend] = {}
+        self._fit_functions: list[PluginFitFunction] = []
 
         # 1プラグインの中でもフック単位で失敗を隔離し、プラグイン管理画面に出す。
         self._registration_errors: list[PluginRegistrationError] = []
@@ -103,9 +106,15 @@ class GraphicaPluginAPI:
             p0 (list[float] | callable | None): 初期値、または (x_data, y_data) -> list[float]。
                 省略時はすべて 1.0。
         """
-        return self._safe_register(
+        registered = self._safe_register(
             PluginHookKind.FIT_FUNCTION, register_fit_function, name, func, param_names, p0=p0
         )
+        if registered:
+            self._fit_functions.append(PluginFitFunction(name=name, plugin_name=self._current_plugin_name))
+        return registered
+
+    def get_fit_functions(self) -> list[PluginFitFunction]:
+        return list(self._fit_functions)
 
     def register_menu_action(self, text: str, callback: Callable[..., Any], shortcut: str | None = None) -> bool:
         """
@@ -144,7 +153,8 @@ class GraphicaPluginAPI:
                               priority: int) -> None:
         for ext in extensions:
             ext = _normalize_extension(ext)
-            importer = PluginImporter(extension=ext, loader=loader, name=name, priority=priority)
+            importer = PluginImporter(extension=ext, loader=loader, name=name, priority=priority,
+                                      plugin_name=self._current_plugin_name)
             bucket = self._importers.setdefault(ext, [])
             bucket.append(importer)
             bucket.sort(key=lambda imp: -imp.priority)  # 安定ソートなので同点は登録順のまま
@@ -153,6 +163,10 @@ class GraphicaPluginAPI:
         """最も優先度の高いインポーター。無ければ None。"""
         bucket = self._importers.get(_normalize_extension(extension))
         return bucket[0] if bucket else None
+
+    def get_importers(self) -> list[PluginImporter]:
+        """優先度で選ばれないものも含めた全部。"""
+        return [importer for bucket in self._importers.values() for importer in bucket]
 
     def get_importer_extensions(self) -> list[str]:
         return sorted(self._importers.keys())
@@ -176,7 +190,8 @@ class GraphicaPluginAPI:
     def _do_register_exporter(self, format_name: str, extension: str, writer: Callable[[Any, str], Any], *,
                               name: str) -> None:
         self._exporters[format_name.lower()] = PluginExporter(
-            format_name=format_name, extension=_normalize_extension(extension), writer=writer, name=name
+            format_name=format_name, extension=_normalize_extension(extension), writer=writer, name=name,
+            plugin_name=self._current_plugin_name,
         )
 
     def get_exporter(self, format_name: str) -> PluginExporter | None:
@@ -352,7 +367,8 @@ class PluginManager:
     def __init__(self, plugins_dir: str | list[str]) -> None:
         """plugins_dir は1つのパス、または優先順のパスのリスト。"""
         self.plugins_dirs = [plugins_dir] if isinstance(plugins_dir, str) else list(plugins_dir)
-        self.loaded_plugins: list[dict[str, Any]] = []  # {"name", "info", "error", "disabled"}
+        # {"name", "info", "error", "disabled", "directory", "manifest_mtime", "missing"}
+        self.loaded_plugins: list[dict[str, Any]] = []
         self._plugin_locations: dict[str, str] = {}  # プラグイン名 -> 見つかった探索フォルダ
 
     def discover_plugin_dirs(self) -> list[str]:
@@ -405,8 +421,11 @@ class PluginManager:
         disabled_names = disabled_names or set()
         self.loaded_plugins = []
         for plugin_name in self.discover_plugin_dirs():
-            record: dict[str, Any] = {"name": plugin_name, "info": None, "error": None, "disabled": False}
             plugin_dir = os.path.join(self._plugin_locations[plugin_name], plugin_name)
+            # directory と manifest_mtime は、読み込んだ後にフォルダが入れ替わったかを一覧が見分けるため
+            record: dict[str, Any] = {"name": plugin_name, "info": None, "error": None, "disabled": False,
+                                      "directory": plugin_dir, "manifest_mtime": manifest_mtime(plugin_dir),
+                                      "missing": []}
 
             if plugin_name in disabled_names:
                 record["disabled"] = True
@@ -424,6 +443,7 @@ class PluginManager:
 
                 missing = _check_plugin_dependencies(info)
                 if missing:
+                    record["missing"] = missing
                     raise PluginLoadError(
                         f"プラグイン '{plugin_name}' の依存パッケージが不足しています: "
                         f"{', '.join(missing)}。プラグインは本体に同梱済みの依存"
@@ -495,6 +515,11 @@ def load_plugins_once(plugins_dir: str | list[str], disabled_names: set[str] | N
 def get_loaded_plugin_records() -> list[dict[str, Any]] | None:
     """未読み込みなら None。"""
     return None if _singleton_manager is None else list(_singleton_manager.loaded_plugins)
+
+
+def get_plugin_search_dirs() -> list[str]:
+    """読み込んだときの探索フォルダ。未読み込み・セーフモードなら空。"""
+    return [] if _singleton_manager is None else list(_singleton_manager.plugins_dirs)
 
 
 def get_plugin_registration_errors() -> list[PluginRegistrationError] | None:

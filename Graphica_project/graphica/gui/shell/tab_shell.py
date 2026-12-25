@@ -5,9 +5,9 @@ from graphica.core.i18n import tr
 from graphica.gui import motion
 from graphica.gui.shell.bottom_panel import build_bottom_panel
 from graphica.gui.shell.dataset_page import LEFT_PANEL_WIDTH, DatasetPage
+from graphica.gui.shell.plugin_page import PluginPage
 from graphica.gui.shell.rail import ActivityRail
 from graphica.gui.shell.settings_popover import toggle_settings_popover
-from graphica.gui.shell.side_pages import PluginPage
 
 
 def build_tab_shell(app):
@@ -36,6 +36,9 @@ def build_tab_shell(app):
         app.activity_rail.add_page(key, icon_name, tr(tooltip))
     app.activity_rail.page_requested.connect(
         lambda key: _show_left_page(app, key))
+    # 帯の「プラグイン」は、パネルを出していても必ず一覧から(≡ からパネルを開くときは押したことにならない)
+    app.activity_rail.page_clicked.connect(
+        lambda key: app.plugin_page.show_list() if key == "plugins" else None)
     app.activity_rail.add_bottom_button(
         "moon", tr("ダークモード"), lambda: app.dark_mode_action.trigger())
     # ⚙ はテーマカラーのポップアップ(環境設定への入口もその中)

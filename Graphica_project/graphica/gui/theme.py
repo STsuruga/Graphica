@@ -1363,6 +1363,58 @@ QPushButton#side_page_row:checked {{
 QPushButton#side_page_row:disabled {{
     color: {text_muted};
 }}
+/* 「プラグイン」のページの1行 */
+QFrame#plugin_row {{
+    background: transparent;
+    border: none;
+    border-radius: {radius_md};
+}}
+QFrame#plugin_row:hover {{
+    background: {surface_2};
+}}
+QLabel#plugin_row_icon {{
+    background: transparent;
+}}
+QLabel#plugin_row_name {{
+    background: transparent;
+    font-weight: 600;
+}}
+QFrame#plugin_row[dimmed="true"] QLabel#plugin_row_name {{
+    color: {text_muted};
+}}
+QLabel#plugin_row_note {{
+    background: transparent;
+    color: {text_secondary};
+    font-size: 11.5px;
+}}
+QFrame#plugin_row[dimmed="true"] QLabel#plugin_row_note {{
+    color: {text_muted};
+}}
+QFrame#plugin_row QLabel#plugin_row_note[kind="warning"] {{
+    color: {danger};
+}}
+QFrame#plugin_row QLabel#plugin_row_note[kind="pending"] {{
+    color: {accent_fg};
+}}
+QPushButton#plugin_row_button {{
+    background: {surface};
+    border: 1px solid {border};
+    border-radius: {radius_md};
+    padding: 3px 10px;
+}}
+QPushButton#plugin_row_button:hover {{
+    border-color: {accent_fg};
+    color: {accent_fg};
+}}
+QMenu#plugin_menu::item:disabled {{
+    color: {text_muted};
+}}
+QLabel#plugin_restart_notice {{
+    background: {accent_soft};
+    color: {accent_fg};
+    border-radius: {radius_md};
+    padding: 7px 10px;
+}}
 QFrame#panel_foot {{
     background: transparent;
     border: none;

@@ -35,6 +35,7 @@ def _ease_out(t):
 
 class ActivityRail(QWidget):
     page_requested = Signal(str)
+    page_clicked = Signal(str)  # 利用者がボタンを押したときだけ。page_requested より先(ページを見せる前に中身を整える)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -58,7 +59,7 @@ class ActivityRail(QWidget):
         """上の並びにページのボタンを足す。最初のものを選んだ状態にする。"""
         button = _rail_button(icon_name, tooltip, checkable=True)
         button.setIcon(checkable_icon(icon_name))
-        button.clicked.connect(lambda _checked=False, k=key: self.select_page(k))
+        button.clicked.connect(lambda _checked=False, k=key: self._on_clicked(k))
         self._group.addButton(button)
         self.layout().insertWidget(self._top_count, button, 0, Qt.AlignmentFlag.AlignHCenter)
         self._top_count += 1
@@ -83,6 +84,10 @@ class ActivityRail(QWidget):
             if button.isChecked():
                 return key
         return None
+
+    def _on_clicked(self, key):
+        self.page_clicked.emit(key)
+        self.select_page(key)
 
     def select_page(self, key):
         button = self._page_buttons[key]
