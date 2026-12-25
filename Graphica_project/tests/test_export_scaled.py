@@ -104,12 +104,25 @@ def test_saving_to_a_path_works_for_every_scalable_format(tmp_path):
     assert tuple(canvas.fig.get_size_inches()) == pytest.approx((6, 4))
 
 
-@pytest.mark.parametrize("fmt", ["eps", "jpg", "tiff"])
+@pytest.mark.parametrize("fmt", ["webp", "ps", "pgf"])
 def test_other_formats_refuse_instead_of_writing_another_size(fmt):
     out = io.BytesIO()
     with pytest.raises(ValueError):
         save_figure(_canvas().fig, out, fmt, dpi=100, transparent=False, scale=0.5)
     assert out.getvalue() == b""
+
+
+def test_eps_shrinks_the_paper_and_the_drawing_together():
+    texts = []
+    for scale in (1.0, 0.5):
+        out = io.BytesIO()
+        save_figure(_canvas().fig, out, "eps", dpi=100, transparent=False, scale=scale)
+        texts.append(out.getvalue().decode("latin-1"))
+    full, half = texts
+    assert "%%BoundingBox: 0 0 432 288\n%%HiResBoundingBox: 0.000000 0.000000 432.000000 288.000000\n" in full
+    assert "%%BoundingBox: 0 0 216 144\n%%HiResBoundingBox: 0.000000 0.000000 216.000000 144.000000\n" in half
+    body = [text.split("%%EndProlog\nmpldict begin\n")[1] for text in texts]
+    assert body[1] == "0.50000000 0.50000000 scale\n" + body[0]
 
 
 def test_text_sizes_are_read_from_the_drawn_figure():

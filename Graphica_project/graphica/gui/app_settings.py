@@ -93,6 +93,8 @@ DEFAULT_STYLE_TEMPLATE = Setting("default_style_template", "", str)
 DEFAULT_STYLE_TEMPLATE_WITH_CONTENT = Setting("default_style_template_with_content", False, bool)
 # ファイルダイアログを用途ごとに前回のフォルダで開く(gui/dialog_dirs.py)。{用途: フォルダ} の JSON。PC ごとの場所なので書き出さない
 LAST_DIALOG_DIRS = Setting("last_dialog_dirs_json", "", str)
+# 図を最後に保存した形式(拡張子)。次の「名前を付けて保存」で最初に選んでおく
+LAST_FIGURE_FORMAT = Setting("last_figure_format", "", str)
 # プラグインの更新を最後に調べた日(起動時の確認は1日1回)
 PLUGIN_UPDATE_LAST_CHECK = Setting("plugin_update_last_check", "", str)
 POINT_LABEL_MAX_POINTS = Setting("point_label_max_points", DEFAULT_POINT_LABEL_MAX_POINTS, int, export_as=int)

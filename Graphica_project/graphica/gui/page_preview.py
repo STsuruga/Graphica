@@ -12,6 +12,7 @@ from graphica.core.page_margins import (MAX_MARGIN_MM, PageMarginError, PageMarg
                                         find_preset, normalize_name, parse_presets, put_preset)
 from graphica.gui import notify, theme
 from graphica.gui.app_settings import PAGE_MARGIN_PRESETS
+from graphica.gui.export_preview_panel import COPY_FORMAT_SEGMENTS_WIDTH, COPY_FORMATS
 from graphica.gui.export_size import convert_length, unit_key
 from graphica.gui.export_text_sizes import TEXT_KINDS
 from graphica.gui.shell.inspector import scroll_page
@@ -317,14 +318,17 @@ class PagePreviewWindow(QWidget):
         fields.setFixedWidth(SIDE_WIDTH - SIDE_MARGIN)
         side = QVBoxLayout()
         side.setSpacing(0)
-        scroll = scroll_page(fields, "page_preview_scroll")
-        scroll.setFixedWidth(SIDE_WIDTH)
-        side.addWidget(scroll, 1)
+        self.side_scroll = scroll_page(fields, "page_preview_scroll")
+        self.side_scroll.setFixedWidth(SIDE_WIDTH)
+        side.addWidget(self.side_scroll, 1)
         note = _hint(tr("保存・コピーされるのはグラフだけです。"))
         note.setFixedWidth(SIDE_WIDTH)
-        note.setContentsMargins(SIDE_MARGIN, 8, SIDE_MARGIN, 14)
+        note.setContentsMargins(SIDE_MARGIN, 8, SIDE_MARGIN, 6)
         side.addWidget(note)
+        side.addLayout(self._build_export_buttons())
         outer.addLayout(side)
+        # 知らせがボタンに重ならないように、用紙の側へ出す
+        self.toast_area = self.view
         layout = QVBoxLayout(fields)
         layout.setContentsMargins(SIDE_MARGIN, SIDE_MARGIN, 0, 8)
         layout.setSpacing(8)
@@ -454,6 +458,29 @@ class PagePreviewWindow(QWidget):
         layout.addLayout(fields)
         self.margin_hint = _hint(tr("余白が用紙より大きいので、用紙全体を基準にします。"))
         layout.addWidget(self.margin_hint)
+
+    def _build_export_buttons(self):
+        """「エクスポート」タブの下と同じボタン。処理も設定もタブのもの。"""
+        panel = self._panel
+        grid = QGridLayout()
+        grid.setContentsMargins(SIDE_MARGIN, 0, SIDE_MARGIN, 14)
+        grid.setSpacing(6)
+        self.copy_format_segments = SegmentedControl()
+        for fmt in COPY_FORMATS:
+            self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))
+        self.copy_format_segments.setFixedWidth(COPY_FORMAT_SEGMENTS_WIDTH)
+        self.copy_format_mirror = ComboMirror(self.copy_format_segments, panel.copy_format_combo)
+        self.copy_button = QPushButton(tr("コピー"))
+        self.copy_button.setToolTip(tr("現在の設定でレンダリングした画像をクリップボードにコピーします"))
+        self.copy_button.clicked.connect(lambda: panel.copy_to_clipboard(self))
+        self.save_button = QPushButton(tr("名前を付けて保存..."))
+        self.save_button.setProperty("primaryButton", True)
+        self.save_button.clicked.connect(lambda: panel.save_to_chosen_file(self))
+        grid.addWidget(self.copy_format_segments, 0, 0)
+        grid.addWidget(self.copy_button, 0, 1)
+        grid.addWidget(self.save_button, 1, 0, 1, 2)
+        grid.setColumnStretch(1, 1)
+        return grid
 
     # --- 用紙 ---
 

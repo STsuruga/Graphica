@@ -474,10 +474,14 @@ class Toast(QLabel):
 
 
 def toast(widget, text):
-    """widget のウィンドウの右下に知らせを出す(ステータスバーの表示はそのまま)。"""
+    """widget のウィンドウの右下に知らせを出す(ステータスバーの表示はそのまま)。
+
+    右下にボタンがあるウィンドウは、代わりに出す部品を toast_area に持つ。
+    """
     window = widget.window() if widget is not None else None
     if window is None:
         return
+    window = getattr(window, "toast_area", window)
     box = getattr(window, "_toast", None)
     if box is None:
         box = Toast(window)

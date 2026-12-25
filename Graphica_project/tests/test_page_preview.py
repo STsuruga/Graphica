@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from PIL import Image
-from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -262,7 +262,7 @@ def test_save_uses_the_scale(panel, tmp_path, monkeypatch, scale_on):
 
 
 def test_a_format_that_cannot_be_scaled_is_refused_with_a_message(panel, tmp_path, monkeypatch):
-    path = tmp_path / "figure.eps"
+    path = tmp_path / "figure.webp"
     monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: (str(path), ""))
     messages = []
     monkeypatch.setattr(notify, "warning", lambda *a, **k: messages.append(a[1]))
@@ -270,6 +270,56 @@ def test_a_format_that_cannot_be_scaled_is_refused_with_a_message(panel, tmp_pat
     panel.width_spinbox.setValue(60)
     panel.save_to_chosen_file()
     assert messages and not path.exists()
+
+
+# --- 書き出しのボタン ---
+
+def test_the_buttons_of_the_window_run_the_export_of_the_tab(panel, page, monkeypatch):
+    calls = []
+    monkeypatch.setattr(panel, "copy_to_clipboard", lambda *a: calls.append(("copy", a)))
+    monkeypatch.setattr(panel, "save_to_chosen_file", lambda *a: calls.append(("save", a)))
+    page.copy_button.click()
+    page.save_button.click()
+    assert calls == [("copy", (page,)), ("save", (page,))]
+
+
+def test_the_copy_format_is_shared_with_the_tab(panel, page):
+    assert page.copy_format_segments.currentData() == panel.copy_format_combo.currentText() == "PNG"
+    page.copy_format_segments.setCurrentIndex(page.copy_format_segments.findData("SVG"))
+    assert panel.copy_format_combo.currentText() == "SVG" == panel.copy_format_segments.currentData()
+    panel.copy_format_segments.setCurrentIndex(panel.copy_format_segments.findData("PNG"))
+    assert page.copy_format_segments.currentData() == "PNG"
+
+
+@pytest.mark.parametrize("from_window", [False, True])
+def test_dialogs_and_messages_appear_over_the_window_that_was_used(
+        window, panel, page, tmp_path, monkeypatch, from_window):
+    window.project.datasets[0].alpha = 0.5
+    parents = []
+    monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda parent, *a, **k: (
+        parents.append(parent), (str(tmp_path / "figure.eps"), ""))[1])
+    monkeypatch.setattr(notify, "warning", lambda parent, *a, **k: parents.append(parent))
+    monkeypatch.setattr(panel_module.motion, "toast", lambda widget, text: parents.append(widget))
+    (page.save_button if from_window else panel.save_button).click()
+    assert (tmp_path / "figure.eps").exists()
+    assert parents == [page if from_window else window] * 3
+
+
+def test_the_notice_does_not_cover_the_buttons(panel, page, tmp_path, monkeypatch):
+    monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: (str(tmp_path / "figure.png"), ""))
+    page.save_button.click()
+    assert page.view._toast.isVisible() and page.view._toast.parentWidget() is page.view
+
+
+def test_the_buttons_stay_visible_in_a_small_window(page):
+    page.resize(page.minimumSizeHint())
+    QApplication.processEvents()
+    areas = [QRect(widget.mapTo(page, QPoint(0, 0)), widget.size())
+             for widget in (page.copy_format_segments, page.copy_button, page.save_button)]
+    assert all(page.rect().contains(area) for area in areas)
+    assert not any(a.intersects(b) for i, a in enumerate(areas) for b in areas[i + 1:])
+    bottom_of_fields = page.side_scroll.mapTo(page, QPoint(0, page.side_scroll.height())).y()
+    assert all(area.top() >= bottom_of_fields for area in areas)
 
 
 def test_a_tiny_scaled_graph_is_still_previewed_and_copied(panel, page):

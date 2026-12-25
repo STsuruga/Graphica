@@ -9,7 +9,9 @@ import numpy as np
 from matplotlib.backends.backend_pdf import Op, PdfFile, PdfPages
 from matplotlib.cbook import STEP_LOOKUP_MAP
 from matplotlib.collections import LineCollection, PathCollection, PolyCollection, QuadMesh
+from matplotlib.colors import to_rgba_array
 from matplotlib.contour import ContourSet
+from matplotlib.legend import Legend
 from matplotlib.lines import Line2D
 from matplotlib.patches import Polygon, Rectangle
 from matplotlib.path import Path
@@ -22,7 +24,14 @@ from graphica.core.i18n import tr
 CROPPABLE_FORMATS = ('svg', 'pdf', 'eps', 'ps')
 
 # 絵のように縮めて書き出せる形式(拡張子が無いときは PNG になる)
-SCALABLE_FORMATS = ('png', 'pdf', 'svg', '')
+SCALABLE_FORMATS = ('png', 'pdf', 'svg', 'tif', 'tiff', 'jpg', 'jpeg', 'eps', '')
+# 透過を持てない形式(透過のまま渡すと、暗い配色の明るい文字が白い背景に消える)
+_OPAQUE_FORMATS = ('jpg', 'jpeg')
+# 画像の保存の設定。JPEG は文字と細い線がにじまないように色を間引かず、TIFF は劣化しない圧縮をかける
+_PIL_OPTIONS = {
+    'jpg': {'quality': 95, 'subsampling': 0}, 'jpeg': {'quality': 95, 'subsampling': 0},
+    'tif': {'compression': 'tiff_lzw'}, 'tiff': {'compression': 'tiff_lzw'},
+}
 # これより下げると小さな文字が描けない(FreeType が文字の大きさ 1 画素未満を拒む。4pt の文字で 10 dpi 程度が下限)
 MIN_TEXT_DPI = 20.0
 # 配置を測るときの画素数の上限
@@ -41,14 +50,17 @@ def export_rc_params(fmt, svg_text_as_path=False):
     """mpl.rc_context() に渡す辞書。
 
     SVG は文字をテキストのまま残すか、パスにするか。PDF はフォントを TrueType(Type 42)で埋め込む
-    (既定の Type 3 だとベクター編集ソフトで文字を編集できない)。ラスタは何もしない。
+    (既定の Type 3 だとベクター編集ソフトで文字を編集できない)。EPS は Type 42 だと matplotlib が字形の名前を
+    取り違えて日本語などが消えるので、Type 3 にする。ラスタは何もしない。
     fmt の先頭のドットと大文字小文字は無視する。
     """
     fmt = (fmt or '').lower().lstrip('.')
     if fmt == 'svg':
         return {'svg.fonttype': 'path' if svg_text_as_path else 'none'}
-    if fmt in ('pdf', 'ps', 'eps'):
-        return {'pdf.fonttype': 42, 'ps.fonttype': 42}
+    if fmt == 'pdf':
+        return {'pdf.fonttype': 42}
+    if fmt in ('ps', 'eps'):
+        return {'ps.fonttype': 3}
     return {}
 
 
@@ -113,11 +125,12 @@ def exact_output_frame(figure, raster_dpi=None):
 
 
 @contextmanager
-def mesh_seams_covered(figure, enabled=True):
+def mesh_seams_covered(figure, enabled=True, keeps_alpha=True):
     """2D マップのマスの境目に、ベクター形式でだけ見える白い細い線が出ないようにする(抜けたら元に戻す)。
 
     隣り合う塗りの縁を表示側がぼかすので、すき間から下地が透ける。マスを同じ色の細い縁で覆う。
-    半透明だと縁が重なって濃くなるので、そのときはその部分だけ画像にする。
+    半透明だと縁が重なって濃くなるので、そのときはその部分だけ画像にする。半透明を持てない形式(keeps_alpha=False)は
+    画像にすると透明な所まで塗られるので、いつも縁で覆う。
     """
     if not enabled:
         yield
@@ -125,7 +138,7 @@ def mesh_seams_covered(figure, enabled=True):
     with ExitStack() as restore:
         for mesh in figure.findobj(lambda a: isinstance(a, QuadMesh) or (isinstance(a, ContourSet) and a.filled)):
             alpha = mesh.get_alpha()
-            if alpha is None or np.all(np.asarray(alpha) == 1):
+            if not keeps_alpha or alpha is None or np.all(np.asarray(alpha) == 1):
                 # 色は描くときに 'face' から決まるので、元の指定そのものを戻す
                 restore.callback(mesh.set_edgecolor, mesh._original_edgecolor)
                 restore.callback(mesh.set_linewidth, mesh.get_linewidth())
@@ -147,6 +160,7 @@ def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False
     scale を渡すと、文字と線も含めて絵のように伸び縮みさせ、図の大きさの scale 倍で書き出す(SCALABLE_FORMATS だけ)。
     """
     is_vector = is_croppable_format(fmt)
+    fmt = (fmt or '').lower().lstrip('.') or None
     if scale != 1 and not is_scalable_format(fmt):
         raise ValueError(tr("この形式では、文字も一緒に縮めて書き出せません。"))
     render_dpi = dpi * scale
@@ -154,31 +168,34 @@ def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False
     oversample = 1 if scale == 1 else max(1, math.ceil(MIN_TEXT_DPI / render_dpi))
     render_dpi *= oversample
     wanted = [round(side * dpi * scale) for side in figure.get_size_inches()]
-    save_kwargs = {'transparent': transparent}
+    save_kwargs = {'transparent': transparent and fmt not in _OPAQUE_FORMATS}
+    pil_options = _PIL_OPTIONS.get(fmt, {})
     if not is_vector:
         save_kwargs['dpi'] = render_dpi
     with mpl.rc_context(export_rc_params(fmt, svg_text_as_path)), \
             exact_output_frame(figure, None if is_vector else render_dpi) as frame, \
             outside_frame_cropped(figure, crop_outside_frame and is_vector), \
-            mesh_seams_covered(figure, is_vector):
+            mesh_seams_covered(figure, is_vector, keeps_alpha=fmt not in ('eps', 'ps')):
         save_kwargs['bbox_inches'] = frame
-        fmt = (fmt or '').lower().lstrip('.') or None
         if scale == 1:
+            if pil_options:
+                save_kwargs['pil_kwargs'] = dict(pil_options)
             figure.savefig(target, format=fmt, **save_kwargs)
         elif fmt == 'pdf':
             with _ScaledPdfPages(target, scale) as pages:
                 pages.savefig(figure, **save_kwargs)
-        elif fmt == 'svg':
+        elif fmt in ('svg', 'eps'):
             buffer = io.BytesIO()
             figure.savefig(buffer, format=fmt, **save_kwargs)
-            _write_bytes(target, _scaled_svg(buffer.getvalue(), scale))
+            scaled = _scaled_svg if fmt == 'svg' else _scaled_eps
+            _write_bytes(target, scaled(buffer.getvalue(), scale))
         elif oversample == 1:
             # 画素は縮めた後のもの、ファイルに書く解像度は元の値(貼り付けた大きさがこれで決まる)
-            figure.savefig(target, format=fmt, pil_kwargs={'dpi': (dpi, dpi)}, **save_kwargs)
+            figure.savefig(target, format=fmt, pil_kwargs={**pil_options, 'dpi': (dpi, dpi)}, **save_kwargs)
         else:
             buffer = io.BytesIO()
             figure.savefig(buffer, format='png', **save_kwargs)
-            _shrink_png(buffer, target, oversample, dpi, wanted)
+            _shrink_image(buffer, target, fmt, oversample, wanted, {**pil_options, 'dpi': (dpi, dpi)})
 
 
 def settle_layout(figure, dpi):
@@ -212,14 +229,17 @@ def _write_bytes(target, data):
         f.write(data)
 
 
-def _shrink_png(source, target, factor, dpi, wanted):
+def _shrink_image(source, target, fmt, factor, wanted, pil_options):
     """wanted は指定どおりの画素数。中身が収まらずに図が大きくなったときは、描いた画像の大きさに合わせる。"""
     source.seek(0)
     with Image.open(source) as image:
         size = [exact if abs(side / factor - exact) <= 1 else round(side / factor)
                 for side, exact in zip(image.size, wanted)]
         size = [max(1, side) for side in size]
-        image.resize(size, Image.Resampling.LANCZOS).save(target, format='PNG', dpi=(dpi, dpi))
+        image = image.resize(size, Image.Resampling.LANCZOS)
+        if fmt in _OPAQUE_FORMATS:
+            image = image.convert('RGB')
+        image.save(target, format={'jpg': 'JPEG', 'tif': 'TIFF'}.get(fmt, fmt or 'PNG'), **pil_options)
 
 
 def _scaled_svg(data, scale):
@@ -231,6 +251,24 @@ def _scaled_svg(data, scale):
     if count != 2:
         raise ValueError("SVG の大きさを書き換えられませんでした。")
     return data[:start] + head + data[end:]
+
+
+def _scaled_eps(data, scale):
+    """用紙の大きさ(BoundingBox)を書き換え、中身の描き始めに拡大の命令を入れる。"""
+    data = data.replace(b'\r\n', b'\n')
+
+    def scaled_box(match):
+        x0, y0, x1, y1 = (float(value) * scale for value in match[1].split())
+        whole = f'{math.floor(x0)} {math.floor(y0)} {math.ceil(x1)} {math.ceil(y1)}'
+        exact = f'{x0:.6f} {y0:.6f} {x1:.6f} {y1:.6f}'
+        return f'%%BoundingBox: {whole}\n%%HiResBoundingBox: {exact}\n'.encode()
+
+    data, boxes = re.subn(rb'%%BoundingBox: [^\n]*\n%%HiResBoundingBox: ([^\n]*)\n', scaled_box, data, count=1)
+    data, starts = re.subn(rb'(%%EndProlog\nmpldict begin\n)',
+                           lambda m: m[1] + f'{scale:.8f} {scale:.8f} scale\n'.encode(), data, count=1)
+    if not boxes or not starts:
+        raise ValueError("EPS の大きさを書き換えられませんでした。")
+    return data
 
 
 class _ScaledPdfFile(PdfFile):
@@ -553,6 +591,36 @@ _CROPPERS = (
 
 def _cropper_for(artist):
     return next((crop for kind, crop in _CROPPERS if isinstance(artist, kind)), None)
+
+
+def has_translucent_parts(figure):
+    """半透明の線・塗り・文字があるか。凡例の枠(ほぼ不透明)は、どの図にもあって見た目が変わらないので数えない。"""
+    stack = [figure]
+    while stack:
+        artist = stack.pop()
+        if not artist.get_visible():
+            continue
+        if isinstance(artist, Legend):
+            stack.extend(child for child in artist.get_children() if child is not artist.get_frame())
+            continue
+        if _is_translucent(artist):
+            return True
+        stack.extend(artist.get_children())
+    return False
+
+
+def _is_translucent(artist):
+    alphas = [artist.get_alpha()]
+    for name in ('get_facecolor', 'get_edgecolor', 'get_color', 'get_markerfacecolor', 'get_markeredgecolor'):
+        getter = getattr(artist, name, None)
+        if getter is None:
+            continue
+        try:
+            alphas.append(to_rgba_array(getter())[:, 3])
+        except (TypeError, ValueError):
+            # 'auto' など、色ではない指定
+            continue
+    return any(np.any((np.asarray(alpha) > 0) & (np.asarray(alpha) < 1)) for alpha in alphas if alpha is not None)
 
 
 def project_has_raster_gradient_fill(project):

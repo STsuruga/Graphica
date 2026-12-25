@@ -64,6 +64,8 @@ hiddenimports = [
     # ModuleNotFoundErrorになった実例があり、同じ仕組みのPDFも対象に含める)。
     "matplotlib.backends.backend_svg",
     "matplotlib.backends.backend_pdf",
+    # EPS も同じ
+    "matplotlib.backends.backend_ps",
     # gui/icon_utils.py の SVG レンダリングに必要。
     "PySide6.QtSvg",
     # gui/mixins/export_mixin.py の PDF エクスポートに使用。
