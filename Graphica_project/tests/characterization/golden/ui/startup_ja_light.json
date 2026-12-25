@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "357b958904e8fca0565b63c42892f4f8b8596bd9faa56b341d1aa2a6c2779038",
+  "stylesheet_sha256": "d3906fe861e41cc58db7dad457d9970971e59a5989d0858d3948d5fcb7a96462",
   "palette": {
    "Window": "#fff1f2f4",
    "WindowText": "#ff191d1f",
@@ -801,8 +801,8 @@
         "visible": true,
         "enabled": true,
         "receivers": {
-         "currentChanged(int)": 1,
          "customContextMenuRequested(QPoint)": 1,
+         "currentChanged(int)": 1,
          "tabCloseRequested(int)": 1,
          "tabMoved(int,int)": 1
         },
@@ -1117,9 +1117,17 @@
               "enabled": true,
               "receivers": {
                "page_requested(QString)": 1,
+               "pin_clicked(QString)": 1,
+               "menu_requested(QString,QPoint)": 1,
                "page_clicked(QString)": 1
               },
               "children": [
+               {
+                "class": "QFrame",
+                "name": "rail_separator",
+                "visible": false,
+                "enabled": true
+               },
                {
                 "class": "QToolButton",
                 "name": "rail_button",
@@ -1172,7 +1180,7 @@
                 "checked": false,
                 "visible": true,
                 "enabled": true,
-                "tooltip": "プラグイン",
+                "tooltip": "レイアウト",
                 "receivers": {
                  "pressed()": 1,
                  "released()": 1,
@@ -1187,8 +1195,9 @@
                 "checked": false,
                 "visible": true,
                 "enabled": true,
-                "tooltip": "レイアウト",
+                "tooltip": "プラグイン",
                 "receivers": {
+                 "customContextMenuRequested(QPoint)": 1,
                  "pressed()": 1,
                  "released()": 1,
                  "clicked(bool)": 1,
@@ -1647,6 +1656,10 @@
                 "name": "side_page",
                 "visible": false,
                 "enabled": true,
+                "receivers": {
+                 "shown_plugin_changed(QString)": 1,
+                 "pins_changed(QVariantList)": 1
+                },
                 "children": [
                  {
                   "class": "QStackedWidget",

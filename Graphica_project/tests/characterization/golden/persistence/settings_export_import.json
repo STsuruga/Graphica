@@ -16,6 +16,7 @@
    "disabled_plugins": [
     "example_plugin"
    ],
+   "plugin_rail_pins_json": "",
    "wheel_zoom_speed": "normal",
    "theme_color": "#0F4C5C",
    "ui_mode": "",
