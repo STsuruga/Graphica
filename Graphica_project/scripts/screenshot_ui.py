@@ -1,7 +1,8 @@
 """GUI 刷新の見本(docs/dev/mockups/gui_redesign/)と並べるためのスクリーンショットを撮る。
 
 決まったサンプルを読み込んだメインウィンドウを、ライト/ダーク(とモード)ごとに PNG に保存する。
-設定は一時フォルダの INI に向けるので、利用者の設定(レジストリ)には触れない。
+設定・自動保存・プラグインの置き場所は一時フォルダに向けるので、利用者の設定(レジストリ)とファイルには触れず、
+入れてあるプラグインやユーザー名も写らない。
 
     python scripts/screenshot_ui.py <出力フォルダ> [--theme-color #RRGGBB] [--size 1440x900]
 
@@ -79,10 +80,10 @@ def _shoot_site_images(window, out_dir, settle):
     """README(docs/images/main_window.png)とサイト(docs/site/images/fit.png・baseline.png)の画像。"""
     import numpy as np
     import pandas as pd
-    from graphica.core.analysis import calculate_baseline_als, calculate_curve_fit
+    from graphica.core.analysis import calculate_baseline_als, calculate_curve_fit, suggest_als_smoothness
     from graphica.core.dataset import Dataset
     from graphica.core.provenance import build_provenance
-    from graphica.gui.datasets.operations.fitting import _fit_dataset
+    from graphica.gui.datasets.operations.fitting import dataset_from_fit
 
     saved = []
     df = _spectra()
@@ -104,8 +105,8 @@ def _shoot_site_images(window, out_dir, settle):
     tab._add_dataset(source)
     fit_type = "ガウシアン"
     fit = calculate_curve_fit(source.x_data, source.y_data, fit_type)
-    fit_dataset, _text = _fit_dataset(source, fit, fit_type, None, None, None, None, None, None, None,
-                                      "linear", "curve_fit")
+    fit_dataset, _text = dataset_from_fit(source, fit, fit_type, None, None, None, None, None, None, None,
+                                          "linear", "curve_fit")
     tab._add_dataset(fit_dataset)
     tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(source))
     tab.bottom_panel.show_page("residual")
@@ -122,12 +123,13 @@ def _shoot_site_images(window, out_dir, settle):
     spectrum = Dataset(name="スペクトル", df=pd.DataFrame({"x": x, "y": background + peaks + rng.normal(0, 0.015, x.size)}),
                        x_col_name="x", y_col_name="y", color="#1f77b4")
     tab._add_dataset(spectrum)
-    x_sorted, baseline, corrected = calculate_baseline_als(spectrum.x_data, spectrum.y_data)
+    als_params = {"lam": suggest_als_smoothness(x.size), "p": 0.01}  # ダイアログの最初の値と同じ
+    x_sorted, baseline, corrected = calculate_baseline_als(spectrum.x_data, spectrum.y_data, **als_params)
     tab._add_dataset(Dataset(name="スペクトル_ベースライン", df=pd.DataFrame({"x": x_sorted, "y": baseline}),
                              x_col_name="x", y_col_name="y", color="#7f7f7f", linestyle="--"))
     corrected_dataset = Dataset(name="スペクトル_補正後", df=pd.DataFrame({"x": x_sorted, "y": corrected}),
                                 x_col_name="x", y_col_name="y", color="#d62728",
-                                provenance=build_provenance("baseline_als", {"lam": 1e5, "p": 0.01}, [spectrum]))
+                                provenance=build_provenance("baseline_als", als_params, [spectrum]))
     tab._add_dataset(corrected_dataset)
     tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(corrected_dataset))
     tab.bottom_panel.show_page("provenance")
@@ -169,12 +171,12 @@ def _shoot_bottom_panel(window, tab, out_dir, settle):
     """1本目のデータに指数関数でフィットした曲線を足し、元のデータを選んで下のパネルのタブを撮る。"""
     from PySide6.QtCore import QPoint, QRect
     from graphica.core.analysis import calculate_curve_fit
-    from graphica.gui.datasets.operations.fitting import _fit_dataset
+    from graphica.gui.datasets.operations.fitting import dataset_from_fit
 
     source = tab.project.datasets[0]
     fit = calculate_curve_fit(source.x_data, source.y_data, "指数関数")
-    fit_dataset, _text = _fit_dataset(source, fit, "指数関数", None, None, None, None, None, None, None,
-                                      "linear", "curve_fit")
+    fit_dataset, _text = dataset_from_fit(source, fit, "指数関数", None, None, None, None, None, None, None,
+                                          "linear", "curve_fit")
     tab._add_dataset(fit_dataset)
     tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(source))
     window.set_ui_mode("advanced")
@@ -219,6 +221,7 @@ def main():
     width, height = (int(v) for v in args.size.lower().split("x"))
 
     work_dir = tempfile.mkdtemp(prefix="graphica-screenshot-")
+    os.environ["LOCALAPPDATA"] = work_dir
     app_settings = _isolate_settings(work_dir)
     _silence_modals()
 
@@ -299,12 +302,12 @@ def main():
                 window.grab(rect).save(path)
                 saved.append(path)
         tab.inspector.show_page("properties")
-    if args.site:
-        saved += _shoot_site_images(window, args.out_dir, settle)
     if args.settings and hasattr(tab, "settings_rail_button"):
         saved += _shoot_settings_popover(window, tab, args.out_dir, settle)
     if args.bottom and hasattr(tab, "bottom_panel"):
         saved += _shoot_bottom_panel(window, tab, args.out_dir, settle)
+    if args.site:  # 今のタブを閉じるので最後に撮る
+        saved += _shoot_site_images(window, args.out_dir, settle)
     for path in saved:
         print(path, flush=True)
     # 終了処理(自動保存や設定の書き込み)は要らないので、そのまま抜ける

@@ -16,6 +16,8 @@ class ElidedLabel(QLabel):
     def setText(self, text):
         self._full_text = text or ""
         self._elide()
+        # 狭いと描く文字は空のまま変わらず、QLabel は何もしない。希望の幅が変わったことを自分で伝える
+        self.updateGeometry()
 
     def text(self):
         return self._full_text

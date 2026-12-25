@@ -3,7 +3,8 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QColor, QKeyEvent
 from PySide6.QtTest import QSignalSpy, QTest
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLabel, QStyle
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QStyle,
+                               QWidget)
 
 from graphica.gui import theme
 from graphica.gui.widgets import (ColorChipRow, ComboMirror, ElidedLabel, SectionHeader, SegmentedControl, SliderSpin,
@@ -243,6 +244,32 @@ def test_elided_label_keeps_the_full_text_and_shortens_what_it_shows(qapp):
 
     label.setText("短い")
     assert QLabel.text(label) == "短い" and label.toolTip() == ""
+
+
+@pytest.mark.parametrize("before", ["", "短い"])
+def test_elided_label_widens_when_its_text_gets_longer(qapp, before):
+    """幅が狭いと描く文字は空や「…」のまま変わらない。それでも新しい希望の幅をレイアウトに伝える。"""
+    row = QWidget()
+    layout = QHBoxLayout(row)
+    layout.addStretch(1)
+    label = ElidedLabel(before)
+    layout.addWidget(label)
+    row.resize(400, 40)
+    row.show()
+    QApplication.processEvents()
+    minimum = row.minimumSizeHint().width()
+    for text in ("cooling_curve", "cooling_curve_2"):
+        label.setText(text)
+        QApplication.processEvents()
+        assert QLabel.text(label) == text
+        assert label.width() == label.sizeHint().width()
+
+    label.setText("とても長いデータセットの名前" * 20)
+    QApplication.processEvents()
+    assert row.width() == 400 and row.minimumSizeHint().width() == minimum
+    assert QLabel.text(label).endswith("…")
+    row.close()
+
 
 # --- スイッチの見た目(チェックボックスのまま) ---
 
