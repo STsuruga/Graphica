@@ -77,8 +77,9 @@ No installation is needed.
   Because the executable is not code-signed, Windows SmartScreen may show "Windows protected your PC". Click
   **More info** and then **Run anyway**.
 - **macOS** (Apple Silicon): Extract the zip and move `Graphica.app` to the Applications folder.
-  Because the app is not signed, **the first time you open it, right-click (or Control-click) it and choose Open**.
-  Double-clicking alone is blocked by Gatekeeper. Intel Macs are not supported by the prebuilt app; run from source
+  Because the app is not signed, **Gatekeeper blocks a plain double-click the first time**.
+  On macOS 15 or later, try to open it once, dismiss the warning, then click **Open Anyway** in System Settings > Privacy & Security.
+  On macOS 14 or earlier, right-click (or Control-click) it and choose Open. Intel Macs are not supported by the prebuilt app; run from source
   instead.
 
 ### Switching the interface to English
