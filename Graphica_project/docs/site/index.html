@@ -92,7 +92,7 @@
       <div class="points">
         <div class="point"><span class="mark"></span><h3>読み込んでグラフに</h3><p>CSV・TXT・Excel をドラッグ&ドロップ。前後に測定条件の付いた装置の TXT や、見出しの無いファイルも読み込めます。</p></div>
         <div class="point"><span class="mark"></span><h3>解析もアプリの中で</h3><p>曲線フィット、ピーク検出、ベースライン補正、平滑化、積分、規格化。結果は新しいデータセットとして重ねて描き、元に戻せます。</p></div>
-        <div class="point"><span class="mark"></span><h3>論文の図に仕上げる</h3><p>軸・目盛・凡例・フォントを調整し、PNG / PDF / SVG に指定した大きさで書き出し。複数のパネルを並べた図や拡大図も作れます。</p></div>
+        <div class="point"><span class="mark"></span><h3>論文の図に仕上げる</h3><p>軸・目盛・凡例・フォントを調整し、PNG・PDF・SVG・TIFF・JPEG・EPS に指定した大きさで書き出し。複数のパネルを並べた図や拡大図も作れます。</p></div>
         <div class="point"><span class="mark"></span><h3>無料で、拡張できる</h3><p>MIT License のオープンソース。プラグインで、読み込める形式・フィットの式・専用の画面を増やせます。</p></div>
       </div>
     </div>
@@ -151,6 +151,7 @@
             <li>余白を入れると本文の範囲を点線で示し、「幅いっぱい」「幅の半分」をその範囲に合わせます</li>
             <li>よく使う余白は、名前を付けて登録できます</li>
             <li>文字の大きさを保つか、図と一緒に縮めるかを選べます</li>
+            <li>決めた大きさのまま、この窓からコピーと保存ができます</li>
           </ul>
           <a class="more" href="https://github.com/STsuruga/Graphica/wiki/11-エクスポートと印刷">書き出しについて</a>
         </div>
@@ -250,7 +251,7 @@
           <ul>
             <li>テキスト・矢印の注釈、領域のハイライト、拡大図(インセット)</li>
             <li>色覚の多様性に配慮した配色の確認(色覚シミュレーション)</li>
-            <li>PNG / PDF / SVG を指定した大きさで保存・コピー。学術誌の段幅の選択肢、一括エクスポート、印刷</li>
+            <li>PNG・PDF・SVG・TIFF・JPEG・EPS で、指定した大きさで保存。PNG と SVG はコピーも。学術誌の段幅の選択肢、一括エクスポート、印刷</li>
             <li>同じ図を描く Python スクリプト(再現できない図のときは、理由を示して出力しません)</li>
             <li>図のキャプション(LaTeX / Word 用)、HTML / PDF のレポート</li>
           </ul>
@@ -369,7 +370,7 @@
   <section class="en soft" id="english" lang="en">
     <div class="wrap">
       <h2>In English</h2>
-      <p>Graphica is a free, open-source desktop app (Windows / macOS) for turning CSV and Excel measurement data into publication-quality plots. Curve fitting (including multi-peak fitting with component areas and errors), peak detection, baseline correction, smoothing and integration are built in. Results are marked when the data behind them has changed, and can be recalculated with the same settings. Figures export to PNG, PDF and SVG at the size you choose on a page or slide.</p>
+      <p>Graphica is a free, open-source desktop app (Windows / macOS) for turning CSV and Excel measurement data into publication-quality plots. Curve fitting (including multi-peak fitting with component areas and errors), peak detection, baseline correction, smoothing and integration are built in. Results are marked when the data behind them has changed, and can be recalculated with the same settings. Figures export to PNG, PDF, SVG, TIFF, JPEG and EPS at the size you choose on a page or slide.</p>
       <p>Free plugins add 1D NMR processing, mass spectrometry, an Excel-like data sheet, a graph digitizer, element and physical constant tables, and a palette maker. The mass spectrometry plugin runs on Windows and macOS; the other five have been checked on Windows only.</p>
       <p>The interface is in Japanese by default. The main window, menus and key dialogs can be switched to English; some dialogs and the manual are in Japanese only. The macOS app is for Apple Silicon and is not signed: on macOS 15 or later, try to open it once, then choose Open Anyway in System Settings &gt; Privacy &amp; Security.</p>
       <p><a href="https://github.com/STsuruga/Graphica/releases/latest">Download the latest release</a> · <code>pip install graphica-plot</code> · <a href="https://github.com/STsuruga/Graphica/blob/master/README.en.md">README in English</a></p>
