@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTabWidget,
     QTableWidget,
@@ -33,6 +34,26 @@ from graphica.gui.theme import apply_form_spacing
 from graphica.gui.theme_color import DEFAULT_THEME_COLOR, theme_color_or_default
 
 
+class _ScrollPage(QScrollArea):
+    """環境設定の1つのタブ。中身が入りきらないときだけ縦にスクロールする。"""
+
+    def __init__(self, page):
+        super().__init__()
+        self.setObjectName("preferences_page")
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setWidget(page)
+
+    def sizeHint(self):
+        # 既定の値は文字の大きさから決まる上限で切られ、中身の高さが窓に伝わらない
+        return self.widget().sizeHint()
+
+    def minimumSizeHint(self):
+        # 横にはスクロールしないので、スクロールバーが出ても中身の右端が切れない幅を取る
+        width = self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
+        return QSize(width, super().minimumSizeHint().height())
+
+
 class PreferencesDialog(QDialog):
     """環境設定。値の入力と表示だけで、保存は呼び出し側が get_settings() の値で行う。"""
 
@@ -47,8 +68,7 @@ class PreferencesDialog(QDialog):
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
         self.setWindowTitle(tr("環境設定"))
-        # 見出しのチップで各グループの上の余白が広いので、小さいと見切れる
-        self.resize(480, 520)
+        self.resize(480, 520)  # 高さは開くときに _fit_height_to_screen() が決める
 
         outer_layout = QVBoxLayout(self)
         tabs = self.tabs = QTabWidget()
@@ -56,7 +76,7 @@ class PreferencesDialog(QDialog):
 
         general_tab = QWidget()
         layout = QVBoxLayout(general_tab)
-        tabs.addTab(general_tab, tr("一般"))
+        tabs.addTab(_ScrollPage(general_tab), tr("一般"))
 
         appearance_group = QGroupBox(tr("外観"))
         appearance_layout = QVBoxLayout(appearance_group)
@@ -194,7 +214,6 @@ class PreferencesDialog(QDialog):
         annotation_layout.addLayout(annotation_form)
         layout.addWidget(annotation_group)
 
-        # このタブはもう縦に長く、枠を足すと低い画面で OK が押せなくなる
         self.startup_notices_checkbox = QCheckBox(tr("起動時にお知らせを表示する"))
         self.startup_notices_checkbox.setToolTip(tr(
             "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。"
@@ -273,8 +292,9 @@ class PreferencesDialog(QDialog):
         from graphica.gui import ai_link
         from graphica.gui.ai_link.preferences_page import AiPreferencesPage
         self.ai_page = AiPreferencesPage(ai_link_enabled, ai_scope)
+        self.ai_scroll = _ScrollPage(self.ai_page)
         if ai_link.AVAILABLE:
-            tabs.addTab(self.ai_page, tr("AI 連携"))
+            tabs.addTab(self.ai_scroll, tr("AI 連携"))
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
                                     QDialogButtonBox.StandardButton.Cancel)
@@ -283,6 +303,19 @@ class PreferencesDialog(QDialog):
         outer_layout.addWidget(button_box)
 
         apply_form_spacing(self)
+
+    def showEvent(self, event):
+        # super() が窓の位置を決めるので、大きさはその前に決める
+        if not event.spontaneous():
+            self._fit_height_to_screen()
+        super().showEvent(event)
+
+    def _fit_height_to_screen(self):
+        """中身が全部見える高さにする。画面に入らなければ画面の高さまでにして、中身をスクロールさせる。"""
+        screen = (self.parentWidget() or self).screen()
+        margins = self.windowHandle().frameMargins()
+        available = screen.availableGeometry().height() - margins.top() - margins.bottom()
+        self.resize(self.width(), min(max(self.height(), self.sizeHint().height()), available))
 
     def _populate_plugin_list(self, plugin_records, disabled_names):
         """plugin_records=None なら「読み込んでいない」の1行だけ出す。エラーの行にはチェックを付けない。"""
@@ -458,7 +491,7 @@ class PreferencesDialog(QDialog):
 
     def show_page(self, page):
         if page == "ai":
-            self.tabs.setCurrentWidget(self.ai_page)
+            self.tabs.setCurrentWidget(self.ai_scroll)
 
     def get_ai_link_settings(self):
         """(受け付けるか, 見せる範囲)"""

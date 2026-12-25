@@ -445,7 +445,7 @@ def test_closing_the_window_closes_the_link(window):
 def test_preferences_turn_it_on_and_off(window, tab, monkeypatch):
     def choose(enabled, image):
         def exec_(dialog):
-            assert dialog.tabs.currentWidget() is dialog.ai_page
+            assert dialog.tabs.currentWidget().widget() is dialog.ai_page
             dialog.ai_page.enabled_checkbox.setChecked(enabled)
             (dialog.ai_page.image_radio if image else dialog.ai_page.overview_radio).setChecked(True)
             return PreferencesDialog.DialogCode.Accepted
