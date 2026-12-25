@@ -307,6 +307,7 @@ class ProjectIOMixin:
                 **self._gather_settings_from_ui(),
                 **template_parts(settings, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)})
             self.project.all_plot_settings[active] = self._gather_settings_from_ui()
+            self.project.match_shared_directions(active)
             record(axes_before, "書式テンプレートの適用")
             self._update_plot_appearance()
             return True
@@ -319,8 +320,9 @@ class ProjectIOMixin:
             style = subplot_styles[i % len(subplot_styles)]
             merged = {**settings, **template_parts(style, with_content, TEMPLATE_CONTENT_AXIS_SETTING_KEYS)}
             self.project.all_plot_settings[i] = merged
-            if i == self.project.active_axis_index:
-                self._apply_settings_to_ui_controls(merged)
+        self.project.match_shared_directions()
+        if active < len(self.project.all_plot_settings):
+            self._apply_settings_to_ui_controls(self.project.all_plot_settings[active])
 
         dataset_styles = template_data.get('dataset_styles') or []
         dataset_changes = []
