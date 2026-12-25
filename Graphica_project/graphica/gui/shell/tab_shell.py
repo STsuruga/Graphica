@@ -31,14 +31,19 @@ def build_tab_shell(app):
     app._left_panel_pages = {"datasets": app.dataset_page, "plugins": app.plugin_page}
 
     for key, icon_name, tooltip in (("datasets", "database", "データセット"), ("analysis", "math-function", "解析"),
-                                    ("notes", "message-2", "注釈"), ("plugins", "puzzle", "プラグイン"),
-                                    ("layout", "layout-grid", "レイアウト")):
+                                    ("notes", "message-2", "注釈"), ("layout", "layout-grid", "レイアウト"),
+                                    ("plugins", "puzzle", "プラグイン")):
         app.activity_rail.add_page(key, icon_name, tr(tooltip))
     app.activity_rail.page_requested.connect(
         lambda key: _show_left_page(app, key))
     # 帯の「プラグイン」は、パネルを出していても必ず一覧から(≡ からパネルを開くときは押したことにならない)
     app.activity_rail.page_clicked.connect(
         lambda key: app.plugin_page.show_list() if key == "plugins" else None)
+    # 固定したプラグインは「プラグイン」のすぐ下に並ぶ(そのため、上のページの並びでは「プラグイン」を最後にする)
+    app.activity_rail.pin_clicked.connect(app.plugin_page.open_folder_plugin)
+    app.activity_rail.menu_requested.connect(app.plugin_page.show_pin_menu)
+    app.plugin_page.pins_changed.connect(app.activity_rail.set_pins)
+    app.plugin_page.shown_plugin_changed.connect(app.activity_rail.set_open_pin)
     app.activity_rail.add_bottom_button(
         "moon", tr("ダークモード"), lambda: app.dark_mode_action.trigger())
     # ⚙ はテーマカラーのポップアップ(環境設定への入口もその中)

@@ -15,7 +15,7 @@ def window(tmp_path, monkeypatch, qapp):
 
 def test_rail_has_the_five_pages_in_the_mockup_order(window):
     rail = window.activity_rail
-    keys = ["datasets", "analysis", "notes", "plugins", "layout"]
+    keys = ["datasets", "analysis", "notes", "layout", "plugins"]  # 固定したプラグインが、最後の「プラグイン」の下に並ぶ
     assert all(rail.page_button(key) is not None for key in keys)
     layout = rail.layout()
     order = [layout.itemAt(i).widget() for i in range(len(keys))]

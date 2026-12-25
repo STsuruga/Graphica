@@ -75,6 +75,12 @@ class ColorPickerWidget(QWidget):
         self.hex_edit.setText(self._color.name())
         self.hex_edit.blockSignals(False)
 
+    def add_side_button(self, button):
+        """色見本と入力欄の右に、関係する画面を開くボタンを足す。"""
+        # show_quick_colors が足した、右端の伸びる余白より前に入れる
+        last = self._top_row.itemAt(self._top_row.count() - 1)
+        self._top_row.insertWidget(self._top_row.count() - (last.spacerItem() is not None), button)
+
     def show_quick_colors(self, colors):
         """見本と入力欄の下の段に、押すとすぐその色になるチップを並べる(色が同じなら作り直さない)。"""
         from graphica.gui.widgets import ColorChipRow

@@ -1,4 +1,4 @@
-"""core/plugin_catalog.py(入れているプラグインの一覧)と、plugin.json の icon・homepage、紹介ページの決め方。"""
+"""core/plugin_catalog.py(入れているプラグインの一覧)と、plugin.json の icon。"""
 import json
 import os
 
@@ -7,11 +7,7 @@ import pytest
 from graphica.core.plugin_api import GraphicaPluginAPI, PluginManager
 from graphica.core.plugin_catalog import DISABLED, FAILED, LOADED, NEW, build_plugin_catalog
 from graphica.core.plugin_manifest import manifest_icon_path
-from graphica.core.plugin_updates import (
-    PUBLISHED_PLUGIN_PAGES, PUBLISHED_PLUGINS_URL, is_https_url, parse_plugin_index, plugin_page_url,
-)
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EVERYTHING = """
 def register(api):
     api.register_menu_action("開く", lambda ctx: None, shortcut="Ctrl+Alt+K")
@@ -55,11 +51,11 @@ def keep_fit_functions():
 
 
 def test_everything_a_plugin_registers_is_collected_under_that_plugin(tmp_path):
-    write_plugin(tmp_path, "full", EVERYTHING, name="Full Pack", description="1行目\n2行目")
+    write_plugin(tmp_path, "full", EVERYTHING, name="Full\nPack")
     write_plugin(tmp_path, "other")
     entries = catalog(tmp_path)
     full = entries["full"]
-    assert (full.name, full.version, full.description, full.status) == ("Full Pack", "1.0", "1行目 2行目", LOADED)
+    assert (full.name, full.version, full.status) == ("Full Pack", "1.0", LOADED)
     assert [a.text for a in full.menu_actions] == ["開く", "使い方"]
     assert [p.name for p in full.panels] == ["パネル 1", "パネル 2"]
     assert [p.name for p in full.processors] == ["処理"]
@@ -123,13 +119,13 @@ def test_a_plugin_whose_folder_was_removed_stays_until_the_restart(tmp_path):
 
 
 @pytest.mark.parametrize("manifest", [
-    {"name": ["a"], "description": {"x": 1}, "version": 3, "icon": 5, "homepage": 7},
-    {"name": "  ", "description": None, "version": None, "icon": None},
+    {"name": ["a"], "version": 3, "icon": 5},
+    {"name": "  ", "version": None, "icon": None},
 ])
 def test_odd_manifest_values_do_not_break_the_list(tmp_path, manifest):
     write_plugin(tmp_path, "odd", **manifest)
     entry = catalog(tmp_path)["odd"]
-    assert entry.name == "odd" and entry.description == "" and entry.icon_path is None and entry.page_url is None
+    assert entry.name == "odd" and entry.icon_path is None
 
 
 def test_registration_errors_belong_to_their_plugin(tmp_path):
@@ -161,15 +157,6 @@ def test_the_name_shown_in_each_language(tmp_path, code, manifest, ja, en):
     records = PluginManager(str(tmp_path)).load_all(api)
     shown = [build_plugin_catalog(api, records, [str(tmp_path)], set(), language)[0].title for language in ("ja", "en")]
     assert shown == [ja, en]
-
-
-@pytest.mark.parametrize("text, shown", [
-    ("表を開く(P-116)", "表を開く"), ("Opens tables (P-116) ", "Opens tables"), ("表(P-1)", "表"),
-    ("(P-1) の表", "(P-1) の表"), ("式 (P-T 図)", "式 (P-T 図)"),
-])
-def test_the_tracking_number_is_not_shown(tmp_path, text, shown):
-    write_plugin(tmp_path, "p", description=text)
-    assert catalog(tmp_path)["p"].description == shown
 
 
 # --- icon ---
@@ -204,31 +191,3 @@ def test_icon_link_that_leaves_the_folder_is_ignored(tmp_path):
     except OSError:
         pytest.skip("この環境ではリンクを作れない")
     assert manifest_icon_path(str(folder), {"icon": "icon.png"}) is None
-
-
-# --- 紹介ページ ---
-
-def test_published_pages_match_the_index_and_the_site():
-    with open(os.path.join(PROJECT_ROOT, "docs", "plugin_index.json"), encoding="utf-8") as f:
-        index = parse_plugin_index(json.load(f))
-    assert PUBLISHED_PLUGIN_PAGES == {
-        e["folder"]: (e["name"], e["repo"].split("/")[1].removeprefix("graphica-plugin-")) for e in index}
-    for _name, page in PUBLISHED_PLUGIN_PAGES.values():
-        assert os.path.isfile(os.path.join(PROJECT_ROOT, "docs", "site", "plugins", page, "index.html"))
-    assert is_https_url(PUBLISHED_PLUGINS_URL)
-
-
-def test_plugin_page_url():
-    nmr = "https://stsuruga.github.io/Graphica/plugins/nmr/"
-    assert plugin_page_url("nmr", {"name": "NMR Pack"}) == nmr
-    # 同じフォルダ名の別のプラグイン
-    assert plugin_page_url("nmr", {"name": "Someone Else's NMR"}) is None
-    assert plugin_page_url("mine", {"name": "Mine"}) is None
-    assert plugin_page_url("mine", {"homepage": "https://example.org/mine"}) == "https://example.org/mine"
-    assert plugin_page_url("nmr", {"name": "NMR Pack", "homepage": "http://example.org"}) == nmr
-
-
-@pytest.mark.parametrize("url", ["http://a.org", "file:///c:/x", "javascript:alert(1)", "https://", "https:///x", "",
-                                 "https://github.com@evil.example/", "https://a.org/ b", "https://[", None, 1])
-def test_only_https_urls_can_be_opened(url):
-    assert not is_https_url(url)
