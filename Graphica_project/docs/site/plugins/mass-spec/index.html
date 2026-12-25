@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>質量分析 (MS) パック | .d と mzML を開いて同位体パターンと照合する Graphica のプラグイン</title>
+<meta name="description" content="Bruker の .d や mzML を開き、TIC と平均スペクトルの表示、組成式から計算した同位体パターンとの照合ができる、Graphica の無料のプラグインです。Windows と macOS で使えます。">
+<link rel="canonical" href="https://stsuruga.github.io/Graphica/plugins/mass-spec/">
+<link rel="icon" href="../../favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="../../images/icon-180.png">
+<meta name="theme-color" content="#0f4c5c">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Graphica">
+<meta property="og:title" content="質量分析 (MS) パック | Graphica のプラグイン">
+<meta property="og:description" content="Bruker の .d や mzML を開き、TIC と平均スペクトルの表示、組成式から計算した同位体パターンとの照合ができる、Graphica の無料のプラグインです。Windows と macOS で使えます。">
+<meta property="og:url" content="https://stsuruga.github.io/Graphica/plugins/mass-spec/">
+<meta property="og:image" content="https://stsuruga.github.io/Graphica/plugins/mass-spec/main.png">
+<meta property="og:image:width" content="2480">
+<meta property="og:image:height" content="1720">
+<meta property="og:image:alt" content="MS ビューア。上段に TIC と選んだ時間範囲、中段に平均スペクトル、下段に組成式から計算した同位体パターン">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "質量分析 (MS) パック(Graphica のプラグイン)",
+  "description": "Bruker の .d や mzML を開き、TIC と平均スペクトルの表示、組成式から計算した同位体パターンとの照合ができる、Graphica の無料のプラグインです。Windows と macOS で使えます。",
+  "url": "https://stsuruga.github.io/Graphica/plugins/mass-spec/",
+  "applicationCategory": "ScientificApplication",
+  "operatingSystem": "Windows, macOS",
+  "downloadUrl": "https://github.com/STsuruga/graphica-plugin-mass-spec/releases/latest",
+  "screenshot": "https://stsuruga.github.io/Graphica/plugins/mass-spec/main.png",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "inLanguage": "ja",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "JPY"
+  },
+  "isPartOf": {
+    "@type": "SoftwareApplication",
+    "name": "Graphica",
+    "url": "https://stsuruga.github.io/Graphica/"
+  }
+}
+</script>
+
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="logo" href="../../"><img src="../../images/icon-64.png" alt="" width="28" height="28">Graphica</a>
+    <nav class="top" aria-label="ページ内の移動">
+      <a href="#features">できること</a>
+      <a href="#usage">使い方</a>
+      <a href="#notes">注意</a>
+      <a href="#install">入れ方</a>
+      <a href="../../#plugins">プラグイン一覧</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap crumbs"><a href="../../">Graphica</a> › <a href="../../#plugins">プラグイン</a> › 質量分析 (MS) パック</div>
+  <div class="hero plugin-hero">
+    <div class="wrap">
+      <h1>質量分析 (MS) パック</h1>
+      <p class="lead">Bruker の .d や mzML を開き、TIC から選んだ範囲の平均スペクトルを表示します。組成式から計算した同位体パターンと照合し、そのまま図にできます。</p>
+      <div class="badges"><span class="badge">Graphica v2.6.0 以降</span><span class="badge">Windows / macOS</span><span class="badge">無料(MIT License)</span></div>
+      <div class="cta">
+        <a class="btn primary big" data-plugin="mass-spec" data-eager href="https://github.com/STsuruga/graphica-plugin-mass-spec/releases/latest">最新版をダウンロード</a>
+      </div>
+      <p class="dl-meta" data-plugin-meta="mass-spec" aria-live="polite">最新版の zip は、GitHub のリリースのページにあります。</p>
+      <p class="dl-hint">保存した zip は、展開しないでそのまま使います。<a href="#install">入れ方</a></p>
+      <div class="shot">
+        <img src="main.png" width="2480" height="1720" alt="MS ビューア。上段に TIC と選んだ時間範囲、中段に平均スペクトル、下段に組成式から計算した同位体パターン">
+      </div>
+    </div>
+  </div>
+
+  <section class="soft" id="facts">
+    <div class="wrap">
+      <h2>自分の作業に使えるか</h2>
+      <p class="sub">対応しているものと、できないことです。</p>
+      <div class="table-wrap">
+        <table class="facts">
+          <tr><th scope="row">開けるもの</th><td>Bruker の <code>.d</code> フォルダ(<code>analysis.baf</code>)と mzML。<code>.d</code> を確かめた装置は micrOTOF です</td></tr>
+          <tr><th scope="row">条件が付くもの</th><td>対応していない圧縮方式の <code>.d</code> は、<a href="https://proteowizard.sourceforge.io/download.html">ProteoWizard</a> の msconvert がインストールされていれば、自動で変換して開きます(Windows のみ)</td></tr>
+          <tr><th scope="row">開けないもの</th><td>numpress で圧縮した mzML</td></tr>
+          <tr><th scope="row">必要な Graphica</th><td>v2.6.0 以降</td></tr>
+          <tr><th scope="row">動作を確かめた環境</th><td>Windows と macOS</td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>できること</h2>
+      <p class="sub">画面とグラフは、説明用に合成したデータです。画像を押すと、大きく表示します。</p>
+      <div class="step full">
+        <div class="text">
+          <span class="label">見る</span>
+          <h3>TIC をドラッグして、平均スペクトルを出す</h3>
+          <ul>
+            <li>Shift+ドラッグで背景の範囲を選ぶと、その平均を差し引きます。</li>
+            <li>正と負を切り替えた測定では、片方の極性だけを平均します。</li>
+            <li>スペクトルの上で Shift+ドラッグすると、2本のピークの間隔(Δm/z)を測れます。</li>
+            <li>このページの一番上の画面が、その例です。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="step">
+        <div class="text">
+          <span class="label">照合</span>
+          <h3>組成式と付加イオンから、同位体パターンを計算する</h3>
+          <ul>
+            <li>計算と実測の m/z、誤差(ppm)、相対強度を表に並べます。</li>
+            <li>[M+H]+ や [M−H]− などの標準のセットに、<code>[2M+Na]+</code> のような表記を足せます。</li>
+            <li>計算パターンは、ビューアの下段に並べて比べられます。</li>
+          </ul>
+        </div>
+        <a class="pic" href="match.png"><img src="match.png" width="1520" height="1040" alt="同位体パターンの照合の画面。組成式と付加イオンを入れ、計算と実測の m/z、誤差、相対強度が表に並ぶ" loading="lazy"></a>
+      </div>
+      <div class="step flip">
+        <div class="text">
+          <span class="label">図にする</span>
+          <h3>実測と計算を、1つの図に重ねる</h3>
+          <ul>
+            <li>TIC・スペクトル・ピーク(棒とラベル)・計算パターンを、Graphica のグラフに送れます。</li>
+            <li>送った後は、Graphica の普通のデータセットとして整えて書き出せます。</li>
+            <li>棒で描く種類「Stick」が、Graphica のグラフに加わります。</li>
+          </ul>
+        </div>
+        <a class="pic" href="graph.png"><img src="graph.png" width="1535" height="969" alt="Graphica で書き出した図。実測のスペクトルと計算した同位体パターンを重ねている" loading="lazy"></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="soft" id="usage">
+    <div class="wrap">
+      <h2>使い方の流れ</h2>
+      <ol class="flow">
+        <li><strong>≡ ▸ プラグイン ▸ MS ビューアを開く</strong> でウィンドウを開きます。</li>
+        <li><strong>ファイル ▸ .d を開く</strong> で測定を開きます(mzML も開けます)。</li>
+        <li>上段の TIC をドラッグして、時間の範囲を選びます。中段に平均スペクトルが出ます。</li>
+        <li><strong>解析 ▸ 同位体パターンの照合</strong> で組成式を入れ、「計算」を押します。</li>
+        <li>「転送」メニューか、スペクトルの右クリックから、グラフに送ります。</li>
+      </ol>
+      <p>くわしい操作は <a href="https://github.com/STsuruga/Graphica/wiki/17-プラグイン一覧#質量分析-ms-パック">使い方(Wiki)</a> にあります。</p>
+    </div>
+  </section>
+
+  <section id="notes">
+    <div class="wrap">
+      <h2>知っておくこと</h2>
+      <ul class="notes">
+        <li>棒(centroid)のデータ、0 の点を省いた波形、正負を切り替えた測定は、合成したデータで確かめています。ほかの装置の実際の測定では確かめていません。</li>
+        <li>棒のデータは、既定では ±10 ppm の幅でまとめて平均します。四重極やイオントラップのように m/z のばらつきが大きい装置では強度が低く出るので、表示 ▸ 表示設定 ▸ 平均 で幅を広げてください。</li>
+        <li>mzML に自分で変換するときは、numpress 圧縮と peakPicking を使わないでください。</li>
+        <li>v1.1.0 以前を使っている場合は、最新版への更新をお勧めします。</li>
+      </ul>
+      <p class="small">Bruker・micrOTOF は Bruker の商標です。このプラグインは Bruker とは関係がなく、Bruker のプログラムやライブラリは含まず、使いません。</p>
+    </div>
+  </section>
+
+  <section class="soft" id="install">
+    <div class="wrap">
+      <h2>入れ方と更新</h2>
+      <ol class="flow">
+        <li>上の「最新版をダウンロード」で、zip を保存します。展開はしません。</li>
+        <li>Graphica の左下の <strong>⚙</strong> から「環境設定...」を開き、「プラグイン」タブの「プラグインをインストール...」で zip を選びます。</li>
+        <li>Graphica を再起動します。</li>
+      </ol>
+      <p>Graphica をまだ入れていない場合は、先に <a href="../../#download">Graphica をダウンロード</a>してください(無料)。</p>
+      <div class="note"><strong>macOS の Safari で保存するとき</strong><br>zip が自動で展開されて、フォルダになることがあります。そのときは、Safari ▸ 設定... ▸ 一般 の「ダウンロード後、“安全な”ファイルを開く」をオフにして、もう一度ダウンロードしてください。</div>
+      <h3 style="margin-top:28px">新しい版に更新する</h3>
+      <p>Graphica が1日1回、起動したときに新しい版を調べて知らせます。<strong>≡ ▸ ヘルプ ▸ プラグインの更新を確認...</strong> でも調べて更新できます。このページから新しい zip を保存し、同じ手順で入れても上書きされます。</p>
+    </div>
+  </section>
+
+  <section id="others">
+    <div class="wrap">
+      <h2>ほかのプラグイン</h2>
+      <ul class="others">
+        <li><a class="btn compact" href="../nmr/">NMR パック</a></li>
+        <li><a class="btn compact" href="../sheet/">データシート</a></li>
+        <li><a class="btn compact" href="../digitizer/">グラフのデジタイズ</a></li>
+        <li><a class="btn compact" href="../element-constants/">元素・物理定数テーブル</a></li>
+        <li><a class="btn compact" href="../color-studio/">カラースタジオ</a></li>
+      </ul>
+      <p><a href="../../">Graphica のホームページへ</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/STsuruga/graphica-plugin-mass-spec/releases">更新履歴</a>
+      <a href="https://github.com/STsuruga/Graphica/wiki/17-プラグイン一覧#質量分析-ms-パック">使い方(Wiki)</a>
+      <a href="https://github.com/STsuruga/graphica-plugin-mass-spec/issues">不具合の報告・要望</a>
+      <a href="https://github.com/STsuruga/graphica-plugin-mass-spec">ソースコード</a>
+      <a href="../../">Graphica</a>
+    </div>
+    <p>質量分析 (MS) パックは MIT License のオープンソースソフトウェアです。</p>
+  </div>
+</footer>
+
+<script src="../download.js" defer></script>
+</body>
+</html>
