@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication
 
 from graphica.core.i18n import tr
 from graphica.core.version import APP_NAME
+from graphica.gui.send_to_app import add_menu_item as add_send_to_app_item
 from graphica.gui.theme import apply_theme
 
 
@@ -131,6 +132,7 @@ FILE_MENU = TopMenu("ファイル(&F)", "_file_menu", (
         Item("名前を付けてエクスポート(&S)...", "_on_export_plot", attr="save_action"),
         # Ctrl+C は文字のコピーとぶつかるので割り当てない
         Item("グラフをコピー(&C)", "_on_copy_plot_to_clipboard"),
+        Custom(add_send_to_app_item),
         Item("印刷(&R)...", "_on_print_plot", QKeySequence.StandardKey.Print, attr="print_action"),
         Item("バッチエクスポート(&B)...", "_on_batch_export"),
         Item("Pythonスクリプトとしてエクスポート...", "_on_export_python_script"),

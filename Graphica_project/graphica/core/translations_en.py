@@ -774,6 +774,20 @@ TRANSLATIONS = {
     "オレンジ": "Orange",
     "イエロー": "Yellow",
     "無題のプロジェクト": "Untitled project",
+    "{app} に送る": "Send to {app}",
+    "今のグラフの写しを {app} の図に置きます。{app} が開いていなければ起動します。":
+        "Places a copy of the current graph in your {app} figure. Starts {app} if it is not running.",
+    "{app} に送っています...": "Sending to {app}...",
+    "{app} に送りました": "Sent to {app}",
+    "「{name}」を {app} に送れませんでした。": "\"{name}\" could not be sent to {app}.",
+    "{app} が見つかりません。{app} を入れ直してから、もう一度送ってください。":
+        "{app} was not found. Reinstall {app}, then send the graph again.",
+    "グラフの写しを書けませんでした。ディスクの空きを確かめて、もう一度送ってください。\n{reason}":
+        "A copy of the graph could not be written. Check the free disk space, then send the graph again.\n{reason}",
+    "{app} がファイルを読めませんでした。もう一度送っても同じなら、プロジェクトを保存して、{app} の「グラフ」からそのファイルを選んでください。":
+        "{app} could not read the file. If sending it again does not help, save the project and choose that file with the Graph tool in {app}.",
+    "{app} が起動しないか、答えませんでした。{app} を開いてから、もう一度送ってください。":
+        "{app} did not start or did not respond. Open {app}, then send the graph again.",
     "タブを複製": "Duplicate Tab",
     "タブを複製しています...": "Duplicating the tab...",
     "タブを複製できませんでした。元のタブはそのままです。\n{reason}":
