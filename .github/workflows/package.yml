@@ -26,6 +26,11 @@ on:
       - "Graphica_project/graphica/assets/**"
       - "Graphica_project/graphica/sample_data/**"
       - "Graphica_project/graphica/plugin/**"
+      - "Graphica_project/graphica/core/render_protocol.py"
+      - "Graphica_project/graphica/gui/render_worker.py"
+      - "Graphica_project/graphica/gui/project_rendering.py"
+      - "Graphica_project/docs/render_protocol/**"
+      - "Graphica_project/scripts/check_render_worker.py"
       - "LICENSE"
       - "THIRD_PARTY_LICENSES.md"
       - ".github/workflows/package.yml"
@@ -111,6 +116,17 @@ jobs:
           }
           $command = (Get-ItemProperty "HKCU:\Software\Classes\Graphica.Project\shell\open\command")."(default)"
           if ($command -notlike "*Graphica.exe*%1*") { throw "unexpected open command: $command" }
+          # ほかのソフトが Graphica を見つけるための登録(docs/render_protocol/)
+          $version = python -c "from graphica.core.version import __version__; print(__version__)"
+          $entry = Get-ItemProperty "HKCU:\Software\Graphica\Install"
+          if ($entry.ExePath -ne (Join-Path $dir "Graphica.exe") -or $entry.Version -ne $version) { throw "unexpected registration: $entry" }
+          # 描く役を、登録された場所から起動して、約束の見本のとおりに答えるか確かめる
+          python scripts/check_render_worker.py $entry.ExePath
+          if ($LASTEXITCODE -ne 0) { throw "the render worker did not pass" }
+          # 更新のときに動いている描く役
+          $pipe = [System.IO.Pipes.NamedPipeServerStream]::new("graphica-ci", "InOut", 1, "Byte", "Asynchronous")
+          $worker = Start-Process $entry.ExePath -ArgumentList "--render-worker", "graphica-ci" -PassThru
+          if (-not $pipe.WaitForConnectionAsync().Wait(60000)) { throw "the render worker did not connect" }
           # AI 連携の橋渡しが、窓用の exe でも標準入出力で答えるか。動かしたまま更新して、更新の邪魔をしないことも確かめる
           $info = [System.Diagnostics.ProcessStartInfo]::new((Join-Path $dir "Graphica.exe"), "--ai-bridge")
           $info.UseShellExecute = $false
@@ -130,6 +146,8 @@ jobs:
           $update.WaitForExit()
           if ($update.ExitCode -ne 0) { Get-Content $log -Tail 50; throw "the update install failed: $($update.ExitCode)" }
           if (-not $bridge.HasExited) { throw "the AI bridge was still running after the update" }
+          if (-not $worker.HasExited) { throw "the render worker was still running after the update" }
+          $pipe.Dispose()
           $deadline = (Get-Date).AddSeconds(60)
           while (-not (Get-Process Graphica -ErrorAction SilentlyContinue)) {
             if ((Get-Date) -gt $deadline) { Get-Content $log -Tail 50; throw "Graphica was not started again after the update" }
@@ -142,6 +160,23 @@ jobs:
           Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
           Start-Sleep -Seconds 3
           if (Test-Path "HKCU:\Software\Classes\Graphica.Project") { throw "the association was not removed" }
+          if (Test-Path "HKCU:\Software\Graphica\Install") { throw "the registration was not removed" }
+
+      # 全員向けに、関連付けなしで入れても登録があり、アンインストールで消えるか
+      - name: Check the installer for all users
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist\Graphica-*-setup.exe | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP "GraphicaAllUsers"
+          Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/ALLUSERS", "/NORESTART", '/TASKS=""', "/DIR=$dir" -Wait
+          if (Test-Path "HKLM:\Software\Classes\Graphica.Project") { throw "the association was made without being asked for" }
+          $version = python -c "from graphica.core.version import __version__; print(__version__)"
+          $entry = Get-ItemProperty "HKLM:\Software\Graphica\Install"
+          if ($entry.ExePath -ne (Join-Path $dir "Graphica.exe") -or $entry.Version -ne $version) { throw "unexpected registration: $entry" }
+          if (-not (Test-Path $entry.ExePath)) { throw "$($entry.ExePath) does not exist" }
+          Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+          Start-Sleep -Seconds 3
+          if (Test-Path "HKLM:\Software\Graphica\Install") { throw "the registration was not removed" }
 
       - name: Upload installer
         uses: actions/upload-artifact@v4
@@ -196,6 +231,10 @@ jobs:
           for mod in _vq _hierarchy; do
             find dist -path "*scipy/cluster/${mod}*" | grep -q . || { echo "scipy.cluster.${mod} が同梱されていない"; exit 1; }
           done
+
+      # ほかのソフトに頼まれて描く役が、.app でも約束の見本(docs/render_protocol/)のとおりに答えるか
+      - name: Check the render worker
+        run: python scripts/check_render_worker.py dist/Graphica.app/Contents/MacOS/Graphica
 
       - name: Zip .app bundle with license files
         # .app はシンボリックリンクを含むので ditto で固めてから上げる。ライセンスは
