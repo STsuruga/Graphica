@@ -11,9 +11,12 @@ import numpy as np
 import pandas as pd
 import pytest
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox, QScrollArea
 
 import graphica.gui.app_settings as app_settings_module
+import graphica.gui.export_preview_panel as panel_module
+from graphica.gui import dialog_dirs
 from graphica.gui.main_window import PlotterApp
 from graphica.core.dataset import Dataset
 
@@ -668,3 +671,107 @@ def test_toggling_the_checkbox_refreshes_the_preview(window_with_plot, monkeypat
     monkeypatch.setattr(panel, "_refresh_timer", type("T", (), {"start": lambda self: calls.append(1)})())
     panel.visible_range_checkbox.setChecked(False)
     assert calls == [1]
+
+
+# --- 「コピー」と「名前を付けて保存」が、処理の様子を自分で見せる ---
+
+@pytest.fixture
+def shown_panel(window_with_plot, monkeypatch):
+    """ボタンが見えるまで下に送ったタブ。窓の知らせは panel.told に入る。"""
+    window = window_with_plot
+    window.resize(1300, 900)
+    panel = window.export_preview_panel
+    page = panel.parentWidget()
+    while not isinstance(page, QScrollArea):
+        page = page.parentWidget()
+    for _ in range(100):
+        page.ensureWidgetVisible(panel.save_button)
+        if panel.save_button.is_on_screen() and panel.copy_button.is_on_screen():
+            break
+        QTest.qWait(20)
+    assert panel.save_button.is_on_screen() and panel.copy_button.is_on_screen()
+    panel.told = []
+    monkeypatch.setattr(panel_module.motion, "toast", lambda _widget, text: panel.told.append(text))
+    return panel
+
+
+def _watch_drawing(panel, monkeypatch, button):
+    """図を描いている間のボタンの文字を集める。"""
+    seen = []
+    real = panel._make_temp_canvas_for_output
+
+    def draw(*args, **kwargs):
+        seen.append(button.text())
+        return real(*args, **kwargs)
+    monkeypatch.setattr(panel, "_make_temp_canvas_for_output", draw)
+    return seen
+
+
+@pytest.mark.parametrize("fmt", ["PNG", "SVG"])
+def test_the_copy_button_tells_that_it_copied(shown_panel, monkeypatch, fmt):
+    panel, button = shown_panel, shown_panel.copy_button
+    panel.copy_format_combo.setCurrentText(fmt)
+    panel.main_window.statusBar().clearMessage()
+    button._done_timer.setInterval(100)
+    seen, places = _watch_drawing(panel, monkeypatch, button), [w.geometry() for w in (button, panel.save_button)]
+    button.click()
+    assert set(seen) == {"コピー中..."}
+    assert (button.text(), button.look.before, button.property("showsDone")) == ("コピーしました", "check", True)
+    assert panel.told == [] and panel.main_window.statusBar().currentMessage() == ""
+    QApplication.processEvents()
+    assert [w.geometry() for w in (button, panel.save_button)] == places
+    QTest.qWait(300)
+    assert (button.text(), button.look.before, button.property("showsDone")) == ("コピー", "copy", False)
+
+
+def test_the_save_button_tells_that_it_saved(shown_panel, monkeypatch, tmp_path):
+    panel, button = shown_panel, shown_panel.save_button
+    path = str(tmp_path / "a.png")
+    while_asking = []
+    monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: (while_asking.append(button.text()), (path, ""))[1])
+    seen = _watch_drawing(panel, monkeypatch, button)
+    button.click()
+    assert while_asking == ["名前を付けて保存..."] and seen == ["保存しています..."]
+    assert button.text() == "保存しました" and panel.told == []
+    assert path in panel.main_window.statusBar().currentMessage()  # 保存先は、下の帯だけが伝える
+
+
+@pytest.mark.parametrize("stop", ["cancel", "size", "fail"])
+def test_nothing_is_called_done_when_it_was_not(shown_panel, monkeypatch, tmp_path, stop):
+    panel = shown_panel
+    messages = _capture_message_box(monkeypatch)
+    path = tmp_path / "a.png"
+    monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: ("" if stop == "cancel" else str(path), ""))
+    monkeypatch.setattr(panel_module, "confirm_output_size", lambda *a, **k: stop != "size")
+
+    def fail(*_args, **_kwargs):
+        raise OSError("書けない")
+    if stop == "fail":
+        monkeypatch.setattr(panel_module, "save_figure", fail)
+        monkeypatch.setattr(panel, "_render_full_figure_bytes", lambda *a, **k: None)
+    panel.save_button.click()
+    assert panel.save_button.text() == "名前を付けて保存..." and not path.exists()
+    if stop != "cancel":
+        panel.copy_button.click()
+        assert panel.copy_button.text() == "コピー"
+    assert panel.told == [] and len(messages["warning"]) == (2 if stop == "fail" else 0)
+
+
+def test_an_unexpected_error_puts_the_button_back(shown_panel, monkeypatch):
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("想定外")
+    monkeypatch.setattr(shown_panel, "_render_full_figure_bytes", fail)
+    with pytest.raises(RuntimeError):
+        shown_panel._on_copy_clicked()
+    assert shown_panel.copy_button.text() == "コピー"
+
+
+def test_the_menu_and_a_hidden_button_keep_the_notice(shown_panel, monkeypatch, tmp_path):
+    panel = shown_panel
+    panel.copy_to_clipboard()
+    assert panel.told == ["コピーしました"] and panel.copy_button.text() == "コピー"
+    monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: (str(tmp_path / "a.png"), ""))
+    panel.main_window.inspector.show_page("axes")
+    QApplication.processEvents()
+    panel._on_save_clicked()
+    assert panel.told == ["コピーしました", "書き出しました"] and panel.save_button.text() == "名前を付けて保存..."

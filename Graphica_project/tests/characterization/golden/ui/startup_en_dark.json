@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "7160bb04d57dadf98af23b56cce662ecf31a4d6eb425abd85795356514b3f075",
+  "stylesheet_sha256": "6bf16893d3a545fe09e0343301c008a0e369ffcd554363b673cb467069945a84",
   "palette": {
    "Window": "#ff111417",
    "WindowText": "#ffe6e9ec",
@@ -4135,7 +4135,7 @@
                         ]
                        },
                        {
-                        "class": "QPushButton",
+                        "class": "ProgressButton",
                         "text": "Copy",
                         "visible": false,
                         "enabled": true,
@@ -4146,7 +4146,7 @@
                         }
                        },
                        {
-                        "class": "QPushButton",
+                        "class": "ProgressButton",
                         "text": "Save As...",
                         "visible": false,
                         "enabled": true,

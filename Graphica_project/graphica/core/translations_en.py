@@ -1020,6 +1020,8 @@ TRANSLATIONS = {
     "保存しました": "Saved",
     "書き出しました": "Exported",
     "コピーしました": "Copied",
+    "コピー中...": "Copying...",
+    "保存しています...": "Saving...",
     "列の選択: {name}": "Choose columns: {name}",
     "シート": "Sheet",
     "ヘッダー行": "Header row",
