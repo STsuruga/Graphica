@@ -1,7 +1,6 @@
 """ドックの配置: 右のインスペクタの組み立てと、起動時の復元(パネルは固定で、動かせない)。"""
 import logging
 from PySide6.QtWidgets import QDockWidget, QVBoxLayout, QWidget
-from graphica.core.data_fingerprint import changed_source_text
 from graphica.core.i18n import tr
 from graphica.gui import app_settings, theme
 from graphica.gui.builders.common import DOCK_LAYOUT_VERSION
@@ -10,8 +9,8 @@ from graphica.gui.builders.axis_format_sections import build_axis_format_section
 from graphica.gui.builders.axis_range_sections import build_axis_range_sections
 from graphica.gui.builders.property_sections import attach_header_switch, build_section
 from graphica.gui.shell.changed_source_marks import refresh_changed_source_marks
-from graphica.gui.shell.inspector import (INSPECTOR_PAGES, Inspector, TargetHeader, scroll_page,
-                                          section_state_texts, wrap_long_rows)
+from graphica.gui.shell.inspector import (INSPECTOR_PAGES, Inspector, TargetHeader, refresh_target, scroll_page,
+                                          wrap_long_rows)
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +70,7 @@ def arrange_property_docks(app):
     # 機能のオン/オフ(1行を占めるチェックボックス)はスイッチにする
     theme.make_option_rows_switches(app.inspector)
 
-    # 選んでいるデータセットの見出しと節の状態は、描き直すたびに合わせる(選択・名前・種類の変更をまとめて拾える)
+    # 見出しと節の状態は、描き直すたびにも合わせる(名前・種類の変更をまとめて拾える)
     app.canvas.mpl_connect('draw_event', lambda _event: refresh_inspector(app))
 
 
@@ -131,23 +130,15 @@ def _on_inspector_page_changed(app):
 
 
 def refresh_inspector(app):
-    """右の見出しと、節の見出しの右の状態の文字を、表示しているデータセットに合わせる。"""
-    dataset = app.property_panel.shown_dataset()
+    """描き直しのたびに呼ぶ。選択が変わっただけのときは property_panel.update_ui_state が refresh_target を呼ぶ。"""
     refresh_changed_source_marks(app)
     app.panels['dataset_tree'].refresh_data_editor()
-    changed = app.changed_source_names.get(getattr(dataset, 'dataset_id', None))
-    app.inspector_target.set_dataset(dataset, changed_source_text(changed))
+    refresh_target(app)
     # 系列の数と並び(行数・列数・自由配置)が変わったのも、描き直しで拾う
     if hasattr(app, 'subplot_target_bar'):
         app.subplot_target_bar.refresh()
     if hasattr(app, 'apply_format_to_all_button'):
         app.apply_format_to_all_button.setVisible(len(app.project.all_plot_settings) > 1)
-    states = section_state_texts(dataset)
-    for key, entry in getattr(app, '_prop_sections', {}).items():
-        toggle = entry['toggle']
-        if hasattr(toggle, 'set_state_text'):
-            # スイッチのある節は、スイッチがオン/オフを見せる
-            toggle.set_state_text("" if 'switch' in entry else states.get(key, ""))
 
 
 def restore_dock_layout(app):

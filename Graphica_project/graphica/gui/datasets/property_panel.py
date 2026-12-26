@@ -8,7 +8,7 @@ from graphica.core.label_utils import infer_axis_label_from_column_name
 from graphica.core.marker_style import MARKER_EDGE_COLOR, MARKER_FILL_COLOR, marker_is_unfilled
 from graphica.gui.binding import Binder
 from graphica.gui.builders import canvas_area, property_sections, property_widgets
-from graphica.gui.shell import bottom_panel
+from graphica.gui.shell import bottom_panel, inspector
 from graphica.gui.dataset_bindings import DATASET_PROPERTY_BINDINGS, NO_ERROR_COLUMN_LABEL, NO_MARKER
 from graphica.gui.dataset_style_icon import NON_LINE_PLOT_TYPES, NON_MARKER_PLOT_TYPES
 
@@ -33,7 +33,7 @@ class DatasetPropertyPanel:
         signal.connect(lambda *_: self.on_property_changed(widget))
 
     def on_subplot_target_changed(self, index):
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None or index == -1:
             return
         if dataset.subplot_target == index:
@@ -165,7 +165,7 @@ class DatasetPropertyPanel:
         グラデーションは線か塗りのある種別('Line'/'Line+Scatter'/'Area')でだけ出す。
         対象(線/塗り/両方)を選べるのは 'Area' だけなので、その欄は 'Area' のときだけ出す。
         """
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         plot_type = dataset.plot_type if dataset is not None else self._app.ui.plot_type_combo.currentText()
         supports_gradient = plot_type in ('Line', 'Line+Scatter', 'Area')
 
@@ -185,7 +185,7 @@ class DatasetPropertyPanel:
         平滑化は線で結ぶ種別('Line'/'Line+Scatter')でだけ出す。ほかの種別では平滑化した線が
         マーカー・棒・塗りを置き換えてしまう(描画側も同じ条件で確かめている)。
         """
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         plot_type = dataset.plot_type if dataset is not None else self._app.ui.plot_type_combo.currentText()
         is_smoothable_type = plot_type in ('Line', 'Line+Scatter')
         self._app.ui.smoothing_checkbox.setVisible(is_smoothable_type)
@@ -200,7 +200,7 @@ class DatasetPropertyPanel:
         棒と面では誤差の帯が合わない(面は塗りと重なる)ので、「誤差バンド」「両方」を選べなくする。
         保存済みの値は変えない。
         """
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         plot_type = dataset.plot_type if dataset is not None else self._app.ui.plot_type_combo.currentText()
         band_ok = plot_type not in ('Bar', 'Area')
         model = self._app.error_display_combo.model()
@@ -217,7 +217,7 @@ class DatasetPropertyPanel:
         値で色分けする種類は塗りを色の対応が受け持つので、塗りの「色を指定」を選べなくする(保存済みの値は変えない)。
         """
         app = self._app
-        dataset = app._get_current_dataset()
+        dataset = self.shown_dataset()
         plot_type = dataset.plot_type if dataset is not None else app.ui.plot_type_combo.currentText()
         marker = app.ui.marker_combo.currentData()
         uses_lines = plot_type not in NON_LINE_PLOT_TYPES
@@ -253,7 +253,7 @@ class DatasetPropertyPanel:
         オフセットなどの詳細はウォーターフォールを有効にしたときだけ出す。
         2Dマップは描画でウォーターフォールの経路を通らないので、チェックボックスごと隠す。
         """
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         is_2d = dataset is not None and dataset.data_kind == '2d_grid'
         if is_2d:
             for widget in (
@@ -412,6 +412,8 @@ class DatasetPropertyPanel:
             # 行を隠したあとで見出しもそろえる(起動直後もこの経路を通る)
             self._app._update_property_section_visibility()
 
+        inspector.refresh_target(self._app)
+
     def _set_dataset_page_stats(self, dataset):
         # 左パネルの統計カード(タブの骨組みを作る前に呼ばれることがある)
         page = getattr(self._app, 'dataset_page', None)
@@ -438,7 +440,7 @@ class DatasetPropertyPanel:
             self._app.stats_summary_label.setText("-")
 
     def on_plot_column_changed(self):
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None:
             return
 
@@ -494,7 +496,7 @@ class DatasetPropertyPanel:
 
     def on_data_2d_toggled(self, checked):
         """2Dマップとして扱うかを切り替える。Z 列が未設定なら X/Y 以外の最初の列を選んでおく。"""
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None:
             return
         new_data_kind = '2d_grid' if checked else '1d'
@@ -520,7 +522,7 @@ class DatasetPropertyPanel:
         self.update_2d_controls_visibility()
 
     def on_z_column_changed(self):
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None:
             return
         new_z_col = self._app.z_col_combo.currentText()
@@ -533,7 +535,7 @@ class DatasetPropertyPanel:
 
     def on_2d_value_range_changed(self):
         """値域を自動にしている間は vmin/vmax を None にする(描画時に実データの範囲を使う)。"""
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None:
             return
         is_auto = self._app.color_range_auto_checkbox.isChecked()
@@ -556,7 +558,7 @@ class DatasetPropertyPanel:
         Z 列・カラーマップ・値域は、2Dマップと、3列目の値で点を色分けする散布図の両方で使う。
         表示方式・等高線・補間方法は2Dマップだけ。
         """
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         # 選択が無いときは隠す(2Dのチェックには前に選んでいたデータセットの値が残っている)
         is_2d = dataset is not None and dataset.data_kind == '2d_grid'
         is_color_by_column = (
@@ -584,7 +586,7 @@ class DatasetPropertyPanel:
         self._app._update_property_section_visibility()
 
     def on_error_column_changed(self):
-        dataset = self._app._get_current_dataset()
+        dataset = self.shown_dataset()
         if dataset is None:
             return
 
