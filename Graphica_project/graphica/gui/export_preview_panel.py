@@ -26,6 +26,7 @@ from graphica.gui.export_settings import (
 from graphica.gui.export_size import (
     MIN_PREVIEW_DPI, ExportSizeFields, confirm_output_size, convert_length, preview_dpi, preview_too_large_text)
 from graphica.gui.export_text_sizes import figure_text_sizes
+from graphica.gui.send_to_app import add_send_button
 from graphica.gui.builders.property_sections import build_section
 from graphica.gui.widgets import ComboMirror, SegmentedControl
 
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 # 矢印の連打などで毎回重い描き直しが走らないよう、まとめるまでの待ち(ms)
 PREVIEW_DEBOUNCE_MS = 150
+PREVIEW_MIN_HEIGHT = 150
+PREVIEW_MIN_HEIGHT_WITH_SEND = 110
 
 # 学術誌の段組の幅(mm)。高さは図ごとに違うので決めない
 SIZE_PRESET_CUSTOM = "カスタム"
@@ -222,7 +225,7 @@ class ExportPreviewPanel(QWidget):
 
         self.preview_label = QLabel("プレビューがここに表示されます")
         self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_label.setMinimumSize(200, 150)
+        self.preview_label.setMinimumSize(200, PREVIEW_MIN_HEIGHT)
         self.preview_label.setObjectName("export_preview_frame")
         self.preview_label.setWordWrap(True)
         layout.addWidget(self.preview_label, 1)
@@ -257,6 +260,9 @@ class ExportPreviewPanel(QWidget):
         self.save_button.clicked.connect(self._on_save_clicked)
         button_row.addWidget(self.save_button)
         layout.addLayout(button_row)
+        if add_send_button(main_window, layout):
+            # 足した1行のぶん、低い画面で保存のボタンが下に隠れないように
+            self.preview_label.setMinimumHeight(PREVIEW_MIN_HEIGHT_WITH_SEND)
 
         self.unit_mirror = ComboMirror(self.unit_segments, self.unit_combo)
         self.size_preset_combo.currentIndexChanged.connect(self._on_size_preset_changed)
