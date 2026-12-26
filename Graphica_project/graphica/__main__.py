@@ -15,6 +15,7 @@ from PySide6.QtGui import QFont, QGuiApplication
 from graphica.gui import app_settings
 from graphica.gui.crash_handler import install_crash_handler, prompt_safe_mode_and_apply
 from graphica.core.i18n import set_language, tr
+from graphica.core.render_protocol import WORKER_FLAG
 from graphica.core.version import LOG_FILE_NAME
 from graphica.core.app_paths import get_app_data_dir
 
@@ -59,6 +60,11 @@ def _safe_mode_flag_requested(argv):
 
 
 def main():
+    if WORKER_FLAG in sys.argv[1:]:
+        # ほかのソフトに頼まれて描く役。窓・起動中の Graphica への受け渡し・前回の復元のどれよりも前に分ける
+        from graphica.gui.render_worker import main as run_render_worker
+        run_render_worker()
+        return
     _setup_logging()
     # 拡大率の違うモニターの間で、描画とクリックの位置がずれないよう、倍率を丸めない。QApplication より前に
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
