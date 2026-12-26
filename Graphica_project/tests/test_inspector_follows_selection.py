@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from graphica.core.dataset import Dataset
 from graphica.gui.builders.dataset_panel import DatasetTreeWidget
@@ -35,6 +36,9 @@ def _click(window, dataset, modifier=Qt.KeyboardModifier.NoModifier):
     tree.scrollToItem(item)
     rect = tree.visualItemRect(item)
     QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, modifier, QPoint(rect.left() + 40, rect.center().y()))
+    # QTest の修飾キーは次のマウスの操作まで押されたままになり、後のテストの setCurrentItem() が選択を変えなくなる
+    QTest.mouseRelease(tree.viewport(), Qt.MouseButton.LeftButton)
+    assert QApplication.keyboardModifiers() == Qt.KeyboardModifier.NoModifier
 
 
 def _press_remove(window):
