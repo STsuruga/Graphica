@@ -5,6 +5,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from graphica.core.https_context import https_context
+
 GITHUB_REPO = "STsuruga/Graphica"
 _RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 _DEFAULT_TIMEOUT_SEC = 5
@@ -40,7 +42,7 @@ def fetch_latest_release_info(timeout: float = _DEFAULT_TIMEOUT_SEC) -> dict[str
         _RELEASES_LATEST_URL,
         headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'Graphica-update-check'},
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout, context=https_context()) as response:
         data = json.loads(response.read().decode('utf-8'))
     return {
         'tag_name': data.get('tag_name', '') or '',

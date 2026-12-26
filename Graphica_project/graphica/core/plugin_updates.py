@@ -10,6 +10,7 @@ import urllib.request
 import zipfile
 from typing import Any, Callable, Iterable
 
+from graphica.core.https_context import https_context
 from graphica.core.plugin_manifest import (
     PLUGIN_MANIFEST_FILENAME, PluginManifestError, is_compatible_api_version, load_plugin_manifest,
     read_manifest_loosely,
@@ -24,7 +25,7 @@ _HEADERS = {'Accept': 'application/vnd.github+json', 'User-Agent': 'Graphica-plu
 
 def _get_json(url: str, timeout: float) -> Any:
     request = urllib.request.Request(url, headers=_HEADERS)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout, context=https_context()) as response:
         return json.loads(response.read().decode('utf-8'))
 
 

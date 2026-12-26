@@ -37,6 +37,12 @@
   `STARTUP_NOTICES.md`。**出す前に毎回ユーザーに文面を見せて了承を得る。** wiki は公開のときに直す。
 - テスト中の通信止め(`tests/conftest.py` の `no_network`)は、`build_opener()` で作ったものも止めるようにした。
 
+## 並行(2026-12-27): Windows に残った期限切れの証明書で、更新の確認が失敗するのを直した(v2.12.0)
+
+- 外と通信する所(`update_check.py`・`plugin_updates.py`・`startup_notice.py`・`updater.py`)は、必ず `core/https_context.py` の
+  `https_context()` を渡す。Windows の証明書から期限切れだけを除く。検証は弱めない。渡し忘れはテスト(`tests/test_https_context.py`)が見つける。
+- きっかけ: api.github.com の証明書の発行元が 2026-12-26 に変わり、Windows に残っていた期限切れの中間証明書(2025-09-15 まで)が先に使われた。
+
 ## 並行(2026-12-26): 低い画面で、窓の下のボタンがはみ出すのを直した(v2.12.0)
 
 - 環境設定(#269)に続き、ほかの窓も直した。`gui/dialogs/` の全部の窓とデータエディタは `ScreenFitDialog`
