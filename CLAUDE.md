@@ -210,6 +210,16 @@ Note also the pre-existing limitation that menu items nested two or more levels 
 - `font_pt` / `font` are `canvas.text_override` (`rendering/text_override.py`): copies of the axis settings carry the size and family, and `apply_to_the_rest()` handles the texts those settings do not reach, before the margins are fitted. A new kind of text drawn on the figure has to be covered there.
 - `scripts/check_render_worker.py [exe]` runs every example against a real process; `package.yml` runs it against the installed exe.
 
+### Sending a graph to Folica (`gui/send_to_app.py`)
+
+「Folica に送る」 (Windows, only when Folica is installed) writes a copy of the tab to `%LOCALAPPDATA%\Graphica\outgoing\<random>\<project name>.gra`, runs `Folica.exe --add-graph <copy>` and reads the exit code (0 received, 2 unreadable file, anything else = did not start or answer). **The contract is `docs/receive-protocol.md` in the Folica repository**; its names live only in the constants at the top of the module. The button (`add_send_button`) and the menu row (`Custom(add_send_to_app_item)`) are added by one line each.
+
+- One `GraphSender` per process (`graph_sender()`), shared by all tabs: it looks for Folica once, at the first tab, so installing it shows the button at the next start; `send()` looks again. While it is busy every tab's button and menu item is disabled.
+- **The command is a `subprocess.Popen` polled by a `QTimer`, never a `QProcess`** (destroying a `QProcess` kills the command, and the command must outlive the tab, the window and Graphica). It can take about two minutes; `GIVE_UP_SEC` only stops the waiting.
+- **The mark file beside each copy (`<random>.sending`) is held open by Graphica and, as its stdin, by the command.** Windows refuses to delete an open file, so `remove_leftover_copies()` at the next start skips exactly the copies still in use; no process ids or ages are involved.
+- **Writing the copy is `ProjectModel.write_copy()`**, which leaves `current_filepath` alone; nothing in `send()` may touch the saved mark, recent files, the undo stack or the autosave.
+- The command gets neither Graphica's bundled parts (`environment_for_app()`; also the `PySide6` folder that importing PySide6 puts on `PATH`) nor its `SetDllDirectory`, which children inherit apart from the environment.
+
 ### Unsaved changes, file formats and export settings (v1.4.2)
 
 - **"Unsaved changes" is a content hash, not a dirty flag.** `ProjectModel.content_fingerprint()` hashes exactly what `.graphica` saving would write (minus `active_axis_index`), and `PlotterApp.has_unsaved_changes()` compares it with the hash taken at the last successful save/load. Do not replace it with the undo stack's clean state: folder operations and imports are not undoable. Call `_sync_project_from_ui()` before hashing or saving — the folder tree and subplot rows/cols live only in the UI until then. Restoring from autosave deliberately leaves the hash unset (counts as unsaved).

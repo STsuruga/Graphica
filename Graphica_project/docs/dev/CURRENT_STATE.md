@@ -13,6 +13,14 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-26): 「Folica に送る」を足した(未リリース)
+
+- `gui/send_to_app.py`。名前・レジストリの場所・命令の形は、このファイルの定数だけが持つ。**約束の元は Folica のリポジトリの
+  `docs/receive-protocol.md`** で、変えるときは両方を一緒に変える。作りは `CLAUDE.md` の「Sending a graph to Folica」、テストは
+  `tests/test_send_to_app.py`(相手の代わりに Python を起動する)。
+- テストでは、この PC に入っている Folica を見せない(`tests/conftest.py` の `no_other_app`)。見せると、画面の特性テストが PC ごとに変わる。
+- wiki には、公開のときに書く。
+
 ## 並行(2026-12-26): ほかのソフトから頼まれて描く役を足した(未リリース)
 
 - `Graphica --render-worker <受け口の名前>`。**約束の元は `docs/render_protocol/`(文書・見本・例)で、相手のソフトも同じ見本でテストする。**
