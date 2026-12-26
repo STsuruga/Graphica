@@ -6,6 +6,7 @@ import copy
 import io
 import os
 import logging
+from contextlib import contextmanager
 from typing import NamedTuple
 
 from matplotlib.backend_bases import FigureCanvasBase
@@ -28,7 +29,7 @@ from graphica.gui.export_size import (
 from graphica.gui.export_text_sizes import figure_text_sizes
 from graphica.gui.send_to_app import add_send_button
 from graphica.gui.builders.property_sections import build_section
-from graphica.gui.widgets import ComboMirror, SegmentedControl
+from graphica.gui.widgets import ComboMirror, Look, ProgressButton, SegmentedControl
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,37 @@ def _with_hidden_owner(view, owner):
     owner.setParent(field)
     owner.hide()
     return field
+
+
+def _done_look(text):
+    return Look(text, "check", text_color="success_fg", icon_color="success_fg")
+
+
+def make_copy_button():
+    button = ProgressButton(Look(tr("コピー"), "copy"), Look(tr("コピー中...")), _done_look(tr("コピーしました")))
+    button.setProperty("resultTone", True)
+    return button
+
+
+def make_save_button():
+    on_accent = {"text_color": "on_accent", "icon_color": "on_accent"}
+    button = ProgressButton(Look(tr("名前を付けて保存..."), "download", **on_accent),
+                            Look(tr("保存しています..."), **on_accent), _done_look(tr("保存しました")))
+    button.setProperty("resultTone", True)
+    button.setProperty("primaryButton", True)
+    return button
+
+
+@contextmanager
+def _working(button):
+    """処理の間、押したボタンを「〜中」にする。show_done() まで進まなければ元に戻す。描く処理が画面を止めるので、線は流さない。"""
+    if button is not None:
+        button.show_busy(flow=False)
+    try:
+        yield
+    finally:
+        if button is not None and button.is_busy():
+            button.show_idle()
 
 
 class RenderedPreview(NamedTuple):
@@ -250,13 +282,12 @@ class ExportPreviewPanel(QWidget):
         button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo))
         self.copy_format_mirror = ComboMirror(self.copy_format_segments, self.copy_format_combo)
 
-        self.copy_button = QPushButton("コピー")
+        self.copy_button = make_copy_button()
         self.copy_button.setToolTip("現在の設定でレンダリングした画像をクリップボードにコピーします")
         self.copy_button.clicked.connect(self._on_copy_clicked)
         button_row.addWidget(self.copy_button)
 
-        self.save_button = QPushButton("名前を付けて保存...")
-        self.save_button.setProperty("primaryButton", True)
+        self.save_button = make_save_button()
         self.save_button.clicked.connect(self._on_save_clicked)
         button_row.addWidget(self.save_button)
         layout.addLayout(button_row)
@@ -512,10 +543,23 @@ class ExportPreviewPanel(QWidget):
             return None
 
     def _on_copy_clicked(self):
-        self.copy_to_clipboard()
+        self.copy_to_clipboard(button=self.copy_button)
 
-    def copy_to_clipboard(self, window=None):
-        """このタブの設定でコピーする(メニューの「グラフをコピー」もここを通る)。知らせは window(省略時はタブの画面)に出す。"""
+    def _tell_done(self, window, button, toast_text, status_text, status_is_new=False):
+        """押したボタンが見えていれば、そこにだけ出す。status_is_new は、下の帯にボタンに無いこと(保存先)が入るとき。"""
+        on_button = button is not None and button.is_on_screen()
+        if on_button:
+            button.show_done()
+        else:
+            motion.toast(window, toast_text)
+        if status_is_new or not on_button:
+            self.main_window.statusBar().showMessage(status_text, 3000)
+
+    def copy_to_clipboard(self, window=None, button=None):
+        """このタブの設定でコピーする(メニューの「グラフをコピー」もここを通る)。
+
+        知らせは window(省略時はタブの画面)に出す。button は押したボタンで、終わったことをそこに出す。
+        """
         window = window or self
         options = self.get_options()
         width_in, height_in = self.main_window._calculate_size_in_inches(options)
@@ -525,6 +569,10 @@ class ExportPreviewPanel(QWidget):
         if not confirm_output_size(window, width_in, height_in, options["dpi"]):
             return
 
+        with _working(button):
+            self._copy(window, button, options, width_in, height_in)
+
+    def _copy(self, window, button, options, width_in, height_in):
         scale = self.text_scale()
         if self.copy_format_combo.currentText() == "SVG":
             svg_bytes = self._render_full_figure_bytes(
@@ -549,8 +597,7 @@ class ExportPreviewPanel(QWidget):
                 if not fallback_pixmap.isNull():
                     mime_data.setImageData(fallback_pixmap.toImage())
             QApplication.clipboard().setMimeData(mime_data)
-            self.main_window.statusBar().showMessage("プレビュー画像をSVG形式でクリップボードにコピーしました", 3000)
-            motion.toast(window, tr("コピーしました"))
+            self._tell_done(window, button, tr("コピーしました"), "プレビュー画像をSVG形式でクリップボードにコピーしました")
         else:
             # 上と同じ理由で透過にしない
             png_bytes = self._render_full_figure_bytes(
@@ -563,11 +610,10 @@ class ExportPreviewPanel(QWidget):
             pixmap = QPixmap()
             pixmap.loadFromData(png_bytes)
             QApplication.clipboard().setPixmap(pixmap)
-            self.main_window.statusBar().showMessage("プレビュー画像をクリップボードにコピーしました", 3000)
-            motion.toast(window, tr("コピーしました"))
+            self._tell_done(window, button, tr("コピーしました"), "プレビュー画像をクリップボードにコピーしました")
 
     def _on_save_clicked(self):
-        self.save_to_chosen_file()
+        self.save_to_chosen_file(button=self.save_button)
 
     def _ask_save_path(self, window):
         """保存先を聞く。やめたら空。名前だけのときは選んだ形式の拡張子を付ける(付けない保存の画面がある)。"""
@@ -613,11 +659,11 @@ class ExportPreviewPanel(QWidget):
             notify.warning(window, tr("ベクター出力時の注意"),
                            "\n\n".join([*notes, tr("エクスポートは続行します。")]))
 
-    def save_to_chosen_file(self, window=None):
+    def save_to_chosen_file(self, window=None, button=None):
         """保存先を聞いて、このタブの設定で書き出す(メニューと上部バーの「エクスポート」もここを通る)。
 
         形式は拡張子で決める。プラグインの書き出しの拡張子なら、その writer に図を渡す。
-        保存の画面と知らせは window(省略時はメイン画面)の上に出す。
+        保存の画面と知らせは window(省略時はメイン画面)の上に出す。button は押したボタンで、終わったことをそこに出す。
         """
         mw = self.main_window
         window = window or mw
@@ -654,6 +700,11 @@ class ExportPreviewPanel(QWidget):
                    "形式を変えるか、「文字も一緒に縮める」をオフにしてください。"))
             return
 
+        with _working(button):
+            self._write_file(window, button, options, width_in, height_in, scale, file_path, exporter)
+
+    def _write_file(self, window, button, options, width_in, height_in, scale, file_path, exporter):
+        file_ext = os.path.splitext(file_path)[1].lower()
         temp_canvas = self._make_temp_canvas_for_output(
             width_in, height_in, options["dpi"], scale, options["full_resolution"])
         if temp_canvas is None:
@@ -672,8 +723,7 @@ class ExportPreviewPanel(QWidget):
                             transparent=options["transparent"],
                             svg_text_as_path=options.get("svg_text_as_path", False),
                             crop_outside_frame=options.get("crop_outside_frame", False), scale=scale)
-            mw.statusBar().showMessage(f"保存しました: {file_path}", 3000)
-            motion.toast(window, tr("書き出しました"))
+            self._tell_done(window, button, tr("書き出しました"), f"保存しました: {file_path}", status_is_new=True)
         except Exception as e:
             logger.exception("エクスポートに失敗しました。")
             notify.warning(window, "保存エラー", f"エクスポート中にエラーが発生しました:\n{e}")

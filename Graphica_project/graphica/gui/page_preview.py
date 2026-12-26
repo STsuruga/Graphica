@@ -12,7 +12,8 @@ from graphica.core.page_margins import (MAX_MARGIN_MM, PageMarginError, PageMarg
                                         find_preset, normalize_name, parse_presets, put_preset)
 from graphica.gui import notify, theme
 from graphica.gui.app_settings import PAGE_MARGIN_PRESETS
-from graphica.gui.export_preview_panel import COPY_FORMAT_SEGMENTS_WIDTH, COPY_FORMATS
+from graphica.gui.export_preview_panel import (
+    COPY_FORMAT_SEGMENTS_WIDTH, COPY_FORMATS, make_copy_button, make_save_button)
 from graphica.gui.export_size import convert_length, unit_key
 from graphica.gui.export_text_sizes import TEXT_KINDS
 from graphica.gui.shell.inspector import scroll_page
@@ -470,11 +471,10 @@ class PagePreviewWindow(QWidget):
             self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))
         self.copy_format_segments.setFixedWidth(COPY_FORMAT_SEGMENTS_WIDTH)
         self.copy_format_mirror = ComboMirror(self.copy_format_segments, panel.copy_format_combo)
-        self.copy_button = QPushButton(tr("コピー"))
+        self.copy_button = make_copy_button()
         self.copy_button.setToolTip(tr("現在の設定でレンダリングした画像をクリップボードにコピーします"))
         self.copy_button.clicked.connect(lambda: panel.copy_to_clipboard(self))
-        self.save_button = QPushButton(tr("名前を付けて保存..."))
-        self.save_button.setProperty("primaryButton", True)
+        self.save_button = make_save_button()
         self.save_button.clicked.connect(lambda: panel.save_to_chosen_file(self))
         grid.addWidget(self.copy_format_segments, 0, 0)
         grid.addWidget(self.copy_button, 0, 1)

@@ -16,14 +16,14 @@ from contextlib import contextmanager
 
 import PySide6
 import shiboken6
-from PySide6.QtCore import QCoreApplication, QObject, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainterPath
-from PySide6.QtWidgets import QApplication, QPushButton, QStyle, QStyleOptionButton, QStylePainter
+from PySide6.QtCore import QCoreApplication, QObject, Qt, QTimer, Signal
+from PySide6.QtWidgets import QApplication
 
 from graphica.core.app_paths import get_app_data_dir
 from graphica.core.i18n import tr
-from graphica.gui import dialog_dirs, icon_utils, motion, notify, theme
+from graphica.gui import dialog_dirs, icon_utils, motion, notify
 from graphica.gui.visible_only import without_hidden_datasets
+from graphica.gui.widgets import Look, ProgressButton
 from graphica.models.project import PROJECT_FILE_EXTENSION
 
 logger = logging.getLogger(__name__)
@@ -315,125 +315,30 @@ def graph_sender():
 
 # --- 画面 ---
 
-# 名前の後ろの印
-MARK_ICON, SENT_ICON = "send", "check"
-APP_ICON_SIZE, MARK_SIZE, GAP = 20, 17, 8
-LINE_HEIGHT, LINE_SHARE, LINE_MS = 3, 0.35, 1100
-SENT_MS = 1800
-
-
-class SendButton(QPushButton):
-    """アイコン・文字・印を真ん中に並べる。送っている間は下の縁を短い線が流れ、送れたら少しの間だけ印がチェックになる。"""
-
+class SendButton(ProgressButton):
     def __init__(self, tab):
-        super().__init__()
+        icon = icon_utils.app_icon(APP_ICON)
+        super().__init__(
+            Look(tr("{app} に送る").format(app=APP), icon, "send", icon_color="text_secondary"),
+            Look(tr("{app} に送っています...").format(app=APP), icon, text_color="text_secondary"),
+            Look(tr("{app} に送りました").format(app=APP), icon, "check", icon_color="success"),
+            done_ms=1800, margin=8, before_size=20, gap=8)
         self.setObjectName("send_to_app_button")
         sender = graph_sender()
         self.setToolTip(tr("今のグラフの写しを {app} の図に並べて、論文やスライドに仕上げます。非表示のデータセットは入りません。"
                            "{app} が開いていなければ起動します。").format(app=APP))
-        self._app_icon = icon_utils.app_icon(APP_ICON)
-        self._line_at = None  # 線の場所(0 = 左の外、1 = 右の外)。流れていなければ None
-        self._sent_timer = QTimer(self)
-        self._sent_timer.setSingleShot(True)
-        self._sent_timer.setInterval(SENT_MS)
-        self._sent_timer.timeout.connect(self._show_idle)
         self.clicked.connect(lambda: sender.send(tab))
-        sender.busy_changed.connect(self._show_busy)
-        sender.sent.connect(self._show_sent)
-        self._show_busy(sender.busy)
+        sender.busy_changed.connect(self._show_sending)
+        sender.sent.connect(self.show_done)
+        if sender.busy:
+            self._show_sending(True)
 
-    def is_on_screen(self):
-        return self.isVisible() and not self.visibleRegion().isEmpty()
-
-    def _show_busy(self, busy):
+    def _show_sending(self, busy):
         self.setDisabled(busy)
-        if not busy:
-            self._show_idle()
-            return
-        self._sent_timer.stop()
-        self._show(tr("{app} に送っています..."))
-        self._start_line()
-
-    def _show_idle(self):
-        self._sent_timer.stop()
-        self._stop_line()
-        self._show(tr("{app} に送る"), MARK_ICON)
-
-    def _show_sent(self):
-        if self.isVisible():
-            self._show(tr("{app} に送りました"), SENT_ICON)
-            self._sent_timer.start()
-
-    def _show(self, text, mark=None):
-        self._mark = mark
-        self.setText(text.format(app=APP))
-        self.update()
-
-    # --- 流れる線。見えない間は止める ---
-
-    def _start_line(self):
-        if self.isVisible():
-            motion.repeat_value(self, "_motion_line", self._move_line, LINE_MS)
-
-    def _stop_line(self):
-        motion.stop(self, "_motion_line")
-        self._line_at = None
-
-    def _move_line(self, position):
-        self._line_at = position
-        self.update()
-
-    def showEvent(self, event):
-        super().showEvent(event)
-        if graph_sender().busy:
-            self._start_line()
-
-    def hideEvent(self, event):
-        super().hideEvent(event)
-        if graph_sender().busy:
-            self._stop_line()
+        if busy:
+            self.show_busy()
         else:
-            self._show_idle()
-
-    # --- 描く ---
-
-    def sizeHint(self):
-        """印とアイコンの分も含めた幅。送っている間に文字が替わっても幅を変えない。"""
-        texts = [tr(text).format(app=APP) for text in ("{app} に送る", "{app} に送っています...", "{app} に送りました")]
-        width = max(self.fontMetrics().horizontalAdvance(text) for text in texts)
-        return QSize(width + APP_ICON_SIZE + MARK_SIZE + 2 * GAP + 16, super().sizeHint().height())
-
-    def minimumSizeHint(self):
-        return self.sizeHint()
-
-    def paintEvent(self, _event):
-        tokens = theme.current_tokens()
-        painter = QStylePainter(self)
-        option = QStyleOptionButton()
-        self.initStyleOption(option)
-        option.text = ""
-        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
-
-        sending = not self.isEnabled()
-        text_width = self.fontMetrics().horizontalAdvance(self.text())
-        width = APP_ICON_SIZE + GAP + text_width + (GAP + MARK_SIZE if self._mark else 0)
-        x, middle = (self.width() - width) // 2, self.height() / 2
-        self._app_icon.paint(painter, QRect(x, round(middle - APP_ICON_SIZE / 2), APP_ICON_SIZE, APP_ICON_SIZE))
-        x += APP_ICON_SIZE + GAP
-        painter.setPen(QColor(tokens["text_secondary" if sending else "text_primary"]))
-        painter.drawText(QRect(x, 0, text_width + 1, self.height()), Qt.AlignmentFlag.AlignVCenter, self.text())
-        x += text_width + GAP
-        if self._mark:
-            color = tokens["success" if self._mark == SENT_ICON else "text_secondary"]
-            mark = icon_utils.icon(self._mark, color, round(MARK_SIZE * self.devicePixelRatioF()))
-            mark.paint(painter, QRect(x, round(middle - MARK_SIZE / 2), MARK_SIZE, MARK_SIZE))
-        if self._line_at is not None:
-            edge = QPainterPath()
-            edge.addRoundedRect(QRectF(self.rect()), theme.RADIUS_MD, theme.RADIUS_MD)
-            painter.setClipPath(edge)
-            length = self.width() * LINE_SHARE
-            left = self._line_at * (self.width() + length) - length
-            painter.fillRect(QRectF(left, self.height() - LINE_HEIGHT, length, LINE_HEIGHT), QColor(tokens["accent"]))
+            self.show_idle()
 
 
 def add_send_button(tab, layout):
