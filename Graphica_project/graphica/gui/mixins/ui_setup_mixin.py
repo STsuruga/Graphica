@@ -140,6 +140,8 @@ class UISetupMixin:
         for button, (icon_name, _label) in getattr(self, '_dataset_action_button_icons', {}).items():
             button.setIcon(_svg_icon(icon_name, size=18))
         # 左端の帯と左パネル(色の違うアイコンがあるので、それぞれが作り直す)
+        if hasattr(self, 'plot_type_icons'):
+            self.plot_type_icons.refresh()
         for part in ('activity_rail', 'dataset_page', 'plugin_page'):
             if hasattr(self, part):
                 getattr(self, part).refresh_icons()
