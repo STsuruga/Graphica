@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QIcon
 import graphica.gui.datasets.processing as processing_module
 from graphica.core import translations_en
 from graphica.gui import theme
+from graphica.gui.shell import side_pages
 from graphica.gui.shell.side_pages import ANALYSIS_PROCESSING_KEYS, ROW_TEXT_WIDTH, ActionListPage, _in_two_lines
 from test_main_window import _make_isolated_plotter_app
 
@@ -168,14 +169,14 @@ def test_english_row_texts_fit_the_panel(window, qapp):
         QFontDatabase.removeApplicationFont(font_id)
 
 
-def test_a_long_row_is_folded_at_a_space_when_shown(qapp):
+def test_a_long_row_is_folded_at_a_space_when_shown(qapp, monkeypatch):
     page = ActionListPage("解析")
     text = "Outlier Detection..."
     row = page.add_command(text, lambda: None, "chart-scatter")
     short = page.add_command("Sum", lambda: None, "sum")
-    font = row.font()
-    font.setPixelSize(20)  # テストの書体は1文字が文字の大きさと同じ幅
-    row.setFont(font)
+    row.ensurePolished()
+    # 字の幅は OS の書体で違うので、使える幅のほうを「最初の1語だけが入る」幅にする
+    monkeypatch.setattr(side_pages, "ROW_TEXT_WIDTH", row.fontMetrics().horizontalAdvance("Outlier De"))
     page.show()
     try:
         assert row.text() == "Outlier\nDetection..."
