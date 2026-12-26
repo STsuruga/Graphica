@@ -5652,6 +5652,14 @@
                "tooltip": "Shows short notices from the author of Graphica at startup, one at a time. When off, Graphica does not look for them at all. No information about you is sent either way."
               },
               {
+               "class": "QCheckBox",
+               "text": "Tell me when updates could not be checked for a long time",
+               "checked": true,
+               "visible": true,
+               "enabled": true,
+               "tooltip": "Shows a short message at the bottom of the window soon after startup when Graphica has not been able to check for a new version for 14 days or more."
+              },
+              {
                "class": "QGroupBox",
                "title": "File association",
                "visible": true,

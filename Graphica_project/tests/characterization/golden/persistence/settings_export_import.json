@@ -22,7 +22,8 @@
    "ui_mode": "",
    "ui_animations": true,
    "startup_notices": true,
-   "page_margins_json": ""
+   "page_margins_json": "",
+   "update_stale_notice": true
   }
  },
  "export_modals": [

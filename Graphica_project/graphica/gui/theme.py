@@ -1000,6 +1000,18 @@ QFrame#ai_notice {{
     border: 1px solid {accent};
     border-radius: {radius_md};
 }}
+/* 更新を長く確認できていないことを知らせる帯(widgets/update_stale_notice.py) */
+QFrame#update_stale_notice {{
+    background: {surface};
+    border: 1px solid {accent};
+    border-radius: {radius_md};
+}}
+QLabel#update_stale_title {{
+    font-weight: 600;
+}}
+QLabel#update_stale_detail {{
+    color: {text_secondary};
+}}
 QPushButton#header_ai_button {{
     color: {accent_fg};
     background: transparent;

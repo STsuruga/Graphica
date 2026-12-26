@@ -310,6 +310,9 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self._notice_task_runner = None
         # この起動で、Graphica かプラグインの新しい版の知らせを出したか(出した回は、お知らせを出さない)
         self._update_notice_shown = False
+        # 「しばらく更新を確認できていません」の帯と、出すのを待っているか(gui/update_stale_flow.py)
+        self._stale_notice = None
+        self._stale_notice_pending = False
         # 閉じ始めたか。起動時の確認のタイマーは、閉じたあとアプリが終わるまでの間にも届く
         self._closing = False
         # 複数ファイルをまとめて読み込むときの待ち行列と進捗
@@ -572,7 +575,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
             # 初回の案内は復元の確認の後(データに関わる確認を先に)
             QTimer.singleShot(0, self, self._check_first_launch)
             # 新しい版の確認は上の2つの邪魔をしないよう少し遅らせる。公開 API への匿名の GET 1回だけで、
-            # 新しい版があるときだけ知らせ、失敗しても何も出さない
+            # 新しい版があるときだけ知らせる。失敗は、長く続いたときだけ帯で知らせる(gui/update_stale_flow.py)
             QTimer.singleShot(1500, self, self._start_startup_update_check)
             # プラグインの新しい版の確認は1日1回(入れたプラグインが無ければ通信しない)
             QTimer.singleShot(3000, self, lambda: plugin_update_flow.start_startup_check(self))

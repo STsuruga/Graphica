@@ -5652,6 +5652,14 @@
                "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件ずつ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
               },
               {
+               "class": "QCheckBox",
+               "text": "更新を長く確認できていないときに知らせる",
+               "checked": true,
+               "visible": true,
+               "enabled": true,
+               "tooltip": "新しい版があるかを14日以上確認できていないときに、起動の少し後に画面の下で短く知らせます。"
+              },
+              {
                "class": "QGroupBox",
                "title": "ファイルの関連付け",
                "visible": true,
