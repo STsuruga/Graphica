@@ -531,8 +531,8 @@ QScrollArea > QWidget {{
 QScrollArea > QWidget > QWidget {{
     background: {bg};
 }}
-/* 環境設定のタブ: 塗ると、タブの枠の角丸が隠れて欠ける */
-QScrollArea#preferences_page, QScrollArea#preferences_page > QWidget, QScrollArea#preferences_page > QWidget > QWidget {{
+/* ダイアログの中身: 塗ると、環境設定でタブの枠の角丸が隠れて欠ける */
+QScrollArea#dialog_page, QScrollArea#dialog_page > QWidget, QScrollArea#dialog_page > QWidget > QWidget {{
     background: transparent;
 }}
 /* --- ドック: 枠と角丸で1枚のカードに見せる(積んだドックの間はスプリッターの隙間があるので二重線にならない) --- */

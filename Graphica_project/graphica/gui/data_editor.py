@@ -25,6 +25,7 @@ from graphica.gui.dialogs import (ColumnCalculatorDialog, ReplicateErrorDialog, 
                          ColumnVisibilityDialog, FindReplaceDialog)
 from graphica.gui import icon_utils
 from graphica.gui import theme
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 
 
 def _masked_row_background():
@@ -37,7 +38,7 @@ def _nan_cell_background():
     return QColor(theme.current_tokens()["warning_soft"])
 
 
-class DataEditorDialog(QDialog):
+class DataEditorDialog(ScreenFitDialog):
     """dataset.df の表示と編集。編集は Undo できる(列の計算など一部を除く)。"""
     
     # データが変わったことを PlotterApp に知らせる

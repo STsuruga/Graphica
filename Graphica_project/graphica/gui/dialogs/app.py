@@ -3,7 +3,6 @@
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -15,7 +14,6 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
-    QScrollArea,
     QSpinBox,
     QTabWidget,
     QTableWidget,
@@ -32,29 +30,10 @@ from graphica.gui import dialog_dirs
 from graphica.gui import icon_utils
 from graphica.gui.theme import apply_form_spacing
 from graphica.gui.theme_color import DEFAULT_THEME_COLOR, theme_color_or_default
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog, ScrollPage
 
 
-class _ScrollPage(QScrollArea):
-    """環境設定の1つのタブ。中身が入りきらないときだけ縦にスクロールする。"""
-
-    def __init__(self, page):
-        super().__init__()
-        self.setObjectName("preferences_page")
-        self.setWidgetResizable(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setWidget(page)
-
-    def sizeHint(self):
-        # 既定の値は文字の大きさから決まる上限で切られ、中身の高さが窓に伝わらない
-        return self.widget().sizeHint()
-
-    def minimumSizeHint(self):
-        # 横にはスクロールしないので、スクロールバーが出ても中身の右端が切れない幅を取る
-        width = self.widget().minimumSizeHint().width() + self.verticalScrollBar().sizeHint().width()
-        return QSize(width, super().minimumSizeHint().height())
-
-
-class PreferencesDialog(QDialog):
+class PreferencesDialog(ScreenFitDialog):
     """環境設定。値の入力と表示だけで、保存は呼び出し側が get_settings() の値で行う。"""
 
     def __init__(self, dark_mode, autosave_minutes, autosave_bounds=(0, 180), parent=None,
@@ -68,7 +47,7 @@ class PreferencesDialog(QDialog):
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
         self.setWindowTitle(tr("環境設定"))
-        self.resize(480, 520)  # 高さは開くときに _fit_height_to_screen() が決める
+        self.resize(480, 520)  # 高さは開くときに画面に合わせて決まる
 
         outer_layout = QVBoxLayout(self)
         tabs = self.tabs = QTabWidget()
@@ -76,7 +55,7 @@ class PreferencesDialog(QDialog):
 
         general_tab = QWidget()
         layout = QVBoxLayout(general_tab)
-        tabs.addTab(_ScrollPage(general_tab), tr("一般"))
+        tabs.addTab(ScrollPage(general_tab), tr("一般"))
 
         appearance_group = QGroupBox(tr("外観"))
         appearance_layout = QVBoxLayout(appearance_group)
@@ -292,7 +271,7 @@ class PreferencesDialog(QDialog):
         from graphica.gui import ai_link
         from graphica.gui.ai_link.preferences_page import AiPreferencesPage
         self.ai_page = AiPreferencesPage(ai_link_enabled, ai_scope)
-        self.ai_scroll = _ScrollPage(self.ai_page)
+        self.ai_scroll = ScrollPage(self.ai_page)
         if ai_link.AVAILABLE:
             tabs.addTab(self.ai_scroll, tr("AI 連携"))
 
@@ -304,18 +283,9 @@ class PreferencesDialog(QDialog):
 
         apply_form_spacing(self)
 
-    def showEvent(self, event):
-        # super() が窓の位置を決めるので、大きさはその前に決める
-        if not event.spontaneous():
-            self._fit_height_to_screen()
-        super().showEvent(event)
-
-    def _fit_height_to_screen(self):
-        """中身が全部見える高さにする。画面に入らなければ画面の高さまでにして、中身をスクロールさせる。"""
-        screen = (self.parentWidget() or self).screen()
-        margins = self.windowHandle().frameMargins()
-        available = screen.availableGeometry().height() - margins.top() - margins.bottom()
-        self.resize(self.width(), min(max(self.height(), self.sizeHint().height()), available))
+    def _needed_height(self):
+        # スクロールする中身がタブごとにあるので、全体の大きさから決める
+        return self.sizeHint().height()
 
     def _populate_plugin_list(self, plugin_records, disabled_names):
         """plugin_records=None なら「読み込んでいない」の1行だけ出す。エラーの行にはチェックを付けない。"""
@@ -506,7 +476,7 @@ class PreferencesDialog(QDialog):
                 self.snap_to_grid_checkbox.isChecked(), self.snap_grid_interval_spinbox.value())
 
 
-class AiPermissionDialog(QDialog):
+class AiPermissionDialog(ScreenFitDialog):
     """AI がグラフの画像を求めたときに聞く。閉じる・Esc・Enter は「許可しない」(打鍵の途中に出ても許可にならない)。"""
 
     ONCE = "once"
@@ -549,7 +519,7 @@ class AiPermissionDialog(QDialog):
         self.accept()
 
 
-class HelpDialog(QDialog):
+class HelpDialog(ScreenFitDialog):
     """mathtext の簡単なリファレンス。"""
 
     def __init__(self, parent=None):
@@ -748,7 +718,7 @@ class HelpDialog(QDialog):
         )
 
 
-class AboutDialog(QDialog):
+class AboutDialog(ScreenFitDialog):
     """バージョンと、使っている OSS のライセンス表記。"""
 
     def __init__(self, parent=None):
@@ -808,7 +778,7 @@ class AboutDialog(QDialog):
         layout.addWidget(button_box)
 
 
-class UpdateDialog(QDialog):
+class UpdateDialog(ScreenFitDialog):
     """新しい版の知らせ。リリースノートと、配布の形(gui/updater.install_kind)に合った更新の方法を出す。
 
     押したものは choice に入る: 'install'(アプリの中で更新)/ 'download'(添付ファイルを開く)/ 'page'(リリースのページ)/ None。
@@ -892,7 +862,7 @@ class UpdateDialog(QDialog):
         self.accept()
 
 
-class NoticeDialog(QDialog):
+class NoticeDialog(ScreenFitDialog):
     """起動時のお知らせ。「詳しく見る」なら Accepted。文はネットから来るので、書式なしの文字としてだけ出す。"""
 
     TEXT_WIDTH = 400
@@ -903,11 +873,13 @@ class NoticeDialog(QDialog):
         super().__init__(parent)
         from graphica.core.i18n import tr
         self.setWindowTitle(tr("お知らせ"))
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
+        layout = self.add_scroll_body()
         layout.setSpacing(12)
+        outer = self.layout()
+        outer.setContentsMargins(20, 18, 20, 16)
+        outer.setSpacing(12)
         # 文の量に合わせた高さにする(折り返す文は、幅が決まらないと高さも決まらない)
-        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
+        outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
 
         if image is not None:
             image_label = QLabel()
@@ -939,7 +911,7 @@ class NoticeDialog(QDialog):
         self.details_button.setAutoDefault(False)
         self.close_button.setDefault(True)
         self.close_button.setFocus()
-        layout.addWidget(buttons)
+        outer.addWidget(buttons)
 
     def _fitted_pixmap(self, image):
         ratio = self.devicePixelRatioF()
@@ -951,7 +923,7 @@ class NoticeDialog(QDialog):
         return pixmap
 
 
-class PluginUpdatesDialog(QDialog):
+class PluginUpdatesDialog(ScreenFitDialog):
     """入れたプラグインの新しい版の一覧。チェックしたものを selected_updates() で返す(既定は全部)。"""
 
     def __init__(self, updates, parent=None):
@@ -1002,7 +974,7 @@ class PluginUpdatesDialog(QDialog):
                 if self.update_list.item(row).checkState() == Qt.CheckState.Checked]
 
 
-class WelcomeDialog(QDialog):
+class WelcomeDialog(ScreenFitDialog):
     """初回の案内とスタートアップ画面。操作ガイド、サンプル、最近使ったファイル、書式テンプレートへの入口。
 
     ファイルは扱わず、閉じた後に呼び出し側が load_sample_requested / selected_recent_file /
@@ -1120,7 +1092,7 @@ class WelcomeDialog(QDialog):
         self.accept()
 
 
-class ShortcutsDialog(QDialog):
+class ShortcutsDialog(ScreenFitDialog):
     """キーボードショートカットの一覧。メニューから集めるので、追加や変更で直し忘れない。"""
 
     def __init__(self, collect_fn, parent=None):
@@ -1162,7 +1134,7 @@ class ShortcutsDialog(QDialog):
         layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignRight)
 
 
-class CommandPaletteDialog(QDialog):
+class CommandPaletteDialog(ScreenFitDialog):
     """メニューの項目を検索して実行する(Ctrl+Shift+P)。
 
     属性で持っていない QAction は PySide6 が無効にすることがあるので、一覧にはパスだけを持ち、
@@ -1238,7 +1210,7 @@ class CommandPaletteDialog(QDialog):
         return super().eventFilter(obj, event)
 
 
-class QuickAccessManagerDialog(QDialog):
+class QuickAccessManagerDialog(ScreenFitDialog):
     """クイックアクセスのピン留めを一覧から選ぶ。チェックの変更はその場で反映する(閉じるボタンだけ)。"""
 
     def __init__(self, collect_fn, is_pinned_fn, toggle_fn, parent=None):
@@ -1306,7 +1278,7 @@ class QuickAccessManagerDialog(QDialog):
         self._toggle_fn(ident, path, checked)
 
 
-class AutosaveHistoryDialog(QDialog):
+class AutosaveHistoryDialog(ScreenFitDialog):
     """オートセーブの世代を一覧にして、選んだファイルのパスを返す(復元は呼び出し側)。"""
 
     def __init__(self, generations, parent=None):
@@ -1349,7 +1321,7 @@ class AutosaveHistoryDialog(QDialog):
         return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
 
-class PluginParamDialog(QDialog):
+class PluginParamDialog(ScreenFitDialog):
     """プラグインの param_schema から入力欄を作る。
 
     各要素は {"name", "type": "int"|"float"|"str"|"bool"|"choice"} と、任意で "label" / "default" /
@@ -1363,7 +1335,7 @@ class PluginParamDialog(QDialog):
         self.setWindowTitle(title)
         self._widgets = {}  # name -> (type, widget)
 
-        layout = QVBoxLayout(self)
+        layout = self.add_scroll_body()
         form = QFormLayout()
         for spec in param_schema:
             name = spec["name"]
@@ -1379,7 +1351,7 @@ class PluginParamDialog(QDialog):
                                     QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.layout().addWidget(button_box)
 
         apply_form_spacing(self)
 
