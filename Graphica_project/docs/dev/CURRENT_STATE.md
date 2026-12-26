@@ -13,6 +13,13 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-27): プロパティの「種別」の名前の前に絵を付けた(未公開)
+
+- `gui/widgets/plot_type_icons.py`。種類を足すときは `PLOT_TYPE_GLYPHS` に名前を、`type_tiles.draw_glyph` に絵を足す。表に無い種類は、
+  足したプラグインの絵(`plugin_page.plot_type_pixmap`)、それも無ければパズルの絵になる。
+- コンボに区切りの行は入れない(番号がずれ、頭文字やキーボードでの選択にも混ざる)。値は今までどおり表示の文字。
+- 絵は画面の倍率に合わせて描き直す(`DevicePixelRatioChange`)。シンプル表示の4つのタイルの見た目は変えていない。
+
 ## 並行(2026-12-27): データが無いときの画面と、ファイルを重ねたときの幕(未リリース)
 
 - 画面は `gui/shell/start_screen.py`(見た目)と `gui/shell/empty_state.py`(出し入れ)、幕は `gui/drop_curtain.py`。どちらも図の中には描かず、

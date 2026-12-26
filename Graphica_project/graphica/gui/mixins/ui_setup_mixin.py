@@ -146,6 +146,8 @@ class UISetupMixin:
         for key in ('analysis', 'notes', 'layout'):
             if key in self._left_panel_pages:
                 self._left_panel_pages[key].refresh_icons()
+        if hasattr(self, 'plot_type_icons'):
+            self.plot_type_icons.refresh()
         for button, icon_name in getattr(self, '_field_icon_buttons', {}).items():
             button.setIcon(_svg_icon(icon_name, size=16))
         bottom_panel.refresh_theme(self)
