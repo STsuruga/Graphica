@@ -244,6 +244,22 @@ def test_every_named_text_gets_the_asked_size_and_font(sample, tmp_path):
         assert any(text.get_text() == "Counts" for text in named)
 
 
+@pytest.mark.parametrize("settings", [
+    {"x_secondary_axis_source_unit": "nm", "x_secondary_axis_target_unit": "cm-1"},
+    {"x_log": True, "x_minor_ticks_visible": True, "x_log_minor_labels": True},
+    {"y2_label": "Y2"},
+])
+def test_ticks_outside_the_font_settings_get_the_asked_size_and_font(settings, tmp_path):
+    """上の第2X軸、補助目盛りの数字、目盛りの桁(1e8)、第2Y軸。"""
+    project = _line_project(use_secondary_y="y2_label" in settings)
+    project.datasets[0].df = pd.DataFrame({"x": [300.0, 500.0, 800.0], "y": [1e8, 3e8, 2e8]})
+    project.all_plot_settings = [settings]
+    canvas = _drawn(_saved(tmp_path, project), tmp_path, font_pt=5.5, font="DejaVu Serif")
+    texts = _visible_texts(canvas)
+    assert "1e8" in [text.get_text() for text in texts]
+    assert {(text.get_fontsize(), text.get_fontfamily()[0]) for text in texts} == {(5.5, "DejaVu Serif")}
+
+
 def test_other_texts_keep_their_ratio_to_the_axis_labels(tmp_path):
     def sizes(**changes):
         return [text.get_fontsize() for ax in _drawn("panels", tmp_path, **changes).all_axes for text in ax.texts]
