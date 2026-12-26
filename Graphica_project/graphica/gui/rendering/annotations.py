@@ -174,6 +174,8 @@ def draw_inset(canvas, ax, axis_index, ann, datasets, full_resolution):
     color = canvas._effective_text_color(ann.get('color', '#000000'))
     bounds = (x0, y0, size, size)
     inset_ax = ax.inset_axes(bounds)
+    # 一覧の行に触れたとき、拡大図の中の同じ系列も浮かせる(rendering/series_picture.py)
+    inset_ax.series_lines = []
     artists = [inset_ax]
     # set_xscale は 'linear' でも目盛りを既定に戻すので、対数のときだけ呼ぶ
     if ax.get_xscale() != 'linear':
@@ -191,16 +193,16 @@ def draw_inset(canvas, ax, axis_index, ann, datasets, full_resolution):
             continue
         style = dict(color=target_ds.color, linewidth=target_ds.linewidth, alpha=target_ds.alpha)
         if target_ds.use_secondary_y and parent_secondary is not None:
-            secondary_lines.append((points, style))
+            secondary_lines.append((target_ds.dataset_id, points, style))
         else:
-            inset_ax.plot(*points, **style)
+            inset_ax.series_lines.append((target_ds.dataset_id, *inset_ax.plot(*points, **style)))
 
     inset_secondary = None
     if secondary_lines:
         inset_secondary = _make_inset_secondary(ax, inset_ax, bounds, parent_secondary)
         artists.append(inset_secondary)
-        for (sx, sy), style in secondary_lines:
-            inset_secondary.plot(sx, sy, **style)
+        for dataset_id, (sx, sy), style in secondary_lines:
+            inset_ax.series_lines.append((dataset_id, *inset_secondary.plot(sx, sy, **style)))
             # 拡大図の Y 範囲(=親に印す四角)は第1 Y 軸の値なので、親の図で同じ高さになる値に直して入れる
             inset_ax.update_datalim(np.column_stack([sx, _map_between_y_axes(ax, parent_secondary, ax, sy)]))
         inset_ax.autoscale_view(scalex=False)

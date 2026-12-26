@@ -146,6 +146,7 @@ def draw_recorded(canvas, target_ax, axis_index, ds, waterfall, is_category_x, f
     """1D のデータセットを描き、間引いたなら、描いた部品を後で入れ替えられるように控える。"""
     children, containers = len(target_ax._children), len(target_ax.containers)
     canvas._draw_1d_dataset(target_ax, axis_index, ds, waterfall, is_category_x, full_resolution, **thinning)
+    common.mark_drawn_artists(target_ax._children[children:], ds.dataset_id)
     series = canvas.thinned_series.get(ds.dataset_id)
     if series is not None:
         series.target_ax, series.axis_index, series.waterfall = target_ax, axis_index, waterfall

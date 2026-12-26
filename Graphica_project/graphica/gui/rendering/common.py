@@ -360,3 +360,16 @@ LIGHT_LEGEND_EDGECOLOR = '#C9CDCB'
 
 DARK_GRID_COLOR = DARK_TOKENS['border_strong']
 LIGHT_GRID_COLOR = '#C9CDCB'
+
+
+def mark_drawn_artists(artists, dataset_id):
+    """データセットのために描いた部品に、その id を付ける(どの部品がどの系列かを、後から引けるように)。"""
+    for artist in artists:
+        artist.graphica_dataset_id = dataset_id
+
+
+def drawn_artists(ax, dataset_id):
+    """ax に描いた、そのデータセットの部品(線・点・誤差・帯・ラベル)。奥を隠すための地の色の塗りは含めない。"""
+    return [artist for artist in ax._children
+            if getattr(artist, 'graphica_dataset_id', None) == dataset_id
+            and not getattr(artist, 'graphica_hides_behind', False)]
