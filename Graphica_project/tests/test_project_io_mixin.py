@@ -72,6 +72,9 @@ def _patch_preferences_dialog(monkeypatch, accepted=True, settings_tuple=None, d
         def get_startup_notices(self):
             return captured['kwargs'].get('startup_notices', True)
 
+        def get_update_stale_notice(self):
+            return captured['kwargs'].get('update_stale_notice', True)
+
         def get_animations(self):
             return captured['kwargs'].get('animations', True)
 

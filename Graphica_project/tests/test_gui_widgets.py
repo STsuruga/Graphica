@@ -7,8 +7,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDoubleSpinBo
                                QWidget)
 
 from graphica.gui import theme
-from graphica.gui.widgets import (ColorChipRow, ComboMirror, ElidedLabel, SectionHeader, SegmentedControl, SliderSpin,
-                                  StatCard, TypeTileGroup)
+from graphica.gui.widgets import (ColorChipRow, ComboMirror, ElidedLabel, Look, ProgressButton, SectionHeader, SegmentedControl,
+                                  SliderSpin, StatCard, TypeTileGroup)
 
 
 def _line_segment():
@@ -384,3 +384,37 @@ def test_slider_spin_hides_with_its_spinbox(qapp):
     assert slider.isHidden()
     spinbox.setVisible(True)
     assert not slider.isHidden()
+
+
+# --- ProgressButton ---
+
+def _progress_button():
+    return ProgressButton(Look("ふだんの長い文字", "copy"), Look("途中"), Look("終わりました", "check"))
+
+
+def test_a_progress_button_drops_pictures_and_text_that_do_not_fit(qapp):
+    button = _progress_button()
+    button.resize(button.sizeHint())
+    assert button._fitting_look() is button.look
+    button.resize(button.minimumSizeHint())
+    assert button._fitting_look() == button.look._replace(before=None)
+    button.show()
+    button.show_done()
+    button.resize(40, 29)
+    assert (button._fitting_look().text, button._fitting_look().before) == ("", "check")
+    assert not button.grab().isNull()
+    button.close()
+
+
+def test_a_progress_button_keeps_its_size_in_every_state(qapp):
+    button = _progress_button()
+    button.show()
+    sizes = set()
+    for change in (button.show_idle, button.show_busy, lambda: button.show_busy(flow=False), button.show_done):
+        change()
+        sizes.add((button.sizeHint().toTuple(), button.minimumSizeHint().toTuple()))
+    assert len(sizes) == 1
+    button.hide()
+    assert button.text() == "ふだんの長い文字" and not button._done_timer.isActive()
+    button.show_done()
+    assert button.text() == "ふだんの長い文字"  # 見えないまま「終わりました」を残さない

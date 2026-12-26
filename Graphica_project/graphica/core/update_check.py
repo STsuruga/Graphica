@@ -9,6 +9,8 @@ from graphica.core.https_context import https_context
 
 GITHUB_REPO = "STsuruga/Graphica"
 _RELEASES_LATEST_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+# 人が開く公開ページ
+LATEST_RELEASE_PAGE = f"https://github.com/{GITHUB_REPO}/releases/latest"
 _DEFAULT_TIMEOUT_SEC = 5
 
 

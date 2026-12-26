@@ -55,20 +55,32 @@ def _may_show(app):
                 or not app_settings.STARTUP_NOTICES.read(app.settings))
 
 
-def _is_busy(app):
+def is_window_busy(app):
     return (app._update_check_task_runner is not None or app._plugin_update_runner is not None
             or app._data_load_task_runner is not None
             or QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None
             or QApplication.mouseButtons() != Qt.MouseButton.NoButton)
 
 
-def _when_quiet(app, action, retries=_MAX_RETRIES):
-    if not _may_show(app):
-        return
-    if not _is_busy(app):
+def _is_busy(app):
+    return app._stale_notice_pending or is_window_busy(app)
+
+
+def when_quiet(app, may_show, is_busy, action, on_give_up=lambda app: None, retries=_MAX_RETRIES):
+    """画面が落ち着いたら action を呼ぶ。出さないことになったら on_give_up を呼ぶ。"""
+    if not may_show(app):
+        on_give_up(app)
+    elif not is_busy(app):
         action(app)
     elif retries > 0:
-        QTimer.singleShot(_RETRY_MS, app, lambda: _when_quiet(app, action, retries - 1))
+        QTimer.singleShot(_RETRY_MS, app,
+                          lambda: when_quiet(app, may_show, is_busy, action, on_give_up, retries - 1))
+    else:
+        on_give_up(app)
+
+
+def _when_quiet(app, action, retries=_MAX_RETRIES):
+    when_quiet(app, _may_show, _is_busy, action, retries=retries)
 
 
 def start_startup_check(app):

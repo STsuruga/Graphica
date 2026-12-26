@@ -17,6 +17,7 @@ from graphica.gui.builders.common import (
     COLORMAP_CHOICES, DATASET_TREE_VISIBILITY_COLUMN_WIDTH, _DatasetTreeSelectionDelegate, _insert_form_row_after,
     _svg_icon, cap_combo_width, paint_selection_band)
 from graphica.gui.color_picker_widget import ColorPickerWidget
+from graphica.gui.shell.row_collapse import RowCollapse
 from graphica.gui.widgets.number_field import NumberField
 from graphica.gui.dataset_bindings import MARKER_CHOICES
 from graphica.gui.dataset_style_icon import (
@@ -447,6 +448,7 @@ class DatasetTreeWidget(QTreeWidget):
         # 1つだけ選び直したとき、選択の帯を前の行から滑らせる(動いている間の位置。止まっていれば None)
         self.sliding_selection_band = None
         self.currentItemChanged.connect(self._slide_selection_band)
+        self.row_collapse = None  # 行が縮んで消える動き。初めて使うときに作る
 
     def _band_rect(self, item):
         rect = self.visualItemRect(item)
@@ -471,6 +473,24 @@ class DatasetTreeWidget(QTreeWidget):
             self.viewport().update()
 
         motion.animate_value(self, "_motion_band", start, end, step, finish, after_paint=True)
+
+    def end_selection_slide(self):
+        motion.stop(self, "_motion_band")
+        # 動き出しを待っているものも、これで始まらない
+        self._motion_band = None
+        self.sliding_selection_band = None
+
+    def picture_before_removal(self):
+        """行を消す前に呼び、消した後に show_removal() へ渡す。動きを出さないときは None。"""
+        if not motion.is_enabled() or not self.isVisible():
+            return None
+        if self.row_collapse is None:
+            self.row_collapse = RowCollapse(self)
+        return self.row_collapse.picture_before()
+
+    def show_removal(self, picture_before):
+        if picture_before is not None:
+            self.row_collapse.play(picture_before)
 
     def paintEvent(self, event):
         if self.sliding_selection_band is not None:

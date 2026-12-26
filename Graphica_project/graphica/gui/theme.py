@@ -1000,6 +1000,18 @@ QFrame#ai_notice {{
     border: 1px solid {accent};
     border-radius: {radius_md};
 }}
+/* 下の真ん中の知らせ(widgets/bottom_notice.py): 更新を長く確認できていない・一覧から消した直後 */
+QFrame#update_stale_notice, QFrame#removal_notice {{
+    background: {surface};
+    border: 1px solid {accent};
+    border-radius: {radius_md};
+}}
+QLabel#update_stale_title {{
+    font-weight: 600;
+}}
+QLabel#update_stale_detail {{
+    color: {text_secondary};
+}}
 QPushButton#header_ai_button {{
     color: {accent_fg};
     background: transparent;
@@ -1292,6 +1304,12 @@ QPushButton#send_to_app_button:hover, QPushButton#send_to_app_button:focus {{
 }}
 QPushButton#send_to_app_button:pressed {{
     background: {surface_2};
+}}
+/* 処理が終わったことを少しの間見せているボタン(押した直後なので、ホバーとフォーカスでも同じ色にする) */
+QPushButton[resultTone="true"][showsDone="true"], QPushButton[resultTone="true"][showsDone="true"]:hover,
+QPushButton[resultTone="true"][showsDone="true"]:focus {{
+    background: {success_soft};
+    border-color: transparent;
 }}
 QPushButton[ghostButton="true"], QToolButton[ghostButton="true"] {{
     background: transparent;

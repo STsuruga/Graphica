@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QProgressDialog
 
 from graphica.core.i18n import tr
-from graphica.gui import dialog_dirs, notify, updater
+from graphica.gui import dialog_dirs, notify, update_stale_flow, updater
 from graphica.gui.dialogs import HelpDialog, CalcHelpDialog, AboutDialog, ShortcutsDialog, UpdateDialog
 from graphica.gui.task_runner import TaskRunner
 from graphica.core.diagnostics import build_diagnostic_bundle
@@ -69,10 +69,9 @@ class HelpMixin:
 
         notify.information(self, "エクスポート完了", f"診断情報を書き出しました:\n{file_path}")
 
-    # アップデートの確認は公開 API への匿名の GET 1回だけで、何も送らない。起動時は失敗しても黙り、手動では知らせる
+    # アップデートの確認は公開 API への匿名の GET 1回だけで、何も送らない。起動時の失敗は長く続いたときだけ、手動では毎回知らせる
 
     def _start_startup_update_check(self):
-        """新しい版が無いか失敗したら何も出さない。"""
         if self._closing:
             return  # 閉じたあとに始めると止める人がいないまま破棄され、Qt がプロセスごと止める
         if self._update_check_task_runner is not None:
@@ -85,12 +84,14 @@ class HelpMixin:
 
     def _on_startup_update_check_succeeded(self, update_info):
         self._update_check_task_runner = None
+        update_stale_flow.on_check_succeeded(self)
         if update_info is not None:
             self._show_update_available_dialog(update_info)
 
-    def _on_startup_update_check_failed(self, _message):
-        logger.info("起動時のアップデート確認に失敗しました(オフライン等の可能性): %s", _message)
+    def _on_startup_update_check_failed(self, message):
+        logger.info("起動時のアップデート確認に失敗しました(オフライン等の可能性): %s", message)
         self._update_check_task_runner = None
+        update_stale_flow.on_startup_check_failed(self, message)
 
     def _on_check_plugin_updates(self):
         """「プラグインの更新を確認...」(ヘルプメニュー・環境設定のプラグインのタブ)。"""
@@ -110,6 +111,7 @@ class HelpMixin:
 
     def _on_manual_update_check_succeeded(self, update_info):
         self._update_check_task_runner = None
+        update_stale_flow.on_check_succeeded(self)
         if update_info is not None:
             self._show_update_available_dialog(update_info)
         else:
