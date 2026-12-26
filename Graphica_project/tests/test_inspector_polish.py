@@ -251,12 +251,14 @@ def test_no_discarded_widget_sits_over_the_screen_before_the_event_loop(main_win
     placed_by_rail = set()
     for rail in main_window.findChildren(ActivityRail):
         placed_by_rail |= {rail._pin_separator, *(rail.pin_button(key) for key in rail.pin_keys())}
+    # データが無いときの画面は、窓の最小の大きさを変えないよう、カードに重ねる
+    laid_over = placed_by_rail | {tab.empty_state.screen}
     strays = []
     for widget in main_window.findChildren(QWidget):
         parent = widget.parentWidget()
         if parent is None or widget.isWindow() or widget.isHidden() or parent.layout() is None:
             continue
-        if widget in placed_by_rail:
+        if widget in laid_over:
             continue
         if isinstance(parent, managed_by_parent) or isinstance(parent.parentWidget(), QAbstractScrollArea):
             continue

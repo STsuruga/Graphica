@@ -1,8 +1,10 @@
 """画面の短い動き(gui/motion.py)。テストの環境(offscreen)では止まっているので、ここでだけ動かして最後の形を確かめる。"""
+import pandas as pd
 import pytest
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit
 
+from graphica.core.dataset import Dataset
 from graphica.gui import motion, ui_mode
 from graphica.gui.builders.property_sections import build_section
 from graphica.gui.widgets import SegmentedControl
@@ -98,6 +100,10 @@ def test_the_bottom_panel_collapses_to_the_same_height_with_motion(tmp_path, mon
     window.show()
     QTest.qWait(50)
     tab = window.tab_widget.currentWidget()
+    # データが無い間は、中身の代わりに短い案内が出る
+    tab._add_dataset(Dataset(name="ds", df=pd.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0]}),
+                             x_col_name="x", y_col_name="y"))
+    tab.redraw()
     splitter, panel = tab.center_splitter, tab.bottom_panel
     total = sum(splitter.sizes())
     splitter.setSizes([total - 260, 260])

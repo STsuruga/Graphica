@@ -174,7 +174,7 @@ def test_closing_tab_removes_its_stack_from_undo_group(tmp_path, monkeypatch):
     assert second_tab.undo_stack not in stacks_after
 
 
-def test_closing_the_last_tab_replaces_it_and_shows_the_startup_screen(tmp_path, monkeypatch):
+def test_closing_the_last_tab_replaces_it_and_shows_the_start_screen(tmp_path, monkeypatch):
     window = _make_isolated_main_app_window(tmp_path, monkeypatch)
     first_tab = window.tab_widget.widget(0)
     window.fake_welcome_dialog.shown.clear()
@@ -187,8 +187,8 @@ def test_closing_the_last_tab_replaces_it_and_shows_the_startup_screen(tmp_path,
     assert not replacement.project.datasets
     assert first_tab.undo_stack not in list(window.undo_group.stacks())
     assert replacement.undo_stack in list(window.undo_group.stacks())
-    assert window.fake_welcome_dialog.shown == [{'recent_files': replacement._get_recent_files(),
-                                                 'last_tab_closed': True}]
+    assert not replacement.empty_state.screen.isHidden()
+    assert window.fake_welcome_dialog.shown == []
 
 
 def test_closing_the_last_tab_can_be_cancelled_at_the_unsaved_changes_prompt(tmp_path, monkeypatch):
@@ -214,7 +214,7 @@ def test_startup_screen_can_open_a_project(tmp_path, monkeypatch):
             return 1
 
     monkeypatch.setattr(main_window_module, "WelcomeDialog", OpenProject)
-    tab._show_welcome_dialog(last_tab_closed=True)
+    tab._show_welcome_dialog()
 
     assert opened == [True]
 

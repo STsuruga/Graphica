@@ -45,7 +45,7 @@
   "class": "QGroupBox",
   "name": "properties_groupbox",
   "title": "",
-  "visible": true,
+  "visible": false,
   "enabled": true,
   "children": [
    {
@@ -570,7 +570,7 @@
                 "class": "ColorChip",
                 "text": "",
                 "checked": false,
-                "visible": true,
+                "visible": false,
                 "enabled": false,
                 "tooltip": "#D62728",
                 "receivers": {
@@ -582,7 +582,7 @@
                 "class": "ColorChip",
                 "text": "",
                 "checked": false,
-                "visible": true,
+                "visible": false,
                 "enabled": false,
                 "tooltip": "#9467BD",
                 "receivers": {
