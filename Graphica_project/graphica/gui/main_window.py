@@ -2,7 +2,6 @@ import os
 import re
 from contextlib import contextmanager
 import types
-import sys
 import logging
 import secrets
 import numpy as np
@@ -123,13 +122,13 @@ from graphica.gui.shell.tab_shell import build_tab_shell
 from graphica.gui.builders.common import (  # noqa: F401
     DATASET_TREE_VISIBILITY_COLUMN_WIDTH, DOCK_LAYOUT_VERSION, DATASET_PROPERTY_SECTIONS, PLOT_TYPE_COMBO_MIN_CHARS, COLORMAP_CHOICES, TOOLBAR_ICON_SIZE, _svg_icon, _DatasetTreeSelectionDelegate, _ClickableMathPreviewLabel, _insert_form_row_after,
     disable_wheel_tab_switching)
+from graphica.gui.plugin_paths import plugin_search_paths
 from graphica.gui.resources import resource_path
 from graphica.gui.axis_bindings import AXIS_BINDINGS, AXIS_BUTTONS
 from graphica.gui.binding import Binder
 from graphica.gui.datasets.peaks import PeakController
 from graphica.gui.datasets.processing import ProcessingController
 from graphica.gui.plugin_context import TabPluginContext
-from graphica.core.app_paths import get_user_plugins_dir
 
 
 from graphica.ui_main_window import Ui_MainWindow
@@ -188,24 +187,6 @@ from graphica.gui.mixins.export_mixin import ExportMixin
 from graphica.gui.mixins.project_io_mixin import ProjectIOMixin
 from graphica.gui.mixins.help_mixin import HelpMixin
 from graphica.gui.mixins.quick_access_mixin import QuickAccessMixin
-
-
-def is_frozen():
-    return hasattr(sys, '_MEIPASS')
-
-
-def plugin_search_paths():
-    """プラグインの探索先(優先順)。同梱の plugins と、利用者のフォルダ(%LOCALAPPDATA%\\Graphica\\plugins)。
-
-    同梱のフォルダはソースから動かすときだけあるので、あるときだけ加える
-    (探索先は起動時に作られるので、無いものを渡すと site-packages の中に作ろうとする)。
-    """
-    paths = []
-    bundled = resource_path("plugins")
-    if not is_frozen() and os.path.isdir(bundled):
-        paths.append(bundled)
-    paths.append(get_user_plugins_dir())
-    return paths
 
 
 
