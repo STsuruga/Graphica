@@ -212,6 +212,10 @@ class StartScreen(QWidget):
             row.clicked.connect(lambda _checked=False, p=path: self.recent_requested.emit(p))
             self._rows_layout.addWidget(row)
             self.recent_rows.append(row)
+        # 行は後から作るので、キーボードで移る順を見た目の順に直す
+        order = [self.sample_button, *self.recent_rows, self.empty_button]
+        for before, after in zip(order, order[1:]):
+            QWidget.setTabOrder(before, after)
         self.recent_box.setVisible(bool(entries))
         self._fit()
 

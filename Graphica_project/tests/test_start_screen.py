@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QPushButton
 from graphica.core.dataset import Dataset
 from graphica.gui import app_settings, data_import_flow, notify, project_files
 from graphica.gui.main_window import PlotterApp
-from graphica.gui.shell.start_screen import StartScreen, day_text
+from graphica.gui.shell.start_screen import day_text
 
 
 @pytest.fixture
@@ -221,7 +221,20 @@ def test_every_button_can_be_reached_with_the_keyboard(window, tmp_path):
     buttons = window.empty_state.screen.findChildren(QPushButton)
     assert len(buttons) >= 4
     assert all(button.focusPolicy() & Qt.FocusPolicy.TabFocus for button in buttons)
-    assert isinstance(window.empty_state.screen, StartScreen)
+
+
+def test_the_keyboard_moves_in_the_order_on_the_screen(window, tmp_path):
+    for name in ("b.csv", "a.csv"):
+        project_files.add_recent_file(window, str(tmp_path / name))
+    screen = window.empty_state.screen
+    expected = [screen.open_button, screen.sample_button, *screen.recent_rows, screen.empty_button]
+    reached = [screen.open_button]
+    while len(reached) < len(expected):
+        following = reached[-1].nextInFocusChain()
+        while following not in expected:
+            following = following.nextInFocusChain()
+        reached.append(following)
+    assert reached == expected
 
 
 def test_bottom_panel_opened_by_hand_stays_open_and_shows_a_note(window):

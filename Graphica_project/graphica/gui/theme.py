@@ -365,6 +365,12 @@ QPushButton#start_open_button:focus {{
     border: 2px solid {text_primary};
     padding: 6px 15px;
 }}
+QPushButton#start_sample_button:focus {{
+    background: {surface};
+    color: {text_primary};
+    border: 2px solid {accent};
+    padding: 6px 15px;
+}}
 QPushButton#start_recent_row {{
     background: transparent;
     border: 1px solid transparent;
