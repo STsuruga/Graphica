@@ -3,6 +3,7 @@ import io
 import math
 import re
 from contextlib import ExitStack, contextmanager
+from typing import NamedTuple
 
 import matplotlib as mpl
 import numpy as np
@@ -78,6 +79,14 @@ def _overflow(figure):
     return tuple(float(side) if side > _OVERFLOW_TOLERANCE_IN else 0.0 for side in sides)
 
 
+def _output_size(size, raster_dpi):
+    """書き出す大きさ(インチ)。raster_dpi を渡すと画素の端数を丸める。"""
+    if not raster_dpi:
+        return size
+    # Agg は画素数を切り捨てるので、わずかに足しておく
+    return tuple((round(v * raster_dpi) + 0.01) / raster_dpi for v in size)
+
+
 @contextmanager
 def exact_output_frame(figure, raster_dpi=None):
     """図の大きさぴったりに書き出すための savefig の bbox_inches を渡す(抜けたら図を元の大きさに戻す)。
@@ -88,10 +97,7 @@ def exact_output_frame(figure, raster_dpi=None):
     """
     figure.draw_without_rendering()
     original = tuple(float(v) for v in figure.get_size_inches())
-    target = original
-    if raster_dpi:
-        # Agg は画素数を切り捨てるので、わずかに足しておく
-        target = tuple((round(v * raster_dpi) + 0.01) / raster_dpi for v in original)
+    target = _output_size(original, raster_dpi)
     refit = getattr(figure.canvas, '_fit_layout', None)
     resized = False
     try:
@@ -154,10 +160,33 @@ def is_scalable_format(fmt):
     return (fmt or '').lower().lstrip('.') in SCALABLE_FORMATS
 
 
+class SavedLayout(NamedTuple):
+    """書き出したものの大きさ (幅, 高さ) と、軸ごとの枠 (左, 上, 幅, 高さ)。どれもインチで、枠は左上から。"""
+    size: tuple
+    frames: dict
+    # 図を縮めて収めた。元に戻したとき、余白がわずかに変わることがある
+    refitted: bool
+
+
+def _saved_layout(figure, frame, asked, scale):
+    """exact_output_frame() の中で呼ぶ。asked は元の図の大きさ。"""
+    width, height = figure.get_size_inches()
+    frames = {}
+    for ax in figure.axes:
+        box = ax.get_position()
+        frames[ax] = tuple(float(v) * scale for v in (
+            box.x0 * width - frame.x0, frame.y1 - box.y1 * height, box.width * width, box.height * height))
+    # 画素の端数の丸めは、大きさの違いに数えない(収まらなかったときだけ、枠が元の大きさより大きい)
+    size = tuple(float(side if drawn <= target + _OVERFLOW_TOLERANCE_IN else drawn) * scale
+                 for side, target, drawn in zip(asked[0], asked[1], (frame.width, frame.height)))
+    return SavedLayout(size, frames, (width, height) != asked[0])
+
+
 def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False, crop_outside_frame=False, scale=1.0):
     """図の大きさどおりに書き出す。保存・コピー・一括書き出しは、形式によらずすべてここを通る。
 
     scale を渡すと、文字と線も含めて絵のように伸び縮みさせ、図の大きさの scale 倍で書き出す(SCALABLE_FORMATS だけ)。
+    返すのは書き出したものの配置(SavedLayout)。
     """
     is_vector = is_croppable_format(fmt)
     fmt = (fmt or '').lower().lstrip('.') or None
@@ -168,6 +197,7 @@ def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False
     oversample = 1 if scale == 1 else max(1, math.ceil(MIN_TEXT_DPI / render_dpi))
     render_dpi *= oversample
     wanted = [round(side * dpi * scale) for side in figure.get_size_inches()]
+    asked = tuple(float(side) for side in figure.get_size_inches())
     save_kwargs = {'transparent': transparent and fmt not in _OPAQUE_FORMATS}
     pil_options = _PIL_OPTIONS.get(fmt, {})
     if not is_vector:
@@ -196,6 +226,7 @@ def save_figure(figure, target, fmt, *, dpi, transparent, svg_text_as_path=False
             buffer = io.BytesIO()
             figure.savefig(buffer, format='png', **save_kwargs)
             _shrink_image(buffer, target, fmt, oversample, wanted, {**pil_options, 'dpi': (dpi, dpi)})
+        return _saved_layout(figure, frame, (asked, _output_size(asked, None if is_vector else render_dpi)), scale)
 
 
 def settle_layout(figure, dpi):

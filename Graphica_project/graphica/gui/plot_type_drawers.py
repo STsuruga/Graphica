@@ -14,6 +14,7 @@ from graphica.core.bar_layout import single_bar_width
 from graphica.core.dataset import COLOR_BY_COLUMN_PLOT_TYPE, legend_text
 from graphica.core.marker_style import (
     apply_mapped_hollow, line_marker_kwargs, mapped_scatter_marker_kwargs, scatter_marker_kwargs)
+from graphica.gui.rendering.common import SINGLE_COLOR
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +116,7 @@ def draw_density_scatter(canvas, ax, ds, x, y, plot_kwargs, axis_index):
         density = gaussian_kde(xy)(xy)
         return _mapped_markers(ax, ds, x, y, plot_kwargs, c=density, cmap=ds.colormap)
     except (np.linalg.LinAlgError, ValueError):
+        canvas.report_problem(SINGLE_COLOR, f"「{ds.name}」は、点が少ないか重なっていて密度を出せないので、1色で描きました")
         return _markers(ax, ds, x, y, plot_kwargs, label=legend_text(ds))
 
 
@@ -138,6 +140,7 @@ def draw_color_by_column(canvas, ax, ds, x, y, plot_kwargs, axis_index):
             "配列が短くなっている可能性があります)。",
             ds.name, len(z_values), len(x),
         )
+        canvas.report_problem(SINGLE_COLOR, f"「{ds.name}」は、色を決める列と点の数が違うので、1色で描きました")
     return _markers(ax, ds, x, y, plot_kwargs, label=legend_text(ds))
 
 

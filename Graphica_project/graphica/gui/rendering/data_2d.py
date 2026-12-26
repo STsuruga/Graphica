@@ -1,7 +1,7 @@
 """2D マップ(ヒートマップ・等高線)の描画。"""
 import logging
 import numpy as np
-from graphica.gui.rendering.common import GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS
+from graphica.gui.rendering.common import GRID_2D_MAX_DISPLAY_POINTS_PER_AXIS, MAP_WITHOUT_DATA, NOT_DRAWN
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +16,7 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
     for ds in datasets_2d:
         grid = ds.z_grid
         if grid is None:
+            canvas.report_problem(MAP_WITHOUT_DATA, f"「{ds.name}」は、2D マップにするデータがありません")
             continue
         x_grid, y_grid, z_grid = grid['x_grid'], grid['y_grid'], grid['z_grid']
 
@@ -63,6 +64,7 @@ def draw_2d_data(canvas, ax, axis_index, datasets_2d, full_resolution=False):
         except ValueError as e:
             # 知らないカラーマップ名など。このデータセットだけ飛ばす
             logger.warning("2Dマップの描画に失敗しました(%s): %s", ds.name, e)
+            canvas.report_problem(NOT_DRAWN, f"「{ds.name}」の 2D マップを描けませんでした: {e}")
             continue
 
         ds.artist = mappable if mappable is not None else contour_set

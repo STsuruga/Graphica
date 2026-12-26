@@ -77,8 +77,17 @@ class _CanvasDrawingMixin:
         self.bar_slots = {}
         # 軸の番号 -> ウォーターフォールでトレースを X にずらした幅 (左へ, 右へ)。手動の範囲をその分広げる
         self.waterfall_x_shift = {}
+        # 描けなかった・別の描き方にしたことの記録 (種類, 文)。画面では使わず、窓の無い描く役が頼んだ側に知らせる
+        self.draw_problems = []
+        # 文字の大きさと書体を、設定と別に決めて描く(rendering/text_override.py)。None なら設定のまま
+        self.text_override = None
         # グリッドの配置か。自由配置は利用者が決めた位置なので tight_layout を掛けない
         self._uses_tight_layout = True
+
+    def report_problem(self, kind, message):
+        """描けなかった・別の描き方にしたことを記録する。種類は rendering/common.py。"""
+        if (kind, message) not in self.draw_problems:
+            self.draw_problems.append((kind, message))
 
     def _fit_layout(self):
         """余白を目盛りや軸ラベルに合わせ直す(グリッドの配置だけ)。"""
@@ -168,6 +177,10 @@ class _CanvasDrawingMixin:
         Figure を作り直して全部の軸を描く。full_resolution=True なら間引かない(エクスポートの「フル解像度」)。
         非表示のデータセットも含めて _draw_data に渡すこと(ウォーターフォールの段の振り方のため。_draw_data 参照)。
         """
+        self.draw_problems.clear()
+        original_settings = all_plot_settings
+        if self.text_override is not None:
+            all_plot_settings = [self.text_override.settings(settings) for settings in all_plot_settings]
         self.fig.clf()
         self.all_axes.clear()
         self.all_secondary_axes.clear()
@@ -227,6 +240,10 @@ class _CanvasDrawingMixin:
             if self.all_secondary_axes[index] is not None:
                 is_secondary_visible_global = True
 
+        if self.text_override is not None:
+            # 余白は文字の大きさで決まるので、その前に
+            self.text_override.apply_to_the_rest(self, original_settings)
+
         if not is_free_layout:
             # 自由配置は利用者が決めた位置を tight_layout が上書きするので、グリッドだけ。
             # matplotlib の予備フォント(LastResortHE)が欠けた環境では FileNotFoundError になるので、配置を諦めて続ける
@@ -237,6 +254,22 @@ class _CanvasDrawingMixin:
 
         self._safe_draw()
         return is_secondary_visible_global
+
+    def redraw_project(self, project, full_resolution=False, grid=None):
+        """プロジェクトの全部のサブプロットを描く。保存・一括書き出し・窓の無い描く役は、どれもここを通る。
+
+        grid は (行数, 列数)。画面の欄の値が、まだプロジェクトに入っていないときに渡す。
+        """
+        rows, cols = grid or (project.layout_rows, project.layout_cols)
+        if project.layout_mode == 'free':
+            # 自由配置には行×列が無い
+            rows, cols = 0, 0
+        return self.redraw_all(
+            project.datasets, rows, cols, project.all_plot_settings, layout_mode=project.layout_mode,
+            panel_labels_enabled=project.panel_labels_enabled,
+            share_x_axis=project.share_x_axis, share_y_axis=project.share_y_axis,
+            full_resolution=full_resolution,
+        )
 
     def update_appearance_only(self, all_plot_settings, datasets=(), rows=1, cols=1,
                                 layout_mode='grid', share_x_axis=False, share_y_axis=False):
