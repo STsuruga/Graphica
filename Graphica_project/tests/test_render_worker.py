@@ -3,6 +3,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -54,6 +55,26 @@ def test_the_worker_ends_when_the_caller_leaves_in_the_middle(caller, tmp_path):
     caller.hello()
     examples = {example["name"]: example for example in checker.load_examples()}
     caller.send(checker.request_for(examples["all_formats"], 1, tmp_path))
+    assert caller.hang_up() == 0
+
+
+def test_a_request_sent_while_the_worker_is_writing_is_answered(caller, tmp_path):
+    """返事を書いている間に届いた頼みは、届いた知らせがもう済んでいるので、次の知らせを待つと止まったままになる。"""
+    caller.hello()
+    line = next(example for example in checker.load_examples() if example["name"] == "line")
+    for turn in range(5):
+        first = 10 * turn
+        # 返事に種類の名前がそのまま入る。受け取る量を絞ると、描く役は大きな返事を書いている途中で止まる
+        caller.socket.setReadBufferSize(1024)
+        caller.send({"type": "x" * 500_000, "id": first})
+        time.sleep(0.3)
+        # 書けるまで待つ関数は、返事も受け取って描く役の書き込みを終わらせてしまうので、渡すだけにする
+        for request in ({"type": "y", "id": first + 1}, checker.request_for(line, first + 2, tmp_path)):
+            caller.socket.write(json.dumps(request).encode("utf-8") + b"\n")
+        caller.socket.flush()
+        time.sleep(0.3)
+        caller.socket.setReadBufferSize(0)
+        assert [caller.read(timeout=60)["id"] for _ in range(3)] == [first, first + 1, first + 2]
     assert caller.hang_up() == 0
 
 
