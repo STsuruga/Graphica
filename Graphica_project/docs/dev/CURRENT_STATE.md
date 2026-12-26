@@ -29,6 +29,8 @@
   `docs/receive-protocol.md`** で、変えるときは両方を一緒に変える。作りは `CLAUDE.md` の「Sending a graph to Folica」、テストは
   `tests/test_send_to_app.py`(相手の代わりに Python を起動する)。
 - テストでは、この PC に入っている Folica を見せない(`tests/conftest.py` の `no_other_app`)。見せると、画面の特性テストが PC ごとに変わる。
+- **非表示のデータセットは写しに入れない(2026-12-27、未公開。ユーザーの希望)。** 取り除くのは `gui/visible_only.py`、画素の比較は
+  `tests/test_visible_only.py`。全部が非表示なら送らずに知らせる。空けた段(`waterfall_gaps`)を後から詰める操作は無い(元のプロジェクトから送り直す)。
 - wiki には、公開のときに書く。
 
 ## 並行(2026-12-26): ほかのソフトから頼まれて描く役を足した(v2.12.0)

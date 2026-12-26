@@ -285,6 +285,7 @@
    "legend_order": [],
    "free_rect": null,
    "legend_position": null,
+   "waterfall_gaps": [],
    "y2_autoscale": true,
    "y2_min": 0.0,
    "y2_max": 1.0,
@@ -309,7 +310,7 @@
  ],
  "undo_count": 0,
  "file": {
-  "sha256": "fca2db33ca5e9b6823148ccd191b743e3e64e2f95962878a2c7b9b957994afc4",
+  "sha256": "5ba1fb6b7a7735fca110594016ab4caeea873dfbb9a9cee46fa2583f18d98fd8",
   "content": {
    "format_version": 1,
    "datasets": [
@@ -572,6 +573,7 @@
      "legend_order": [],
      "free_rect": null,
      "legend_position": null,
+     "waterfall_gaps": [],
      "y2_autoscale": true,
      "y2_min": 0.0,
      "y2_max": 1.0,

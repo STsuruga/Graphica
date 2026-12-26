@@ -45,9 +45,10 @@ class SubplotLayout:
     def new_settings(self):
         """新しいサブプロットの設定。今の軸の設定をもとにする。"""
         settings = self._app._gather_settings_from_ui()
-        # 注釈と凡例の順序は引き継がない
+        # データに付いているものは引き継がない
         settings['annotations'] = []
         settings['legend_order'] = []
+        settings['waterfall_gaps'] = []
         return copy.deepcopy(settings)
 
     def fit_to_grid(self):

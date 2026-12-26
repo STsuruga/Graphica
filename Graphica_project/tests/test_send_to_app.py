@@ -16,7 +16,10 @@ from PySide6.QtWidgets import QMessageBox
 from graphica.core import i18n
 from graphica.core.dataset import Dataset
 from graphica.gui import app_settings, send_to_app
+from graphica.gui.dataset_style_icon import DATASET_TREE_VISIBILITY_COLUMN
+from graphica.gui.project_rendering import load_project
 from graphica.gui.send_to_app import SendButton
+from graphica.models.project import ProjectModel
 from tests.test_main_app_window import _make_isolated_main_app_window
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows のファイルの扱いを使う")
@@ -141,6 +144,11 @@ def _wait_until(done, seconds=30):
 
 def _wait_for_answer():
     _wait_until(lambda: not send_to_app.graph_sender().busy)
+
+
+def _click_the_eye(tab, index):
+    item = tab._get_dataset_tree_item(tab.project.datasets[index])
+    tab.panels['dataset_tree']._on_dataset_tree_item_clicked(item, DATASET_TREE_VISIBILITY_COLUMN)
 
 
 def _outgoing(tmp_path):
@@ -308,6 +316,67 @@ def test_sending_leaves_the_tab_and_the_file_alone(window, tab, receiver, tmp_pa
     _menu_action(tab).trigger()
     _wait_for_answer()
     assert len(receiver.seen()) == 1 and state() == before
+
+
+def test_hidden_datasets_are_left_out(tab, receiver):
+    tab._add_dataset(_dataset("隠す"), None)
+    tab.project.datasets[1].visible = False
+    _button(tab).click()
+    _wait_for_answer()
+    seen, = receiver.seen()
+    assert [dataset["name"] for dataset in seen["graph"]["datasets"]] == ["d"]
+    assert [ds.name for ds in tab.project.datasets] == ["d", "隠す"]
+    assert "非表示のデータセットは入りません" in _button(tab).toolTip()
+
+
+def test_what_is_hidden_after_opening_the_copy_stays_in_every_other_file(window, tab, receiver, tmp_path):
+    """除くのは送るときだけ。相手から開いたファイルを、保存・自動保存・タブの複製・描く役に通しても残り、また表示できる。"""
+    tab._add_dataset(_dataset("後で隠す"), None)
+    tab._add_dataset(_dataset("送る前に隠した"), None)
+    tab.project.datasets[2].visible = False
+    _button(tab).click()
+    _wait_for_answer()
+    working = tmp_path / "作業用.gra"
+    working.write_text(json.dumps(receiver.seen()[0]["graph"]), encoding="utf-8")
+
+    opened = window.add_new_project_tab()
+    opened._load_project_from_path(str(working))
+    hidden = opened.project.datasets[1]
+    assert [ds.name for ds in opened.project.datasets] == ["d", "後で隠す"]
+    _click_the_eye(opened, 1)
+    opened._save_project_to_path(str(working))
+    other, autosaved = tmp_path / "別名.gra", tmp_path / "自動保存.gra"
+    opened._save_project_to_path(str(other))
+    opened._autosave_filename = str(autosaved)
+    opened.auto_save()
+    projects = [window.duplicate_tab(opened).project, load_project(str(working))]
+    for path in (working, other, autosaved):
+        projects.append(ProjectModel())
+        projects[-1].load_project(str(path))
+    for project in projects:
+        kept = project.datasets[1]
+        assert (len(project.datasets), kept.name, kept.visible) == (2, "後で隠す", False)
+        pd.testing.assert_frame_equal(kept.df, hidden.df)
+
+    again = window.add_new_project_tab()
+    again._load_project_from_path(str(working))
+    _click_the_eye(again, 1)
+    shown = again.project.datasets[1]
+    assert shown.visible and shown.artist.axes is again.canvas.all_axes[0]
+
+
+def test_a_graph_with_everything_hidden_is_not_sent(window, tab, receiver, told, tmp_path):
+    tab.project.datasets[0].visible = False
+    _button(tab).click()
+    assert told[-1][0] is window and "全部、非表示" in told[-1][2]
+    assert not receiver.commands and _button(tab).isEnabled() and _outgoing(tmp_path) == []
+
+
+def test_a_graph_without_data_can_still_be_sent(window, receiver):
+    _button(window.tab_widget.widget(0)).click()
+    _wait_for_answer()
+    seen, = receiver.seen()
+    assert seen["graph"]["datasets"] == []
 
 
 def test_an_unsaved_tab_and_the_same_name_twice(tab, receiver, tmp_path):

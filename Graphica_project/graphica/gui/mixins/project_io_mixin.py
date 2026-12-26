@@ -27,7 +27,7 @@ TEMPLATE_FORMAT_VERSION = 1
 SETTINGS_EXPORT_FORMAT_VERSION = 1
 
 # サブプロットの中身に近いもの。テンプレートでは保存も適用もしない(適用先の値を残す)
-TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS = ('annotations', 'legend_order', 'free_rect', 'y_autoscale_margin')
+TEMPLATE_EXCLUDED_AXIS_SETTING_KEYS = ('annotations', 'legend_order', 'free_rect', 'waterfall_gaps', 'y_autoscale_margin')
 
 # 何を測ったかで決まる設定。頼まれたときだけ当てる(別の測定に当てると、データが図の外に出たり、軸の名前が違ったりする)
 TEMPLATE_CONTENT_AXIS_SETTING_KEYS = frozenset({
