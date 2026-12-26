@@ -145,6 +145,79 @@ def _save(window, out_dir, name):
     return path
 
 
+def _shoot_start_screen(window, out_dir, settle, write_recent_files):
+    """データが無いときの画面: 明暗、シンプル、低い窓、空のグラフから始めた後、履歴が無いとき。"""
+    write_recent_files()
+    size = window.size()
+    saved = []
+    tab = _new_scene(window, settle, size.width(), size.height())
+    for dark in (False, True):
+        tab._on_toggle_dark_mode(dark)
+        for mode in ("advanced", "lite"):
+            window.set_ui_mode(mode)
+            settle()
+            saved.append(_save(window, out_dir, f"start_{'dark' if dark else 'light'}_{mode}.png"))
+    tab._on_toggle_dark_mode(False)
+    for mode in ("advanced", "lite"):
+        window.set_ui_mode(mode)
+        for name, width, height in (("low", 1300, 720), ("small", 1024, 600)):
+            window.resize(width, height)
+            settle()
+            saved.append(_save(window, out_dir, f"start_{name}_{mode}.png"))
+    window.set_ui_mode("advanced")
+    window.resize(size)
+    tab.bottom_panel.show_page("table")
+    settle()
+    saved.append(_save(window, out_dir, "start_bottom_opened.png"))
+    tab.empty_state.screen.empty_button.click()
+    settle()
+    saved.append(_save(window, out_dir, "start_empty_graph.png"))
+    tab._on_clear_recent_files()
+    tab = _new_scene(window, settle, size.width(), size.height())
+    saved.append(_save(window, out_dir, "start_no_recent.png"))
+    return saved
+
+
+def _shoot_drop_curtain(window, out_dir, settle):
+    """ファイルを重ねたときの幕。OS と同じ入口(QWindow)にドラッグの知らせを送る。"""
+    from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDragLeaveEvent, QDragMoveEvent
+    from PySide6.QtWidgets import QApplication
+    saved = []
+    tab = window.tab_widget.currentWidget()
+    cases = (("data", ("測定1.csv", "測定2.csv", "測定3.xlsx")), ("project", ("冷却曲線.gra",)),
+             ("mixed", ("冷却曲線.gra", "測定1.csv", "メモ.pdf")), ("refused", ("報告書.pdf",)))
+    for dark in (False, True):
+        tab._on_toggle_dark_mode(dark)
+        for name, files in cases:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(f"C:/data/{file}") for file in files])
+            center = QPoint(window.width() // 2, window.height() // 2)
+            for kind in (QDragEnterEvent, QDragMoveEvent):
+                QApplication.sendEvent(window.windowHandle(), kind(
+                    center, Qt.DropAction.CopyAction, mime, Qt.MouseButton.LeftButton,
+                    Qt.KeyboardModifier.NoModifier))
+            settle()
+            saved.append(_save(window, out_dir, f"drop_{name}_{'dark' if dark else 'light'}.png"))
+            QApplication.sendEvent(window.windowHandle(), QDragLeaveEvent())
+    tab._on_toggle_dark_mode(False)
+    return saved
+
+
+def _write_recent_files(app_settings, folder):
+    """見本用の履歴(画像に利用者のファイル名は出さない)。"""
+    import json
+    from datetime import date, timedelta
+    names = ("冷却曲線.gra", "UV-Vis_試料A.csv", "滴定_2回目.xlsx", "XRD_粉末.txt")
+    days = (1, 3, 12, 40)
+    paths = [os.path.join(folder, name) for name in names]
+    settings = app_settings.open_settings()
+    app_settings.RECENT_FILES.write(settings, paths)
+    app_settings.RECENT_FILE_DATES.write(settings, json.dumps(
+        {path: (date.today() - timedelta(days=n)).isoformat() for path, n in zip(paths, days)}))
+    settings.sync()
+
+
 def _shoot_settings_popover(window, tab, out_dir, settle):
     """⚙ のポップアップ。ポップアップは別の窓なので、それ自体を撮る。"""
     from graphica.gui.shell.settings_popover import toggle_settings_popover
@@ -216,6 +289,8 @@ def main():
                         help="⚙ のテーマカラーのポップアップも撮る(既定の色と、調整が入る黄色)")
     parser.add_argument("--pages", action="store_true",
                         help="左パネルの各ページ(帯の切り替え先)も撮る(帯と左パネルの所だけ)")
+    parser.add_argument("--start", action="store_true", help="データが無いときの画面と、ファイルを重ねたときの幕だけを撮る")
+    parser.add_argument("--language", choices=("ja", "en"), default="ja")
     args = parser.parse_args()
     os.makedirs(args.out_dir, exist_ok=True)
     width, height = (int(v) for v in args.size.lower().split("x"))
@@ -235,6 +310,9 @@ def main():
     settings = app_settings.open_settings()
     app_settings.HAS_SHOWN_WELCOME.write(settings, True)
     app_settings.CLEAN_EXIT.write(settings, True)
+    app_settings.LANGUAGE.write(settings, args.language)
+    from graphica.core.i18n import set_language
+    set_language(args.language)
     if args.theme_color:
         app_settings.THEME_COLOR.write(settings, args.theme_color)
     settings.sync()
@@ -250,6 +328,23 @@ def main():
     window.resize(width, height)
     window.move(-width - 4000, 0)
     window.show()
+    if args.start:
+        def settle_start():
+            for _ in range(30):
+                app.processEvents()
+        for path in _shoot_start_screen(window, args.out_dir, settle_start,
+                                        lambda: _write_recent_files(app_settings, work_dir)):
+            print(path, flush=True)
+        tab = window.tab_widget.currentWidget()
+        for path in _shoot_drop_curtain(window, args.out_dir, settle_start):
+            print(path, flush=True)
+        for dataset in _sample_datasets():
+            tab._add_dataset(dataset)
+        tab._update_plot()
+        settle_start()
+        for path in _shoot_drop_curtain(window, os.path.join(args.out_dir, "with_data"), settle_start):
+            print(path, flush=True)
+        os._exit(0)
     tab = window.tab_widget.currentWidget()
     for dataset in _sample_datasets():
         tab._add_dataset(dataset)

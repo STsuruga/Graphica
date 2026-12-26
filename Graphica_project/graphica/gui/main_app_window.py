@@ -15,6 +15,7 @@ from graphica.core.i18n import tr
 from graphica.gui import app_settings, dialog_dirs, notify, theme, ui_mode
 from graphica.gui.ai_link.server import AiLinkServer
 from graphica.gui import motion
+from graphica.gui.drop_curtain import DropCurtain
 from graphica.gui.theme_color import theme_color_or_default
 from graphica.gui.main_window import PlotterApp, resource_path
 from graphica.gui.shell.header import AppHeader
@@ -82,6 +83,7 @@ class MainAppWindow(QMainWindow):
         else:
             self.resize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
 
+        self.drop_curtain = DropCurtain(self)
         # 最初のタブは起動時の確認をするタブ
         self.add_new_project_tab(run_startup_checks=True)
 
@@ -349,18 +351,17 @@ class MainAppWindow(QMainWindow):
                 self.header.menu_button.setMenu(menu)
 
     def _on_tab_close_requested(self, index):
-        """最後の1つを閉じたら、空のプロジェクトのタブに置き換えてスタートアップ画面を出す。
+        """最後の1つを閉じたら、空のプロジェクトのタブに置き換える(始め方は、データが無いときの画面が案内する)。
 
         タブが無くなる時はつくらない(メニューは各タブが持つので、0枚だと何もできなくなる)。
         """
         project_window = self.tab_widget.widget(index)
         if project_window is not None and not project_window.confirm_unsaved_changes("タブを閉じる"):
             return
-        replacement = self.add_new_project_tab() if self.tab_widget.count() <= 1 else None
+        if self.tab_widget.count() <= 1:
+            self.add_new_project_tab()
         if project_window is not None:
             self._discard_tab(project_window)
-        if replacement is not None:
-            replacement._show_welcome_dialog(last_tab_closed=True)
 
     def _discard_tab(self, project_window):
         """尋ねずにタブを閉じる。"""

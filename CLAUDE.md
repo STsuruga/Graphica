@@ -222,6 +222,15 @@ Note also the pre-existing limitation that menu items nested two or more levels 
 - **Writing the copy is `ProjectModel.write_copy()`**, which leaves `current_filepath` alone; nothing in `send()` may touch the saved mark, recent files, the undo stack or the autosave.
 - The command gets neither Graphica's bundled parts (`environment_for_app()`; also the `PySide6` folder that importing PySide6 puts on `PATH`) nor its `SetDllDirectory`, which children inherit apart from the environment.
 
+### No data yet, and dragging files in
+
+`gui/shell/empty_state.py`'s `EmptyState` (`app.empty_state`) decides what a tab without datasets shows: `StartScreen` (`shell/start_screen.py`) laid over the graph card, short notes in the dataset list, the property tab and the bottom panel. **Everything is a Qt widget on top of the canvas, never something drawn in the figure**, so exports, thumbnails and the saved content cannot contain it, and the canvas keeps its normal size underneath.
+
+- `refresh()` runs at the start of `_update_plot()` / `_update_plot_appearance()`, **before** the drawing, because collapsing the bottom panel resizes the canvas. It must not touch the project, the saved mark or the undo stack.
+- The start screen gives way to the plain frame after 「空のグラフから始める」 (remembered per `document_id`, forgotten when data arrives) and whenever the axis settings, annotations, layout or subplots differ from those of a new tab (`_look()`), so a prepared project or template is never hidden. An axis setting that only changes because data was loaded must be ignored in `_axis_look()`, or removing the last dataset no longer brings the start screen back.
+- The bottom panel is collapsed for the user, not hidden (`BottomPanel.set_empty()`); once the user opens or closes it, their choice stands.
+- `gui/drop_curtain.py`'s `DropCurtain` covers the main window while files are dragged over it. It watches the `QWindow`, because an input field would otherwise take the drag first and insert the path. `describe_drop()` says what will happen and **must agree with `data_import_flow.open_files_in_tab()`**, which the drop and the start screen's open button share; readable types come from `_all_supported_data_file_extensions()`. Drags from inside the app, without local files, or over a plugin panel's own drop target are left alone.
+
 ### Unsaved changes, file formats and export settings (v1.4.2)
 
 - **"Unsaved changes" is a content hash, not a dirty flag.** `ProjectModel.content_fingerprint()` hashes exactly what `.graphica` saving would write (minus `active_axis_index`), and `PlotterApp.has_unsaved_changes()` compares it with the hash taken at the last successful save/load. Do not replace it with the undo stack's clean state: folder operations and imports are not undoable. Call `_sync_project_from_ui()` before hashing or saving — the folder tree and subplot rows/cols live only in the UI until then. Restoring from autosave deliberately leaves the hash unset (counts as unsaved).

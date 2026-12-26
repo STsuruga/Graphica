@@ -985,10 +985,9 @@ class WelcomeDialog(ScreenFitDialog):
 
     ファイルは扱わず、閉じた後に呼び出し側が load_sample_requested / selected_recent_file /
     load_template_requested / open_project_requested を見て処理する。
-    last_tab_closed は最後のタブを閉じて空のプロジェクトに置き換えた直後(閉じると空のまま始める)。
     """
 
-    def __init__(self, parent=None, recent_files=None, last_tab_closed=False):
+    def __init__(self, parent=None, recent_files=None):
         super().__init__(parent)
         import os
         from graphica.core.version import APP_NAME
@@ -1067,8 +1066,7 @@ class WelcomeDialog(ScreenFitDialog):
         button_row.addWidget(self.load_template_button)
         button_row.addStretch()
 
-        close_button = QPushButton(tr("新しいプロジェクトで始める") if last_tab_closed else tr("閉じる"))
-        close_button.setDefault(last_tab_closed)
+        close_button = QPushButton(tr("閉じる"))
         close_button.clicked.connect(self.accept)
         button_row.addWidget(close_button)
         layout.addLayout(button_row)

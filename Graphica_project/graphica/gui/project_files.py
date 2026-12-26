@@ -1,4 +1,5 @@
 """プロジェクトのファイル: 保存・読み込み・未保存の変更の確認・オートセーブと世代・最近使ったファイル。"""
+import json
 import logging
 import os
 import secrets
@@ -6,13 +7,14 @@ import shutil
 import time
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import QDialog, QMessageBox
-from datetime import datetime
+from datetime import date, datetime
 from graphica.core.i18n import tr
 from graphica.core.app_paths import get_app_data_dir
 from graphica.gui import app_settings, motion, notify
 from graphica.gui import dialog_dirs
 from graphica.gui.builders import canvas_area
 from graphica.gui.dialogs import AutosaveHistoryDialog
+from graphica.gui.shell.start_screen import recent_file_dates
 from graphica.models.project import LEGACY_PICKLE_EXTENSION, PROJECT_FILE_EXTENSION, PROJECT_FILE_EXTENSIONS
 
 logger = logging.getLogger(__name__)
@@ -385,10 +387,16 @@ def add_recent_file(app, file_path):
     files.insert(0, file_path)
     files = files[:MAX_RECENT_FILES]
     app_settings.RECENT_FILES.write(app.settings, files)
+    dates = {**recent_file_dates(app.settings), file_path: date.today().isoformat()}
+    app_settings.RECENT_FILE_DATES.write(
+        app.settings, json.dumps({path: day for path, day in dates.items() if path in files}, ensure_ascii=False))
     app._update_recent_files_menu()
 
 
 def update_recent_files_menu(app):
+    # メニューは画面を組み立てる途中で先に作られる
+    if hasattr(app, 'empty_state'):
+        app.empty_state.refresh_recent()
     try:
         app.recent_files_menu.clear()
         files = app._get_recent_files()
@@ -431,4 +439,5 @@ def on_open_recent_file(app, file_path):
 
 def on_clear_recent_files(app):
     app_settings.RECENT_FILES.write(app.settings, [])
+    app_settings.RECENT_FILE_DATES.write(app.settings, "")
     app._update_recent_files_menu()

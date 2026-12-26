@@ -327,6 +327,81 @@ QFrame#canvas_separator {{
     background: transparent;
     border: none;
 }}
+/* データが無いときの案内(shell/start_screen.py)。カードの枠線の内側を覆う */
+QWidget#start_screen {{
+    background: {surface};
+    border: none;
+    border-radius: 13px;
+}}
+QScrollArea#start_scroll, QScrollArea#start_scroll > QWidget, QScrollArea#start_scroll > QWidget > QWidget {{
+    background: transparent;
+    border: none;
+}}
+QFrame#start_drop_box {{
+    background: transparent;
+    border: 2px dashed {border_strong};
+    border-radius: {radius_xl};
+}}
+QFrame#start_drop_box QLabel, QPushButton#start_recent_row QLabel, QLabel#start_heading {{
+    background: transparent;
+    border: none;
+}}
+QLabel#start_title {{
+    font-size: 18px;
+    font-weight: 600;
+}}
+QLabel#start_note, QLabel#start_heading, QLabel#start_recent_day {{
+    color: {text_secondary};
+    font-size: 12px;
+}}
+QFrame#start_line {{
+    background: {border};
+    border: none;
+}}
+QPushButton#start_open_button, QPushButton#start_sample_button {{
+    padding: 7px 16px;
+}}
+QPushButton#start_open_button:focus {{
+    border: 2px solid {text_primary};
+    padding: 6px 15px;
+}}
+QPushButton#start_sample_button:focus {{
+    background: {surface};
+    color: {text_primary};
+    border: 2px solid {accent};
+    padding: 6px 15px;
+}}
+QPushButton#start_recent_row {{
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: {radius_md};
+    padding: 0;
+}}
+QPushButton#start_recent_row:hover {{
+    background: {surface_2};
+}}
+QPushButton#start_recent_row:pressed {{
+    background: {accent_soft};
+}}
+QPushButton#start_recent_row:focus, QPushButton#start_link:focus {{
+    border: 1px solid {accent};
+}}
+QPushButton#start_link {{
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: {radius_md};
+    padding: 5px 10px;
+    color: {accent_fg};
+}}
+QPushButton#start_link:hover {{
+    text-decoration: underline;
+}}
+QWidget#empty_note, QWidget#empty_note QLabel {{
+    background: transparent;
+}}
+QLabel#empty_note_text {{
+    color: {text_secondary};
+}}
 QLabel#card_title {{
     font-size: 15px;
     font-weight: 600;

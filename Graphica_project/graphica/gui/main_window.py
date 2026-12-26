@@ -116,6 +116,7 @@ from graphica.gui.builders import property_sections
 from graphica.gui import dock_layout
 from graphica.gui.layout_wrappers import forget_layout_items
 from graphica.gui import ui_mode
+from graphica.gui.shell.empty_state import EmptyState
 from graphica.gui.shell.plugin_page import add_color_studio_button
 from graphica.gui.shell.side_pages import populate_side_pages
 from graphica.gui.shell.tab_shell import build_tab_shell
@@ -508,6 +509,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self.plugin_page.refresh_pins()
         add_color_studio_button(self)
         canvas_area.finish_card(self)
+        self.empty_state = EmptyState(self)
 
         # クイックアクセスのピン留めを戻す。プラグインのものを含めて全メニューができた後であること
         self._restore_quick_access_actions()
@@ -551,6 +553,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # 環境設定の既定の書式テンプレート(新しいタブはどれも空のプロジェクトから始まる)
         with self.panels['axis_settings'].without_undo():
             self._apply_default_style_template()
+        self.empty_state.remember_blank()
 
         # ドックの配置は前回の状態を戻す(最初のタブだけ。窓の大きさと位置は MainAppWindow が扱う)。
         # 既定の配置の版(DOCK_LAYOUT_VERSION)が保存時と違えば戻さない(戻すと新しい既定が既存の利用者に届かない)。
@@ -675,8 +678,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
     def _on_show_startup_screen(self):
         self._show_welcome_dialog()
 
-    def _show_welcome_dialog(self, last_tab_closed=False):
-        dialog = WelcomeDialog(self, recent_files=self._get_recent_files(), last_tab_closed=last_tab_closed)
+    def _show_welcome_dialog(self):
+        dialog = WelcomeDialog(self, recent_files=self._get_recent_files())
         dialog.exec()
         if dialog.load_sample_requested:
             self._load_sample_data()
@@ -933,6 +936,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
                 full_resolution or (previous is not None and previous[1]),
             )
             return
+        # 下のパネルを開け閉めするとキャンバスの大きさが変わるので、描く前に
+        self.empty_state.refresh()
         layout_mode = getattr(self.project, 'layout_mode', 'grid')
         if layout_mode == 'free':
             # 自由配置では行数×列数ではなく、軸の設定の数がサブプロットの数になる
@@ -1072,6 +1077,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         self._reattach_canvas()
 
     def _update_plot_appearance(self):
+        self.empty_state.refresh()
         layout_mode = getattr(self.project, 'layout_mode', 'grid')
         if layout_mode == 'free':
             rows, cols = 0, 0

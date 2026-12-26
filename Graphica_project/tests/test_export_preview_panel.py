@@ -126,7 +126,9 @@ def test_resize_event_rescales_existing_pixmap(window_with_plot):
 
 def test_resize_event_noop_when_no_pixmap_yet(window_with_plot):
     panel = window_with_plot.export_preview_panel
-    assert panel._current_pixmap is None
+    # 遅い PC では、組み立ての間に待ち時間が過ぎて、もう描かれていることがある
+    panel._refresh_timer.stop()
+    panel._current_pixmap = None
 
     panel.resize(panel.width() + 60, panel.height() + 40)  # 例外にならない
     _process_events()
