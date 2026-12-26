@@ -18,7 +18,9 @@ from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.commands import (SetDatasetPropertiesCommand, ReorderDatasetsCommand)
 from graphica.core.dataset import Dataset
-from graphica.gui.datasets.order import DatasetOrder
+from graphica.core.i18n import tr
+from graphica.gui.datasets.order import DatasetOrder, item_dataset
+from graphica.gui.shell.removal_notice import RemovalAnnouncer
 from graphica.gui.shell.series_highlight import SeriesHighlight
 from graphica.gui.workers import BUILTIN_DATA_FILE_EXTENSIONS
 from graphica.core.plugin_api import get_registered_importer_extensions
@@ -181,12 +183,27 @@ class DatasetTreePanel:
         if not selected_items:
             return
 
-        self._app._remove_dataset_items_with_undo(self._top_level_selected_items(selected_items))
-        # Qt は隣の項目を今の項目にするだけで選ばない。選んでおけば、続けてそのまま操作できる
         tree = self._app.ui.dataset_list_widget
+        items = self._top_level_selected_items(selected_items)
+        message = self._removal_message(items)
+        before = tree.picture_before_removal()
+        self._app._remove_dataset_items_with_undo(items)
+        # Qt は隣の項目を今の項目にするだけで選ばない。選んでおけば、続けてそのまま操作できる
         neighbour = tree.currentItem()
         if neighbour is not None and not neighbour.isSelected():
             tree.setCurrentItem(neighbour)
+        tree.show_removal(before)
+        self._app.removal_announcer.announce(message)
+
+    def _removal_message(self, items):
+        datasets = [item_dataset(leaf) for item in items
+                    for leaf in ([item] if item_dataset(item) is not None
+                                 else self._app.dataset_order.dataset_items(item))]
+        if len(datasets) > 1:
+            return tr("{count}件を削除しました").format(count=len(datasets))
+        # 空のフォルダは、フォルダの名前で知らせる
+        name = datasets[0].name if datasets else items[0].text(0)
+        return tr("「{name}」を削除しました").format(name=name)
 
     def _find_dataset_row(self, dataset):
         return self._app.dataset_order.find_row(dataset)
@@ -439,6 +456,7 @@ class DatasetTreePanel:
         # ドラッグでの並べ替え(描画の重なり順)を project.datasets に合わせる
         self._app.ui.dataset_list_widget.items_dropped.connect(self._on_dataset_items_dropped)
         self._app.series_highlight = SeriesHighlight(self._app)
+        self._app.removal_announcer = RemovalAnnouncer(self._app)
 
 
         # プロパティの欄は表(gui/dataset_bindings.py)の順につなぐ
