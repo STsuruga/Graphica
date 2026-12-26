@@ -42,6 +42,7 @@ ALLOWED = {
     "graphica/gui/render_worker.py": 2,
     "graphica/gui/rendering/annotations.py": 1,
     "graphica/gui/rendering/data_1d.py": 1,
+    "graphica/gui/send_to_app.py": 1,
     "graphica/gui/task_runner.py": 1,
     "graphica/gui/workers.py": 1,
 }

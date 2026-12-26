@@ -127,6 +127,16 @@ def isolated_settings_file():
     yield SETTINGS_CLASS.current_file
 
 
+@pytest.fixture(scope="session", autouse=True)
+def no_other_app():
+    """この PC に入っているほかのソフトで、ボタンやメニューが変わらないように、レジストリを見せない。"""
+    from graphica.gui import send_to_app
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(send_to_app, "find_app", lambda winreg=None: None)
+        yield
+
+
 class UnpatchedModalError(AssertionError):
     pass
 
