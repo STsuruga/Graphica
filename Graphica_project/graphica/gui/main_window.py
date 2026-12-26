@@ -678,8 +678,8 @@ class PlotterApp(QMainWindow, UISetupMixin,
     def _on_show_startup_screen(self):
         self._show_welcome_dialog()
 
-    def _show_welcome_dialog(self, last_tab_closed=False):
-        dialog = WelcomeDialog(self, recent_files=self._get_recent_files(), last_tab_closed=last_tab_closed)
+    def _show_welcome_dialog(self):
+        dialog = WelcomeDialog(self, recent_files=self._get_recent_files())
         dialog.exec()
         if dialog.load_sample_requested:
             self._load_sample_data()

@@ -351,18 +351,17 @@ class MainAppWindow(QMainWindow):
                 self.header.menu_button.setMenu(menu)
 
     def _on_tab_close_requested(self, index):
-        """最後の1つを閉じたら、空のプロジェクトのタブに置き換えてスタートアップ画面を出す。
+        """最後の1つを閉じたら、空のプロジェクトのタブに置き換える(始め方は、データが無いときの画面が案内する)。
 
         タブが無くなる時はつくらない(メニューは各タブが持つので、0枚だと何もできなくなる)。
         """
         project_window = self.tab_widget.widget(index)
         if project_window is not None and not project_window.confirm_unsaved_changes("タブを閉じる"):
             return
-        replacement = self.add_new_project_tab() if self.tab_widget.count() <= 1 else None
+        if self.tab_widget.count() <= 1:
+            self.add_new_project_tab()
         if project_window is not None:
             self._discard_tab(project_window)
-        if replacement is not None:
-            replacement._show_welcome_dialog(last_tab_closed=True)
 
     def _discard_tab(self, project_window):
         """尋ねずにタブを閉じる。"""
