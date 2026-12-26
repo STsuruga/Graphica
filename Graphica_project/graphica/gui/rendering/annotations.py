@@ -8,7 +8,7 @@ from graphica.gui.mathtext_preview import JP_CAPABLE_FONT_FAMILIES, families_for
 from graphica.gui.rendering.common import (
     ANNOTATION_NOT_DRAWN, DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, LTTB_DOWNSAMPLE_TARGET_POINTS, LTTB_DOWNSAMPLE_THRESHOLD,
     REGION_HIGHLIGHT_DEFAULT_ALPHA, REGION_HIGHLIGHT_DEFAULT_COLOR, _ARROW_STYLE_MAP, _INSET_CORNER_ORIGINS,
-    _NO_KEY, _compute_stat_label_text)
+    _NO_KEY, stat_label_text)
 from mpl_toolkits.axes_grid1.inset_locator import mark_inset
 
 logger = logging.getLogger(__name__)
@@ -253,8 +253,7 @@ def annotation_render_key(canvas, axis_index, settings, datasets, full_resolutio
         parts.append(json.dumps(ann, sort_keys=True, default=str))
         ann_type = ann.get('type')
         if ann_type == 'stat':
-            dataset = datasets_by_id.get(ann.get('dataset_id'))
-            parts.append(_compute_stat_label_text(dataset, ann.get('stat')))
+            parts.append(stat_label_text(ann, datasets_by_id))
         elif ann_type == 'inset':
             for target_ds in (datasets or ()):
                 if target_ds.subplot_target != axis_index or not target_ds.visible:
@@ -319,8 +318,7 @@ def draw_annotations(canvas, ax, axis_index, settings, datasets=None, full_resol
                 # 軸に対する位置なので、拡大・移動しても同じ場所に留まる
                 color = canvas._effective_text_color(ann.get('color', '#000000'))
                 xy = ann.get('xy', (0.05, 0.95))
-                dataset = datasets_by_id.get(ann.get('dataset_id'))
-                label_text = _compute_stat_label_text(dataset, ann.get('stat'))
+                label_text = stat_label_text(ann, datasets_by_id)
                 artist = ax.text(
                     xy[0], xy[1], label_text, transform=ax.transAxes,
                     color=color, fontsize=9, family=families_for_text(label_text, JP_CAPABLE_FONT_FAMILIES),

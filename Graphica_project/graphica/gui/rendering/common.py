@@ -1,4 +1,5 @@
 """描画で共有する定数と補助(色・目盛り・ウォーターフォールの並び・統計ラベルなど)。canvas からも同じ名前で読める。"""
+import itertools
 import logging
 import matplotlib.ticker as ticker
 import numpy as np
@@ -75,28 +76,38 @@ class _WaterfallLayout(NamedTuple):
     baseline: float  # 奥のトレースを隠す背景を敷く下端
 
 
-def _waterfall_layout(datasets):
+def waterfall_slots(datasets, gaps=()):
     """
-    ウォーターフォールを有効にしたデータセットに、並び順で段を振る。非表示のものも数に入れる
-    (隠しても後ろの段が繰り上がって図が変わらないように)。下端は、ずらした後の全トレースの最小値から少し下。
+    ウォーターフォールを有効にしたデータセットに、並び順で段を振る(dataset_id -> 段)。非表示のものも数に入れる
+    (隠しても後ろの段が繰り上がって図が変わらないように)。gaps(軸の設定 waterfall_gaps)の段は飛ばす。
     """
-    waterfall_datasets = [ds for ds in datasets if ds.waterfall_enabled]
+    skipped = {slot for slot, *_ in gaps}
+    free_slots = (slot for slot in itertools.count() if slot not in skipped)
+    return {ds.dataset_id: slot for ds, slot in zip((ds for ds in datasets if ds.waterfall_enabled), free_slots)}
+
+
+def waterfall_y_range(ds, slot):
+    """段 slot にずらした後の Y の (最小, 最大)。点が無ければ (None, None)。"""
+    if len(ds.y_data) == 0:
+        return None, None
+    depth_scale = _waterfall_depth_scale(slot, ds.waterfall_depth_shrink_enabled, ds.waterfall_depth_shrink_ratio)
+    y_shift = waterfall_offset_steps(slot, ds.waterfall_offset_mode) * ds.waterfall_offset_y
+    return (float(np.nanmin(ds.y_data)) * depth_scale + y_shift, float(np.nanmax(ds.y_data)) * depth_scale + y_shift)
+
+
+def _waterfall_layout(datasets, gaps=()):
+    """段と、奥を隠す背景の下端(ずらした後の全トレースの最小値から少し下。非表示のものと gaps も含める)。"""
+    slots = waterfall_slots(datasets, gaps)
+    ranges = {slot: (low, high) for slot, low, high in gaps}
+    ranges.update((slots[ds.dataset_id], waterfall_y_range(ds, slots[ds.dataset_id])) for ds in datasets if ds.waterfall_enabled)
+    # 段の順に比べる(欠損値だけの系列があると、順番で結果が変わる)
+    drawn = [ranges[slot] for slot in sorted(ranges) if ranges[slot][0] is not None]
     baseline = 0.0
-    shifted_mins, shifted_maxs = [], []
-    for i, wds in enumerate(waterfall_datasets):
-        if len(wds.y_data) == 0:
-            continue
-        depth_scale = _waterfall_depth_scale(
-            i, wds.waterfall_depth_shrink_enabled, wds.waterfall_depth_shrink_ratio)
-        y_shift = waterfall_offset_steps(i, wds.waterfall_offset_mode) * wds.waterfall_offset_y
-        shifted_mins.append(float(np.nanmin(wds.y_data)) * depth_scale + y_shift)
-        shifted_maxs.append(float(np.nanmax(wds.y_data)) * depth_scale + y_shift)
-    if shifted_mins:
-        y_min_all, y_max_all = min(shifted_mins), max(shifted_maxs)
+    if drawn:
+        y_min_all, y_max_all = min(low for low, _ in drawn), max(high for _, high in drawn)
         margin = (y_max_all - y_min_all) * 0.05 if y_max_all > y_min_all else 1.0
         baseline = y_min_all - margin
-    return _WaterfallLayout(
-        {ds.dataset_id: i for i, ds in enumerate(waterfall_datasets)}, len(waterfall_datasets), baseline)
+    return _WaterfallLayout(slots, len(slots) + len(gaps), baseline)
 
 
 class _AxisStyle(NamedTuple):
@@ -202,6 +213,12 @@ def _legend_position_from_settings(settings):
     if not (np.isfinite(x) and np.isfinite(y)):
         return None
     return (x, y)
+
+
+def stat_label_text(ann, datasets_by_id):
+    """統計値ラベルに書く文字列。fixed_text は、元のデータを取り除いたラベルに残した、そのときの文字列。"""
+    fixed = ann.get('fixed_text')
+    return _compute_stat_label_text(datasets_by_id.get(ann.get('dataset_id')), ann.get('stat')) if fixed is None else fixed
 
 
 def _compute_stat_label_text(dataset, stat):

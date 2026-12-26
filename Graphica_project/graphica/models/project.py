@@ -127,9 +127,9 @@ class ProjectModel(QObject):
             self.active_axis_index = 0
         total = self.layout_rows * self.layout_cols
         if self.layout_mode != 'free' and total > 0 and max(len(settings_list), 1) != total:
-            # 足りない分は、編集中だった軸の設定で補う。注釈と凡例の順序は引き継がない
+            # 足りない分は、編集中だった軸の設定で補う。データに付いているものは引き継がない
             fresh = settings_list[self.active_axis_index] if settings_list else {}
-            fresh = {**fresh, 'annotations': [], 'legend_order': []}
+            fresh = {**fresh, 'annotations': [], 'legend_order': [], 'waterfall_gaps': []}
             missing = max(total - len(settings_list), 0)
             self.all_plot_settings = settings_list[:total] + [copy.deepcopy(fresh) for _ in range(missing)]
             for dataset in self.datasets:
