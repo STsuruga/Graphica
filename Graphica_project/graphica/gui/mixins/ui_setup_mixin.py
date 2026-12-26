@@ -145,6 +145,9 @@ class UISetupMixin:
         for part in ('activity_rail', 'dataset_page', 'plugin_page'):
             if hasattr(self, part):
                 getattr(self, part).refresh_icons()
+        for key in ('analysis', 'notes', 'layout'):
+            if key in self._left_panel_pages:
+                self._left_panel_pages[key].refresh_icons()
         for button, icon_name in getattr(self, '_field_icon_buttons', {}).items():
             button.setIcon(_svg_icon(icon_name, size=16))
         bottom_panel.refresh_theme(self)

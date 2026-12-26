@@ -13,6 +13,14 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-27): 左の「解析」「注釈」「レイアウト」の行の頭に絵を付けた(未公開)
+
+- `gui/shell/side_pages.py`。行を足すときは、`add_action` / `add_command` に絵の名前(`assets/icons/` の SVG)も渡す。同じページの中で
+  同じ絵は使わない(`tests/test_side_pages.py` が見る)。渡さなければ同じ幅が空く。QAction の絵(ツールバー用の色)は使わない。
+- 絵は Tabler Icons v3.62.0。外れ値検出は、`alert-circle` だと警告に見えるので `chart-scatter` にした。
+- パネルに入らない名前は、ページを見せるときに空白で2行に折る。元の文字は `accessibleName()` にある。
+- wiki の画像は、公開のときに撮り直す。
+
 ## 並行(2026-12-26): 「Folica に送る」を足した(v2.12.0)
 
 - `gui/send_to_app.py`。名前・レジストリの場所・命令の形は、このファイルの定数だけが持つ。**約束の元は Folica のリポジトリの
