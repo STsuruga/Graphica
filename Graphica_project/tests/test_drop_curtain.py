@@ -57,7 +57,8 @@ class _Drag:
     def __init__(self, window, *names):
         self.window = window
         self.mime = QMimeData()
-        self.mime.setUrls([QUrl.fromLocalFile(f"C:/data/{name}") for name in names])
+        # Mac では、C: で始まるパスは URL にすると元の文字に戻らない
+        self.mime.setUrls([QUrl.fromLocalFile(f"/data/{name}") for name in names])
 
     def _send(self, event):
         QApplication.sendEvent(self.window.windowHandle(), event)
@@ -110,7 +111,7 @@ def test_drop_hides_the_curtain_before_opening(window, monkeypatch):
     drag = _Drag(window, "a.csv", "b.gra")
     drag.enter()
     drag.drop()
-    assert seen == [(tab, ["C:/data/a.csv", "C:/data/b.gra"], False)]
+    assert seen == [(tab, ["/data/a.csv", "/data/b.gra"], False)]
 
 
 def test_unreadable_file_is_refused(window, monkeypatch):
