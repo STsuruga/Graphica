@@ -7,6 +7,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QPushButton, QScrollArea, QStackedWidget, QTabBar,
                                QVBoxLayout, QWidget)
 
+from graphica.core.data_fingerprint import changed_source_text
 from graphica.core.i18n import tr
 from graphica.gui import motion
 from graphica.gui.dataset_bindings import MARKER_CHOICES, NO_MARKER
@@ -117,6 +118,21 @@ def section_state_texts(dataset):
         "waterfall": on if dataset.waterfall_enabled else off,
         "map": "2D" if getattr(dataset, 'data_kind', '1d') == '2d_grid' else off,
     }
+
+
+def refresh_target(app):
+    """右の見出しと、節の見出しの右の状態の文字を、欄に出しているデータセットに合わせる。"""
+    if not hasattr(app, 'inspector_target'):  # 組み立ての途中
+        return
+    dataset = app.property_panel.shown_dataset()
+    changed = app.changed_source_names.get(getattr(dataset, 'dataset_id', None))
+    app.inspector_target.set_dataset(dataset, changed_source_text(changed))
+    states = section_state_texts(dataset)
+    for key, entry in getattr(app, '_prop_sections', {}).items():
+        toggle = entry['toggle']
+        if hasattr(toggle, 'set_state_text'):
+            # スイッチのある節は、スイッチがオン/オフを見せる
+            toggle.set_state_text("" if 'switch' in entry else states.get(key, ""))
 
 
 # タブとタブの間(QSS の QTabBar#inspector_tabs::tab の margin-right と同じ値)
