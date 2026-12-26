@@ -33,7 +33,7 @@ class ColorPickerWidget(QWidget):
         layout.setSpacing(4)
         self._top_row = QHBoxLayout()
         self._top_row.setContentsMargins(0, 0, 0, 0)
-        self._top_row.setSpacing(6)
+        self._top_row.setSpacing(8)
         layout.addLayout(self._top_row)
 
         self.swatch_button = QPushButton(self)
@@ -112,6 +112,7 @@ class ColorPickerWidget(QWidget):
             f"background-color: {color_name};"
             f"border: 1px solid {border_color};"
             f"border-radius: 4px;"
+            f"padding: 0; min-height: 22px;"  # 入力欄の高さにそろえる QSS を受けず、色見本の高さのままにする
         )
 
     def refresh_theme(self):

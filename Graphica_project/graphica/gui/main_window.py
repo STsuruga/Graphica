@@ -50,7 +50,7 @@ def _strip_trailing_colon_from_labels(widget):
 
 DEFAULT_WINDOW_WIDTH = 1280
 DEFAULT_WINDOW_HEIGHT = 800
-CONTROL_DOCK_WIDTH = 372  # 右のインスペクタの幅(見本どおり)。軸の設定の長い行は名前を上に折り返して収める
+CONTROL_DOCK_WIDTH = 344  # 右のインスペクタの幅。軸の設定の長い行は名前を上に折り返して収める
 PROPERTY_LABEL_WIDTH = 92  # プロパティの名前の列(見本どおり)。長い名前は折り返す
 SPIN_BOX_MAX_DECIMALS = 16
 
@@ -141,7 +141,7 @@ from graphica.gui.detached_canvas_window import DetachedCanvasWindow
 from graphica.gui.minimap_widget import overview_x_inverted
 from graphica.gui import theme
 from graphica.gui.theme_color import theme_color_or_default
-from graphica.gui.theme import apply_form_spacing
+from graphica.gui.theme import FORM_ROW_SPACING, apply_form_spacing
 from graphica.gui.dialogs import (WelcomeDialog)
 
 
@@ -529,8 +529,10 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # 生成物の ui_main_window.py のラベルには末尾に「：」が付いている。.ui が無く作り直せないので、ここで取る
         _strip_trailing_colon_from_labels(self)
 
-        spacing_value = 6
-        if self.ui.formLayout_3: self.ui.formLayout_3.setSpacing(spacing_value)
+        if self.ui.formLayout_3:
+            self.ui.formLayout_3.setSpacing(FORM_ROW_SPACING)
+        for button_row in (self.ui.horizontalLayout, self.ui.horizontalLayout_2):  # 目盛と軸ラベルの「フォント」「色」
+            button_row.setSpacing(4)
 
         # 入力欄の左端を、インスペクタのどのタブ・どの節でも同じ位置に揃える。ラベルが全部できた後で
         property_sections.align_form_label_columns(self, dock_layout.inspector_forms(self), width=PROPERTY_LABEL_WIDTH)
@@ -588,7 +590,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
                               lambda: startup_notice_flow.start_startup_check(self))
 
         # 項目の間の余白を広げる。フォームが全部できた最後に
-        apply_form_spacing(self)
+        apply_form_spacing(self, FORM_ROW_SPACING)
 
     def _restore_dock_layout(self):
         return dock_layout.restore_dock_layout(self)

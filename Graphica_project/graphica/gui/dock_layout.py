@@ -3,7 +3,7 @@ import logging
 from PySide6.QtWidgets import QDockWidget, QVBoxLayout, QWidget
 from graphica.core.i18n import tr
 from graphica.gui import app_settings, theme
-from graphica.gui.builders.common import DOCK_LAYOUT_VERSION
+from graphica.gui.builders.common import DOCK_LAYOUT_VERSION, INSPECTOR_SIDE_MARGIN
 from graphica.gui.export_preview_panel import ExportPreviewPanel
 from graphica.gui.builders.axis_format_sections import build_axis_format_sections
 from graphica.gui.builders.axis_range_sections import build_axis_range_sections
@@ -53,10 +53,9 @@ def arrange_property_docks(app):
 
     plot_properties.setObjectName("inspector_axes_content")
     wrap_long_rows(plot_properties)
-    # 見本どおり左右 16px の余白(欄が欄の端に付かないように)
-    app.ui.gridLayout_4.setContentsMargins(16, 0, INSPECTOR_RIGHT_MARGIN, 8)
+    app.ui.gridLayout_4.setContentsMargins(INSPECTOR_SIDE_MARGIN, 4, INSPECTOR_SIDE_MARGIN, 8)
     if plot_properties.layout() is not None:
-        plot_properties.layout().setContentsMargins(16, 8, INSPECTOR_RIGHT_MARGIN, 8)
+        plot_properties.layout().setContentsMargins(INSPECTOR_SIDE_MARGIN, 8, INSPECTOR_SIDE_MARGIN, 8)
 
     # エクスポートのプレビュー。見えている間だけ描く(ExportPreviewPanel.refresh_preview)ので、裏のタブにあれば重くならない
     app.export_preview_panel = ExportPreviewPanel(app)
@@ -74,10 +73,6 @@ def arrange_property_docks(app):
     app.canvas.mpl_connect('draw_event', lambda _event: refresh_inspector(app))
 
 
-# インスペクタの中身の右の余白。縦のスクロールバーの手前に少し空ける(左の 16px より広め)
-INSPECTOR_RIGHT_MARGIN = 22
-
-
 # 凡例のタブに移す行(軸の設定の formLayout_3 から)。表示のチェックは格子の表示と同じ行の中なので、それも取り出す
 _LEGEND_FIELDS = ("legend_loc_combo", "legend_columns_spinbox", "legend_frame_checkbox", "legend_font_button",
                   "legend_color_button", "legend_order_button")
@@ -88,7 +83,7 @@ def _take_legend_rows(app):
     page = QWidget()
     page.setObjectName("inspector_legend_content")
     page_layout = QVBoxLayout(page)
-    page_layout.setContentsMargins(16, 8, INSPECTOR_RIGHT_MARGIN, 8)
+    page_layout.setContentsMargins(INSPECTOR_SIDE_MARGIN, 4, INSPECTOR_SIDE_MARGIN, 8)
     page_layout.setSpacing(0)
     entry = build_section(tr("凡例"), opened=True, first=True)
     form = entry['form']

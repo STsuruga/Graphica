@@ -71,7 +71,7 @@ def build_axis_format_sections(app):
     app.apply_format_to_all_button.clicked.connect(
         lambda _checked=False: app.panels['axis_settings'].apply_format_to_all_subplots())
     app.apply_format_to_all_button.setVisible(False)
-    layout.addSpacing(10)
+    layout.addSpacing(12)
     layout.addWidget(app.apply_format_to_all_button)
 
     # 隣のタブ(X軸・Y軸)のほうが高いと余りの高さが節に配られ、節の間が空くので、余りは末尾で受ける

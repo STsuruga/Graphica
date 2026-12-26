@@ -1,6 +1,6 @@
 """右のインスペクタ: 下線のタブ(プロパティ・軸・凡例・エクスポート)と、選んでいるデータセットの見出し。
 
-見本(docs/dev/mockups/gui_redesign/)では幅 340px。中身は今の部品をそのまま並べ直す(値の対応は変わらない)。
+幅は main_window.CONTROL_DOCK_WIDTH。中身は今の部品をそのまま並べ直す(値の対応は変わらない)。
 """
 import shiboken6
 from PySide6.QtCore import QSize, Qt
@@ -10,12 +10,12 @@ from PySide6.QtWidgets import (QFormLayout, QHBoxLayout, QLabel, QPushButton, QS
 from graphica.core.data_fingerprint import changed_source_text
 from graphica.core.i18n import tr
 from graphica.gui import motion
+from graphica.gui.builders.common import INSPECTOR_SIDE_MARGIN
 from graphica.gui.dataset_bindings import MARKER_CHOICES, NO_MARKER
 from graphica.gui.datasets.operations.recalculation import can_recalculate
 from graphica.gui.dataset_style_icon import NON_MARKER_PLOT_TYPES, make_dataset_style_icon
 from graphica.gui.widgets import ElidedLabel
 
-INSPECTOR_WIDTH = 372
 # (キー, タブの名前)。並びは見本どおり
 INSPECTOR_PAGES = (("properties", "プロパティ"), ("axes", "軸"), ("legend", "凡例"), ("export", "エクスポート"))
 
@@ -46,7 +46,7 @@ def _set_scroll_idle(bar, idle):
 
 
 def wrap_long_rows(widget):
-    """中の QFormLayout を、入らない行は名前を上・欄を下に折り返す形にする(幅 340px に収めるため)。"""
+    """中の QFormLayout を、入らない行は名前を上・欄を下に折り返す形にする(欄の幅に収めるため)。"""
     for form in widget.findChildren(QFormLayout):
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
@@ -59,10 +59,10 @@ class TargetHeader(QWidget):
         self.setObjectName("inspector_target")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(16, 10, 16, 10)
+        outer.setContentsMargins(INSPECTOR_SIDE_MARGIN, 8, INSPECTOR_SIDE_MARGIN, 8)
         outer.setSpacing(8)
         layout = QHBoxLayout()
-        layout.setSpacing(10)
+        layout.setSpacing(8)
         self.swatch = QLabel()
         self.swatch.setFixedWidth(24)
         texts = QVBoxLayout()
@@ -155,7 +155,7 @@ class Inspector(QWidget):
         self.tab_bar.setExpanding(False)
         self.tab_bar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         tab_row = QHBoxLayout()
-        tab_row.setContentsMargins(16, 0, 16, 0)
+        tab_row.setContentsMargins(INSPECTOR_SIDE_MARGIN, 0, INSPECTOR_SIDE_MARGIN, 0)
         tab_row.addWidget(self.tab_bar)
         tab_row.addStretch(1)
         tab_box = QWidget()

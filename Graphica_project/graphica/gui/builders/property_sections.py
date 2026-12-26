@@ -62,9 +62,10 @@ def build_dataset_property_sections(app):
     cap_combo_width(app.ui.plot_type_combo)
 
 
-# 見出しの文字の真ん中に合わせる、スイッチの上の余白。QSS の見出しの余白から決めた値
+# 見出しの文字の真ん中に合わせる、スイッチの上の余白。上下の余白は同じなので、上の罫線の分だけ
 # (見出しの余白は開閉で変えない。変えると押した瞬間に文字とスイッチが跳ねる)
-SECTION_SWITCH_TOP_OFFSET = 9
+SECTION_SWITCH_TOP_OFFSET = 1
+FIRST_SECTION_SWITCH_TOP_OFFSET = 0
 
 
 def build_section(title, opened=True, first=False):
@@ -75,10 +76,10 @@ def build_section(title, opened=True, first=False):
     body = QWidget()
     body.setObjectName("property_section_body")
     form = QFormLayout(body)
-    # 見本どおり、見出しより 20px 字下げし、名前と欄の間 10px、行の間 4px
-    form.setContentsMargins(20, 0, 0, 6)
-    form.setHorizontalSpacing(10)
-    form.setVerticalSpacing(4)
+    # 下の余白は、節の区切りが行の間よりはっきり広く見えるように
+    form.setContentsMargins(20, 0, 0, 16)  # 段階外: 20 は見出しの開閉の印(16px と間の 4px)の分の字下げ
+    form.setHorizontalSpacing(10)  # 段階外: 名前の列(92px)と足して、欄の左端をどのタブでも 138px にする
+    form.setVerticalSpacing(theme.FORM_ROW_SPACING)
     form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
 
     # 閉じていても今の状態(「オフ」など)が右に出る見出し(GUI 刷新)
@@ -163,7 +164,9 @@ def attach_header_switch(entry, checkbox):
     checkbox.setCursor(Qt.CursorShape.PointingHandCursor)
     theme.make_toggle_switch(checkbox)
     row = QHBoxLayout(header)
-    row.setContentsMargins(0, SECTION_SWITCH_TOP_OFFSET, 2, 0)
+    first = header.property("firstSection")
+    top = FIRST_SECTION_SWITCH_TOP_OFFSET if first else SECTION_SWITCH_TOP_OFFSET
+    row.setContentsMargins(0, top, 2, 0)  # 段階外: 上は見出しの文字の真ん中に合わせた値
     row.addStretch(1)
     row.addWidget(checkbox, 0, Qt.AlignmentFlag.AlignVCenter)
     checkbox.clicked.connect(lambda checked: header.setChecked(True) if checked else None)

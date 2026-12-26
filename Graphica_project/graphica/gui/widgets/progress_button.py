@@ -115,7 +115,9 @@ class ProgressButton(QPushButton):
 
     def sizeHint(self):
         self.ensurePolished()
-        width = max(self._width_of(look) for look in self._looks)
+        idle, busy, done = self._looks
+        # 終わったときのチェックは、入るときだけ出す(狭い行で、ふだんの絵と文字を優先する)
+        width = max(self._width_of(idle), self._width_of(busy), self._width_of(done, with_icons=False))
         return QSize(width + 2 * self._margin, super().sizeHint().height())
 
     def minimumSizeHint(self):
@@ -127,9 +129,10 @@ class ProgressButton(QPushButton):
         look, room = self._look, self.width() - 6
         if self._width_of(look) <= room:
             return look
-        if look is self._looks[2]:
+        without_icons = look._replace(before=None, after=None)
+        if look is self._looks[2] and self._width_of(without_icons) > room:
             return look._replace(text="")  # チェックだけでも終わったことは分かる
-        return look._replace(before=None, after=None)
+        return without_icons
 
     def paintEvent(self, _event):
         tokens = theme.current_tokens()
