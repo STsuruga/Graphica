@@ -101,6 +101,8 @@ AXIS_SETTING_DEFAULTS = {
     'legend_order': [],
     'free_rect': None,
     'legend_position': None,
+    # ウォーターフォールで、データを取り除いた後も空けておく段: [段の番号, ずらした後の Y の最小, 最大] の並び
+    'waterfall_gaps': [],
     # 第 2 Y 軸(主の Y 軸と同じ意味)。既定は範囲・目盛りとも自動
     'y2_autoscale': True,
     'y2_min': 0,

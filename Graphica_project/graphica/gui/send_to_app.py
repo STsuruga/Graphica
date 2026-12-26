@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QApplication, QPushButton
 from graphica.core.app_paths import get_app_data_dir
 from graphica.core.i18n import tr
 from graphica.gui import dialog_dirs, motion, notify
+from graphica.gui.visible_only import without_hidden_datasets
 from graphica.models.project import PROJECT_FILE_EXTENSION
 
 logger = logging.getLogger(__name__)
@@ -202,6 +203,10 @@ class GraphSender(QObject):
             return
         self._window = tab.window()
         self._name = dialog_dirs.project_stem(tab) or tab.document_title()
+        datasets = tab.project.datasets
+        if datasets and not any(ds.visible for ds in datasets):
+            self._tell_failure(tr("データセットが全部、非表示になっています。送るものの目のマークを押して表示してから、もう一度送ってください。"))
+            return
         exe = find_app()
         if exe is None:
             self._tell_failure(tr("{app} が見つかりません。{app} を入れ直してから、もう一度送ってください。"))
@@ -233,7 +238,7 @@ class GraphSender(QObject):
             self._folder, self._mark = _new_copy_folder()
             path = os.path.join(self._folder, file_stem(self._name) + PROJECT_FILE_EXTENSION)
             tab._sync_project_from_ui()
-            tab.project.write_copy(path)
+            without_hidden_datasets(tab.project).write_copy(path)
             return path
         finally:
             QApplication.restoreOverrideCursor()
@@ -305,7 +310,7 @@ class SendButton(QPushButton):
     def __init__(self, tab):
         super().__init__()
         sender = graph_sender()
-        self.setToolTip(tr("今のグラフの写しを {app} の図に置きます。{app} が開いていなければ起動します。").format(app=APP))
+        self.setToolTip(tr("今のグラフの写しを {app} の図に置きます。非表示のデータセットは入りません。{app} が開いていなければ起動します。").format(app=APP))
         self.clicked.connect(lambda: sender.send(tab))
         sender.busy_changed.connect(self._show_busy)
         self._show_busy(sender.busy)
