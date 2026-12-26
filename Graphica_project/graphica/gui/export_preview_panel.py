@@ -84,28 +84,19 @@ def draw_whole_figure(app, width_in, height_in, dpi, *, full_resolution, visible
     visible_range=True なら、マウスで変えた表示範囲のまま描く。
     """
     project = app.project
-    layout_mode = getattr(project, 'layout_mode', 'grid')
-    if layout_mode == 'free':
-        rows, cols = 0, 0
+    grid = app.subplot_rows_spinbox.value(), app.subplot_cols_spinbox.value()
+    if project.layout_mode == 'free':
         if not project.all_plot_settings:
             return None
-    else:
-        rows = app.subplot_rows_spinbox.value()
-        cols = app.subplot_cols_spinbox.value()
-        if rows * cols == 0:
-            return None
+    elif grid[0] * grid[1] == 0:
+        return None
 
     canvas = MplCanvas(width=width_in, height=height_in, dpi=dpi)
     canvas.dark_mode = app.output_dark_mode()
     if visible_range:
         # 当て直すときに設定と合わない範囲を消すので、画面の記録を写して渡す
         canvas.view_overrides = copy.deepcopy(app.canvas.view_overrides)
-    canvas.redraw_all(
-        project.datasets, rows, cols, project.all_plot_settings, layout_mode=layout_mode,
-        panel_labels_enabled=project.panel_labels_enabled,
-        share_x_axis=project.share_x_axis, share_y_axis=project.share_y_axis,
-        full_resolution=full_resolution,
-    )
+    canvas.redraw_project(project, full_resolution=full_resolution, grid=grid)
     return canvas
 
 

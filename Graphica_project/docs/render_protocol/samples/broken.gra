@@ -1,0 +1,17 @@
+{
+  "format_version": 1,
+  "datasets": [
+    {
+      "name": "damped",
+      "x_col_name": "time",
+      "y_col_name": "signal",
+      "plot_type": "Line",
+      "color": "#1f77b4",
+      "linestyle": "-",
+      "linewidth": 1.5,
+      "marker": "None",
+      "markersize": 6.0,
+      "marker_fill": "solid",
+      "marker_face_color": "#ffffff",
+      "marker_edge": "same",
+      "marker_edge_color

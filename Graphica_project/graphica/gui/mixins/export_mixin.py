@@ -282,12 +282,10 @@ class ExportMixin:
             try:
                 temp_project = ProjectModel()
                 temp_project.load_project(path)
-                layout_mode = getattr(temp_project, 'layout_mode', 'grid')
-                if layout_mode == 'free':
+                if temp_project.layout_mode == 'free':
                     # 自由配置には行×列が無いので、サブプロットの数に応じた大きさにする
                     if not temp_project.all_plot_settings:
                         raise ValueError("有効なプロット設定が見つかりません")
-                    rows, cols = 0, 0
                     fig_width, fig_height = BATCH_EXPORT_FIGSIZE[0] * 2, BATCH_EXPORT_FIGSIZE[1] * 2
                 else:
                     rows, cols = temp_project.layout_rows, temp_project.layout_cols
@@ -297,12 +295,7 @@ class ExportMixin:
 
                 temp_canvas = _HeadlessRenderCanvas(width=fig_width, height=fig_height, dpi=options['dpi'])
                 temp_canvas.dark_mode = options.get('dark_mode', self.canvas.dark_mode)
-                temp_canvas.redraw_all(
-                    temp_project.datasets, rows, cols, temp_project.all_plot_settings, layout_mode=layout_mode,
-                    panel_labels_enabled=temp_project.panel_labels_enabled,
-                    share_x_axis=temp_project.share_x_axis, share_y_axis=temp_project.share_y_axis,
-                    full_resolution=options.get('full_resolution', False),
-                )
+                temp_canvas.redraw_project(temp_project, full_resolution=options.get('full_resolution', False))
                 self._save_figure_with_options(temp_canvas.fig, out_path, options)
                 results.append((out_name, None))
             except Exception as e:

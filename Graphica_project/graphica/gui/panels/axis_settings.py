@@ -1,6 +1,5 @@
 """軸の設定の部品: 画面の欄と設定の辞書の相互変換、サブプロットの行数と列数、フォントと色の選択、その信号の配線。"""
 import copy
-import functools
 import logging
 from contextlib import contextmanager
 
@@ -16,6 +15,7 @@ from graphica.gui import log_axis_notes, theme
 from graphica.gui.axis_bindings import CARRIED_AXIS_KEYS
 from graphica.gui.builders.axis_format_sections import refresh_axis_format_widgets
 from graphica.gui.color_history import get_color_with_history
+from graphica.gui.font_names import resolve_font_family as _resolve_font_family_for_matplotlib
 from graphica.gui.rendering.appearance import waterfall_x_shift
 from graphica.gui.dialogs import LegendOrderDialog, LabelEditDialog
 
@@ -23,50 +23,6 @@ logger = logging.getLogger(__name__)
 
 # 注釈は専用のコマンドが Undo に積む
 OWN_UNDO_AXIS_KEYS = ('annotations',)
-
-
-# Windows の「Arial Narrow」は matplotlib には family="Arial", stretch="condensed" として登録されていて、
-# 名前のままでは見つからず黙って既定のフォントになる。末尾の語を stretch に読み替えて探し直す。
-_FONT_STRETCH_KEYWORDS = {
-    'narrow': 'condensed',
-    'condensed': 'condensed',
-    'semicondensed': 'semi-condensed',
-    'extracondensed': 'extra-condensed',
-    'ultracondensed': 'ultra-condensed',
-    'wide': 'expanded',
-    'expanded': 'expanded',
-    'semiexpanded': 'semi-expanded',
-    'extraexpanded': 'extra-expanded',
-    'ultraexpanded': 'ultra-expanded',
-}
-
-
-@functools.lru_cache(maxsize=256)
-def _resolve_font_family_for_matplotlib(family_name: str):
-    """(matplotlib に渡す family, stretch または None, 解決できたか) を返す。
-
-    軸の設定を変えるたびに呼ばれるので、findfont の結果をキャッシュする。
-    """
-    import matplotlib.font_manager as fm
-
-    try:
-        fm.findfont(fm.FontProperties(family=family_name), fallback_to_default=False)
-        return family_name, None, True
-    except ValueError:
-        pass
-
-    words = family_name.rsplit(None, 1)
-    if len(words) == 2:
-        base, suffix = words
-        stretch = _FONT_STRETCH_KEYWORDS.get(suffix.lower())
-        if stretch is not None:
-            try:
-                fm.findfont(fm.FontProperties(family=base, stretch=stretch), fallback_to_default=False)
-                return base, stretch, True
-            except ValueError:
-                pass
-
-    return family_name, None, False
 
 
 def _order_labels(labels, order):

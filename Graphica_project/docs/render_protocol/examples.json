@@ -1,0 +1,100 @@
+[
+  {
+    "name": "line",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [85.0, 60.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 1, "warnings": []}
+  },
+  {
+    "name": "heatmap",
+    "project": "samples/heatmap.gra",
+    "request": {"size_mm": [85.0, 60.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 1, "warnings": []}
+  },
+  {
+    "name": "japanese_math",
+    "project": "samples/japanese_math.gra",
+    "request": {"size_mm": [85.0, 60.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 1, "warnings": []}
+  },
+  {
+    "name": "panels",
+    "project": "samples/panels.gra",
+    "request": {"size_mm": [170.0, 120.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 4, "warnings": []}
+  },
+  {
+    "name": "all_formats",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [85.0, 60.0], "dpi": 300, "transparent": true, "crop_outside_frame": true},
+    "outputs": ["png", "pdf", "svg"],
+    "expected": {"frames": 1, "warnings": []}
+  },
+  {
+    "name": "font",
+    "project": "samples/panels.gra",
+    "request": {"size_mm": [170.0, 120.0], "dpi": 300, "font_pt": 8, "font": "DejaVu Sans"},
+    "outputs": ["png"],
+    "expected": {"frames": 4, "warnings": [], "fonts": ["DejaVu Sans"]}
+  },
+  {
+    "name": "does_not_fit",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [18.0, 14.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 1, "grows": true}
+  },
+  {
+    "name": "broken",
+    "project": "samples/broken.gra",
+    "request": {"size_mm": [85.0, 60.0]},
+    "outputs": ["png"],
+    "expected": {"error": "project_broken"}
+  },
+  {
+    "name": "too_new",
+    "project": "samples/too_new.gra",
+    "request": {"size_mm": [85.0, 60.0]},
+    "outputs": ["png"],
+    "expected": {"error": "project_too_new"}
+  },
+  {
+    "name": "needs_plugin",
+    "project": "samples/needs_plugin.gra",
+    "request": {"size_mm": [85.0, 60.0]},
+    "outputs": ["png"],
+    "expected": {"error": "plugin_missing"}
+  },
+  {
+    "name": "missing_file",
+    "project": "samples/no_such_file.gra",
+    "request": {"size_mm": [85.0, 60.0]},
+    "outputs": ["png"],
+    "expected": {"error": "project_broken"}
+  },
+  {
+    "name": "font_missing",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [85.0, 60.0], "font": "No Such Typeface"},
+    "outputs": ["png"],
+    "expected": {"error": "font_missing"}
+  },
+  {
+    "name": "bad_size",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [0, 60.0]},
+    "outputs": ["png"],
+    "expected": {"error": "bad_request"}
+  },
+  {
+    "name": "draws_again_after_errors",
+    "project": "samples/line.gra",
+    "request": {"size_mm": [85.0, 60.0], "dpi": 300},
+    "outputs": ["png"],
+    "expected": {"frames": 1, "warnings": []}
+  }
+]

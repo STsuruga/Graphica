@@ -6,7 +6,7 @@ from graphica.core.analysis import calculate_lttb_downsample
 from graphica.core.axis_settings import axis_setting
 from graphica.gui.mathtext_preview import JP_CAPABLE_FONT_FAMILIES, families_for_text
 from graphica.gui.rendering.common import (
-    DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, LTTB_DOWNSAMPLE_TARGET_POINTS, LTTB_DOWNSAMPLE_THRESHOLD,
+    ANNOTATION_NOT_DRAWN, DARK_TEXT_COLOR, LIGHT_TEXT_COLOR, LTTB_DOWNSAMPLE_TARGET_POINTS, LTTB_DOWNSAMPLE_THRESHOLD,
     REGION_HIGHLIGHT_DEFAULT_ALPHA, REGION_HIGHLIGHT_DEFAULT_COLOR, _ARROW_STYLE_MAP, _INSET_CORNER_ORIGINS,
     _NO_KEY, _compute_stat_label_text)
 from mpl_toolkits.axes_grid1.inset_locator import mark_inset
@@ -333,6 +333,7 @@ def draw_annotations(canvas, ax, axis_index, settings, datasets=None, full_resol
                 new_artists.append(artist)
         except Exception:
             logger.exception("注釈の描画に失敗しました: %s", ann)
+            canvas.report_problem(ANNOTATION_NOT_DRAWN, "描けなかった注釈があります")
     canvas._annotation_artists[axis_index] = new_artists
     # 使い回さない経路でもキーは更新する(直後の update_appearance_only が無駄に描き直さないように)
     canvas._annotation_render_keys[axis_index] = render_key

@@ -13,6 +13,15 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-26): ほかのソフトから頼まれて描く役を足した(未リリース)
+
+- `Graphica --render-worker <受け口の名前>`。**約束の元は `docs/render_protocol/`(文書・見本・例)で、相手のソフトも同じ見本でテストする。**
+  形を変えるときは文書・見本・`core/render_protocol.py` を一緒に変え、項目を足すだけなら小さい番号、相手が動かなくなるなら大きい番号を上げる。
+- インストーラーの登録(`Software\Graphica\Install`)も約束なので、名前を変えない。
+- 見本は `scripts/make_render_samples.py` で作る。`scripts/check_render_worker.py [exe]` で、起動から切断までを見本のとおりに確かめられる
+  (Package の CI は、インストールした exe に対して流す)。作りは `CLAUDE.md` の「Drawing for another program」。
+- 分かっていて直していないこと: 書き出しの図は、環境設定の「データ点ラベルの表示上限」を使わず、いつも 1000 個で止まる(前から)。
+
 ## 並行(2026-12-26): 起動時のお知らせの仕組みを足した(未リリース)
 
 - 起動の少し後に `docs/site/notices.json` を読み、1件につき1回だけ小さい窓を出す。今は0件。書き方と出す手順は

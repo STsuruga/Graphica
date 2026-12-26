@@ -11,7 +11,7 @@ from graphica.core.sweeps import rising_sweeps
 from graphica.gui.plot_type_drawers import BUILTIN_PLOT_TYPE_DRAWERS
 from graphica.gui.rendering import common, thinning
 from graphica.gui.rendering.common import (
-    DARK_AXES_FACECOLOR, LIGHT_AXES_FACECOLOR,
+    DARK_AXES_FACECOLOR, LIGHT_AXES_FACECOLOR, NOT_DRAWN, NOT_SMOOTHED, PLUGIN_MISSING,
     WATERFALL_ZORDER_BASE, WATERFALL_ZORDER_TOP, _apply_nan_policy, _waterfall_depth_scale, _waterfall_layout,
     waterfall_offset_steps)
 from matplotlib.collections import LineCollection
@@ -276,6 +276,7 @@ def draw_smoothed(canvas, target_ax, ds, all_points, shown_points, plot_kwargs, 
                               **{'color': ds.color, **scatter_marker_kwargs(ds)}, **plot_kwargs)
         return True
     except ValueError:
+        canvas.report_problem(NOT_SMOOTHED, f"「{ds.name}」は、なめらかな線にできないので、点を直線で結びました")
         if use_line_gradient:
             ds.artist = canvas._add_gradient_line(
                 target_ax, plot_x_data, plot_y_data, ds.color, ds.gradient_color2,
@@ -301,6 +302,8 @@ def draw_plot_type(canvas, target_ax, axis_index, ds, plot_x_data, plot_y_data, 
     plugin_plot_type = api.get_plot_type(ds.plot_type) if api is not None else None
     if plugin_plot_type is None:
         logger.warning("未知のplot_type '%s' です。Lineとして描画します。", ds.plot_type)
+        canvas.report_problem(
+            PLUGIN_MISSING, f"「{ds.name}」の種類 '{ds.plot_type}' を描くプラグインがありません(未導入か、無効)")
         (artist,) = target_ax.plot(plot_x_data, plot_y_data, color=ds.color, linestyle=ds.linestyle, linewidth=ds.linewidth, alpha=ds.alpha, label=legend_text(ds), **plot_kwargs)
         return artist
     try:
@@ -310,6 +313,8 @@ def draw_plot_type(canvas, target_ax, axis_index, ds, plot_x_data, plot_y_data, 
             "[plugin:%s] plot_type '%s' の描画に失敗しました: %s",
             plugin_plot_type.plugin_name, ds.plot_type, e,
         )
+        canvas.report_problem(
+            NOT_DRAWN, f"プラグイン「{plugin_plot_type.plugin_name}」が「{ds.name}」を描けませんでした: {e}")
         return ds.artist
     return artist if artist is not None else ds.artist
 

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 import graphica.gui.notify as notify_module
 import graphica.gui.app_settings as app_settings_module
 import graphica.gui.main_window as main_window_module
+import graphica.gui.plugin_paths as plugin_paths
 import graphica.gui.data_import_flow as data_import_flow_module
 import graphica.gui.project_files as project_files_module
 from graphica.core.dataset import Dataset
@@ -2917,13 +2918,13 @@ def test_plugin_search_paths_skip_a_missing_bundled_folder(tmp_path, monkeypatch
     """pip で入れた環境には同梱の plugins フォルダが無い。無いものは探索先に入れない
     (入れると起動時に site-packages の中へフォルダを作ろうとして、権限で失敗しうる)。"""
     user_dir = str(tmp_path / "user_plugins")
-    monkeypatch.setattr(main_window_module, "get_user_plugins_dir", lambda: user_dir)
-    monkeypatch.setattr(main_window_module, "is_frozen", lambda: False)
+    monkeypatch.setattr(plugin_paths, "get_user_plugins_dir", lambda: user_dir)
+    monkeypatch.setattr(plugin_paths, "is_frozen", lambda: False)
 
-    monkeypatch.setattr(main_window_module, "resource_path", lambda rel: str(tmp_path / "no_such" / rel))
-    assert main_window_module.plugin_search_paths() == [user_dir]
+    monkeypatch.setattr(plugin_paths, "resource_path", lambda rel: str(tmp_path / "no_such" / rel))
+    assert plugin_paths.plugin_search_paths() == [user_dir]
 
     bundled = tmp_path / "pkg" / "plugins"
     bundled.mkdir(parents=True)
-    monkeypatch.setattr(main_window_module, "resource_path", lambda rel: str(tmp_path / "pkg" / rel))
-    assert main_window_module.plugin_search_paths() == [str(bundled), user_dir]
+    monkeypatch.setattr(plugin_paths, "resource_path", lambda rel: str(tmp_path / "pkg" / rel))
+    assert plugin_paths.plugin_search_paths() == [str(bundled), user_dir]

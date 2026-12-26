@@ -51,6 +51,11 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Registry]
 ; HKA は、その利用者だけのインストールなら HKCU、全員向けなら HKLM
+; ほかのソフトが、描く役(--render-worker)のある Graphica を見つけるための登録。関連付けと違って外せない。
+; 場所と名前は docs/render_protocol/ の約束なので変えない。隣の Software\Graphica\Graphica は利用者の設定で、消さない
+Root: HKA; Subkey: "Software\Graphica"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Graphica\Install"; ValueType: string; ValueName: "ExePath"; ValueData: "{app}\{#AppExe}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Graphica\Install"; ValueType: string; ValueName: "Version"; ValueData: "{#AppVersion}"
 Root: HKA; Subkey: "Software\Classes\{#ProgId}"; ValueType: string; ValueName: ""; ValueData: "Graphica プロジェクト"; Flags: uninsdeletekey; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\{#ProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: fileassoc
@@ -66,9 +71,9 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: ShouldRelaunch
 
 [Code]
-// AI 連携の橋渡し(Graphica.exe --ai-bridge)は AI のアプリが起動したまま残り、窓が無いので /CLOSEAPPLICATIONS では閉じない。
-// 残っているとファイルを上書き・削除できない。ここに入っている exe の橋渡しだけを止める
-procedure StopAiBridges;
+// AI 連携の橋渡し(--ai-bridge)と描く役(--render-worker)は、ほかのソフトが起動したまま残り、窓が無いので
+// /CLOSEAPPLICATIONS では閉じない。残っているとファイルを上書き・削除できない。ここに入っている exe のものだけを止める
+procedure StopWindowlessProcesses;
 var
   Exe, Command: String;
   ResultCode: Integer;
@@ -76,7 +81,7 @@ begin
   Exe := ExpandConstant('{app}\{#AppExe}');
   StringChangeEx(Exe, '''', '''''', True);
   Command := 'Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ''' + Exe + ''' -and ' +
-    '$_.CommandLine -like ''*--ai-bridge*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -PassThru } | ' +
+    '$_.CommandLine -match ''--(ai-bridge|render-worker)'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -PassThru } | ' +
     'Wait-Process -Timeout 10';
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoProfile -NonInteractive -Command "' + Command + '"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -84,14 +89,14 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopAiBridges;
+  StopWindowlessProcesses;
   Result := '';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
-    StopAiBridges;
+    StopWindowlessProcesses;
 end;
 
 function ShouldRelaunch: Boolean;

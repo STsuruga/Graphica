@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 # 目盛りの本数の上限(細かすぎる間隔で描画が固まらないように)。matplotlib の MAXTICKS=1000 に丸め誤差で届かない値
 MAX_TICKS_PER_AXIS = 500
 
+# 描けなかった・別の描き方にしたことの種類(canvas.report_problem)。そのまま docs/render_protocol/ の warnings の code になる
+NOT_DRAWN = 'not_drawn'
+PLUGIN_MISSING = 'plugin_missing'
+ANNOTATION_NOT_DRAWN = 'annotation_not_drawn'
+MAP_WITHOUT_DATA = 'map_without_data'
+SINGLE_COLOR = 'single_color'
+NOT_SMOOTHED = 'not_smoothed'
+
 # ウォーターフォールのトレースと背景の zorder の範囲。目盛(約2.01)と枠線(2.5)より下に収めて、隠さないようにする
 WATERFALL_ZORDER_BASE = 0.1
 WATERFALL_ZORDER_TOP = 1.9
