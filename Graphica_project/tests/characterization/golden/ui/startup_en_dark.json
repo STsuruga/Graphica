@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "d690b1787bb5f6c2045382e0056bec3d0983b3459e36faa5c72da39a5fd4bb7c",
+  "stylesheet_sha256": "efcdef3091b11ca5a26e879fbefc89183609d7f10e0c24f7e869933b45077a0c",
   "palette": {
    "Window": "#ff111417",
    "WindowText": "#ffe6e9ec",
@@ -1918,7 +1918,7 @@
                  {
                   "class": "DatasetTreeWidget",
                   "name": "dataset_list_widget",
-                  "visible": true,
+                  "visible": false,
                   "enabled": true,
                   "receivers": {
                    "customContextMenuRequested(QPoint)": 1,
@@ -1938,7 +1938,7 @@
                    {
                     "class": "QWidget",
                     "name": "qt_scrollarea_viewport",
-                    "visible": true,
+                    "visible": false,
                     "enabled": true
                    },
                    {
@@ -1964,159 +1964,166 @@
                   ]
                  },
                  {
-                  "class": "QLabel",
-                  "text": "",
-                  "visible": true,
-                  "enabled": true
-                 },
-                 {
-                  "class": "ElidedLabel",
-                  "name": "stats_target_label",
-                  "text": "-",
-                  "visible": true,
-                  "enabled": true
-                 },
-                 {
-                  "class": "QWidget",
-                  "visible": true,
-                  "enabled": true,
-                  "children": [
-                   {
-                    "class": "StatCard",
-                    "name": "stat_card",
-                    "visible": true,
-                    "enabled": true,
-                    "children": [
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Points",
-                      "visible": true,
-                      "enabled": true
-                     },
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
-                      "visible": true,
-                      "enabled": true
-                     }
-                    ]
-                   },
-                   {
-                    "class": "StatCard",
-                    "name": "stat_card",
-                    "visible": true,
-                    "enabled": true,
-                    "children": [
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Mean",
-                      "visible": true,
-                      "enabled": true
-                     },
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
-                      "visible": true,
-                      "enabled": true
-                     }
-                    ]
-                   },
-                   {
-                    "class": "StatCard",
-                    "name": "stat_card",
-                    "visible": true,
-                    "enabled": true,
-                    "children": [
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Std. dev.",
-                      "visible": true,
-                      "enabled": true
-                     },
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
-                      "visible": true,
-                      "enabled": true
-                     }
-                    ]
-                   }
-                  ]
-                 },
-                 {
                   "class": "QWidget",
                   "visible": false,
                   "enabled": true,
                   "children": [
                    {
-                    "class": "StatCard",
-                    "name": "stat_card",
+                    "class": "QLabel",
+                    "text": "",
+                    "visible": false,
+                    "enabled": true
+                   },
+                   {
+                    "class": "ElidedLabel",
+                    "name": "stats_target_label",
+                    "text": "-",
+                    "visible": false,
+                    "enabled": true
+                   },
+                   {
+                    "class": "QWidget",
                     "visible": false,
                     "enabled": true,
                     "children": [
                      {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Min",
+                      "class": "StatCard",
+                      "name": "stat_card",
                       "visible": false,
-                      "enabled": true
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Points",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
                      },
                      {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
+                      "class": "StatCard",
+                      "name": "stat_card",
                       "visible": false,
-                      "enabled": true
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Mean",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
+                     },
+                     {
+                      "class": "StatCard",
+                      "name": "stat_card",
+                      "visible": false,
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Std. dev.",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
                      }
                     ]
                    },
                    {
-                    "class": "StatCard",
-                    "name": "stat_card",
+                    "class": "QWidget",
                     "visible": false,
                     "enabled": true,
                     "children": [
                      {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Max",
+                      "class": "StatCard",
+                      "name": "stat_card",
                       "visible": false,
-                      "enabled": true
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Min",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
                      },
                      {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
+                      "class": "StatCard",
+                      "name": "stat_card",
                       "visible": false,
-                      "enabled": true
-                     }
-                    ]
-                   },
-                   {
-                    "class": "StatCard",
-                    "name": "stat_card",
-                    "visible": false,
-                    "enabled": true,
-                    "children": [
-                     {
-                      "class": "QLabel",
-                      "name": "stat_card_label",
-                      "text": "Missing",
-                      "visible": false,
-                      "enabled": true
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Max",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
                      },
                      {
-                      "class": "QLabel",
-                      "name": "stat_card_value",
-                      "text": "-",
+                      "class": "StatCard",
+                      "name": "stat_card",
                       "visible": false,
-                      "enabled": true
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_label",
+                        "text": "Missing",
+                        "visible": false,
+                        "enabled": true
+                       },
+                       {
+                        "class": "QLabel",
+                        "name": "stat_card_value",
+                        "text": "-",
+                        "visible": false,
+                        "enabled": true
+                       }
+                      ]
                      }
                     ]
                    }
@@ -2249,6 +2256,27 @@
                    "clicked(bool)": 1,
                    "clicked()": 1
                   }
+                 },
+                 {
+                  "class": "EmptyNote",
+                  "name": "empty_note",
+                  "visible": true,
+                  "enabled": true,
+                  "children": [
+                   {
+                    "class": "QLabel",
+                    "text": "",
+                    "visible": true,
+                    "enabled": true
+                   },
+                   {
+                    "class": "QLabel",
+                    "name": "empty_note_text",
+                    "text": "No data yet",
+                    "visible": true,
+                    "enabled": true
+                   }
+                  ]
                  }
                 ]
                }
@@ -2306,10 +2334,10 @@
                       "class": "QToolButton",
                       "name": "card_button",
                       "text": "",
-                      "checked": false,
+                      "checked": true,
                       "visible": false,
                       "enabled": true,
-                      "tooltip": "Collapse",
+                      "tooltip": "Expand",
                       "receivers": {
                        "pressed()": 1,
                        "released()": 1,
@@ -2719,6 +2747,27 @@
                       ]
                      }
                     ]
+                   },
+                   {
+                    "class": "EmptyNote",
+                    "name": "empty_note",
+                    "visible": false,
+                    "enabled": true,
+                    "children": [
+                     {
+                      "class": "QLabel",
+                      "text": "",
+                      "visible": false,
+                      "enabled": true
+                     },
+                     {
+                      "class": "QLabel",
+                      "name": "empty_note_text",
+                      "text": "Load data to see its table and results here",
+                      "visible": false,
+                      "enabled": true
+                     }
+                    ]
                    }
                   ]
                  },
@@ -3064,6 +3113,132 @@
                     "receivers": {
                      "range_selected(double,double)": 1
                     }
+                   },
+                   {
+                    "class": "StartScreen",
+                    "name": "start_screen",
+                    "visible": true,
+                    "enabled": true,
+                    "receivers": {
+                     "open_requested()": 1,
+                     "sample_requested()": 1,
+                     "recent_requested(QString)": 1,
+                     "empty_graph_requested()": 1
+                    },
+                    "children": [
+                     {
+                      "class": "QScrollArea",
+                      "name": "start_scroll",
+                      "visible": true,
+                      "enabled": true,
+                      "children": [
+                       {
+                        "class": "QWidget",
+                        "name": "qt_scrollarea_viewport",
+                        "visible": true,
+                        "enabled": true,
+                        "children": [
+                         {
+                          "class": "QWidget",
+                          "name": "start_page",
+                          "visible": true,
+                          "enabled": true,
+                          "children": [
+                           {
+                            "class": "QWidget",
+                            "visible": true,
+                            "enabled": true,
+                            "children": [
+                             {
+                              "class": "QFrame",
+                              "name": "start_drop_box",
+                              "visible": true,
+                              "enabled": true,
+                              "children": [
+                               {
+                                "class": "QLabel",
+                                "text": "",
+                                "visible": true,
+                                "enabled": true
+                               },
+                               {
+                                "class": "QLabel",
+                                "name": "start_title",
+                                "text": "Drop Files Here",
+                                "visible": true,
+                                "enabled": true
+                               },
+                               {
+                                "class": "QLabel",
+                                "name": "start_note",
+                                "text": "CSV, Excel, or Graphica (.gra) files",
+                                "visible": true,
+                                "enabled": true
+                               },
+                               {
+                                "class": "QPushButton",
+                                "name": "start_open_button",
+                                "text": "Open Files...",
+                                "visible": true,
+                                "enabled": true,
+                                "receivers": {
+                                 "clicked(bool)": 1,
+                                 "clicked()": 1
+                                }
+                               },
+                               {
+                                "class": "QPushButton",
+                                "name": "start_sample_button",
+                                "text": "Try a Sample",
+                                "visible": true,
+                                "enabled": true,
+                                "receivers": {
+                                 "clicked(bool)": 1,
+                                 "clicked()": 1
+                                }
+                               }
+                              ]
+                             },
+                             {
+                              "class": "QWidget",
+                              "visible": false,
+                              "enabled": true,
+                              "children": [
+                               {
+                                "class": "QFrame",
+                                "name": "start_line",
+                                "visible": false,
+                                "enabled": true
+                               },
+                               {
+                                "class": "QLabel",
+                                "name": "start_heading",
+                                "text": "Recent Files",
+                                "visible": false,
+                                "enabled": true
+                               }
+                              ]
+                             },
+                             {
+                              "class": "QPushButton",
+                              "name": "start_link",
+                              "text": "Start with an empty graph",
+                              "visible": true,
+                              "enabled": true,
+                              "receivers": {
+                               "clicked(bool)": 1,
+                               "clicked()": 1
+                              }
+                             }
+                            ]
+                           }
+                          ]
+                         }
+                        ]
+                       }
+                      ]
+                     }
+                    ]
                    }
                   ]
                  },
@@ -8045,27 +8220,27 @@
                        {
                         "class": "TargetHeader",
                         "name": "inspector_target",
-                        "visible": true,
+                        "visible": false,
                         "enabled": true,
                         "children": [
                          {
                           "class": "QLabel",
                           "text": "",
-                          "visible": true,
+                          "visible": false,
                           "enabled": true
                          },
                          {
                           "class": "ElidedLabel",
                           "name": "inspector_target_name",
                           "text": "Select a dataset",
-                          "visible": true,
+                          "visible": false,
                           "enabled": true
                          },
                          {
                           "class": "ElidedLabel",
                           "name": "inspector_target_sub",
                           "text": "",
-                          "visible": true,
+                          "visible": false,
                           "enabled": true
                          },
                          {
@@ -8092,7 +8267,7 @@
                         "class": "QGroupBox",
                         "name": "properties_groupbox",
                         "title": "",
-                        "visible": true,
+                        "visible": false,
                         "enabled": true,
                         "children": [
                          {
@@ -8104,12 +8279,12 @@
                          },
                          {
                           "class": "QWidget",
-                          "visible": true,
+                          "visible": false,
                           "enabled": true,
                           "children": [
                            {
                             "class": "QWidget",
-                            "visible": true,
+                            "visible": false,
                             "enabled": true,
                             "children": [
                              {
@@ -8117,7 +8292,7 @@
                               "name": "property_subsection_toggle",
                               "text": "Data columns",
                               "checked": true,
-                              "visible": true,
+                              "visible": false,
                               "enabled": true,
                               "receivers": {
                                "pressed()": 1,
@@ -8127,26 +8302,26 @@
                              },
                              {
                               "class": "SectionClip",
-                              "visible": true,
+                              "visible": false,
                               "enabled": true,
                               "children": [
                                {
                                 "class": "QWidget",
                                 "name": "property_section_body",
-                                "visible": true,
+                                "visible": false,
                                 "enabled": false,
                                 "children": [
                                  {
                                   "class": "QLabel",
                                   "text": "X column",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
                                   "class": "QComboBox",
                                   "items": [],
                                   "current": -1,
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "receivers": {
                                    "currentTextChanged(QString)": 1
@@ -8181,14 +8356,14 @@
                                  {
                                   "class": "QLabel",
                                   "text": "Y column",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
                                   "class": "QComboBox",
                                   "items": [],
                                   "current": -1,
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "receivers": {
                                    "currentTextChanged(QString)": 1
@@ -8370,7 +8545,7 @@
                            },
                            {
                             "class": "QWidget",
-                            "visible": true,
+                            "visible": false,
                             "enabled": true,
                             "children": [
                              {
@@ -8378,7 +8553,7 @@
                               "name": "property_subsection_toggle",
                               "text": "Basic style",
                               "checked": true,
-                              "visible": true,
+                              "visible": false,
                               "enabled": true,
                               "receivers": {
                                "pressed()": 1,
@@ -8388,23 +8563,23 @@
                              },
                              {
                               "class": "SectionClip",
-                              "visible": true,
+                              "visible": false,
                               "enabled": true,
                               "children": [
                                {
                                 "class": "QWidget",
                                 "name": "property_section_body",
-                                "visible": true,
+                                "visible": false,
                                 "enabled": false,
                                 "children": [
                                  {
                                   "class": "QWidget",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "children": [
                                    {
                                     "class": "TypeTileGroup",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "receivers": {
                                      "currentIndexChanged(int)": 1
@@ -8415,7 +8590,7 @@
                                       "name": "type_tile",
                                       "text": "Line",
                                       "checked": true,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "receivers": {
                                        "pressed()": 1,
@@ -8427,7 +8602,7 @@
                                       "name": "type_tile",
                                       "text": "Point",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "receivers": {
                                        "pressed()": 1,
@@ -8439,7 +8614,7 @@
                                       "name": "type_tile",
                                       "text": "Line+dots",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "receivers": {
                                        "pressed()": 1,
@@ -8451,7 +8626,7 @@
                                       "name": "type_tile",
                                       "text": "Bars",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "receivers": {
                                        "pressed()": 1,
@@ -8466,14 +8641,14 @@
                                   "class": "QLabel",
                                   "name": "legend_name_label",
                                   "text": "Name",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
                                   "class": "QLineEdit",
                                   "name": "legend_name_edit",
                                   "text": "",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "receivers": {
                                    "editingFinished()": 1
@@ -8537,12 +8712,12 @@
                                   "class": "QLabel",
                                   "name": "color_label",
                                   "text": "Color",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
                                   "class": "ColorPickerWidget",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "receivers": {
                                    "colorChanged(QString)": 1
@@ -8551,7 +8726,7 @@
                                    {
                                     "class": "QPushButton",
                                     "text": "",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "tooltip": "Click to open the palette",
                                     "receivers": {
@@ -8571,7 +8746,7 @@
                                    },
                                    {
                                     "class": "ColorChipRow",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "receivers": {
                                      "colorPicked(QString)": 1
@@ -8581,7 +8756,7 @@
                                       "class": "ColorChip",
                                       "text": "",
                                       "checked": true,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "#1F77B4",
                                       "receivers": {
@@ -8593,7 +8768,7 @@
                                       "class": "ColorChip",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "#FF7F0E",
                                       "receivers": {
@@ -8605,7 +8780,7 @@
                                       "class": "ColorChip",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "#2CA02C",
                                       "receivers": {
@@ -8617,7 +8792,7 @@
                                       "class": "ColorChip",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "#D62728",
                                       "receivers": {
@@ -8629,7 +8804,7 @@
                                       "class": "ColorChip",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "#9467BD",
                                       "receivers": {
@@ -8645,14 +8820,14 @@
                                   "class": "QLabel",
                                   "name": "linestyle_label",
                                   "text": "Line style",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
                                   "class": "QLabel",
                                   "name": "linewidth_label",
                                   "text": "Line width",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false
                                  },
                                  {
@@ -8752,13 +8927,13 @@
                                  },
                                  {
                                   "class": "QWidget",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "children": [
                                    {
                                     "class": "SegmentedControl",
                                     "name": "segmented_control",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "receivers": {
                                      "currentIndexChanged(int)": 1
@@ -8769,7 +8944,7 @@
                                       "name": "segment",
                                       "text": "",
                                       "checked": true,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "Solid",
                                       "receivers": {
@@ -8782,7 +8957,7 @@
                                       "name": "segment",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "Dashed",
                                       "receivers": {
@@ -8795,7 +8970,7 @@
                                       "name": "segment",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "Dotted",
                                       "receivers": {
@@ -8808,7 +8983,7 @@
                                       "name": "segment",
                                       "text": "",
                                       "checked": false,
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "tooltip": "Dash-dot",
                                       "receivers": {
@@ -8870,13 +9045,13 @@
                                  },
                                  {
                                   "class": "SliderSpin",
-                                  "visible": true,
+                                  "visible": false,
                                   "enabled": false,
                                   "children": [
                                    {
                                     "class": "QSlider",
                                     "name": "slider_spin_slider",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "receivers": {
                                      "valueChanged(int)": 1
@@ -8886,7 +9061,7 @@
                                     "class": "QDoubleSpinBox",
                                     "name": "linewidth_spinbox",
                                     "value": "1.50",
-                                    "visible": true,
+                                    "visible": false,
                                     "enabled": false,
                                     "receivers": {
                                      "valueChanged(double)": 2
@@ -8896,7 +9071,7 @@
                                       "class": "QLineEdit",
                                       "name": "qt_spinbox_lineedit",
                                       "text": "1.50",
-                                      "visible": true,
+                                      "visible": false,
                                       "enabled": false,
                                       "receivers": {
                                        "textChanged(QString)": 1,
@@ -10306,28 +10481,28 @@
                            {
                             "class": "QFrame",
                             "name": "lite_more_box",
-                            "visible": true,
+                            "visible": false,
                             "enabled": true,
                             "children": [
                              {
                               "class": "QLabel",
                               "name": "lite_more_icon",
                               "text": "",
-                              "visible": true,
+                              "visible": false,
                               "enabled": true
                              },
                              {
                               "class": "QLabel",
                               "name": "lite_more_text",
                               "text": "Errors, opacity, smoothing, marker fill and edge, gradient, waterfall, 2D maps and more",
-                              "visible": true,
+                              "visible": false,
                               "enabled": true
                              },
                              {
                               "class": "QPushButton",
                               "name": "lite_more_button",
                               "text": "Show all in Advanced →",
-                              "visible": true,
+                              "visible": false,
                               "enabled": true,
                               "receivers": {
                                "clicked(bool)": 1,
@@ -10337,6 +10512,27 @@
                             ]
                            }
                           ]
+                         }
+                        ]
+                       },
+                       {
+                        "class": "EmptyNote",
+                        "name": "empty_note",
+                        "visible": true,
+                        "enabled": true,
+                        "children": [
+                         {
+                          "class": "QLabel",
+                          "text": "",
+                          "visible": true,
+                          "enabled": true
+                         },
+                         {
+                          "class": "QLabel",
+                          "name": "empty_note_text",
+                          "text": "Load data to change its colors and lines here",
+                          "visible": true,
+                          "enabled": true
                          }
                         ]
                        }
@@ -10432,6 +10628,12 @@
       ]
      }
     ]
+   },
+   {
+    "class": "DropCurtain",
+    "name": "drop_curtain",
+    "visible": false,
+    "enabled": true
    },
    {
     "class": "AiNotice",
