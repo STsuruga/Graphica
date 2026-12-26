@@ -609,6 +609,10 @@ def test_properties_dock_vertical_scroll_still_works_after_collapse(tmp_path, mo
     from PySide6.QtWidgets import QScrollArea
 
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    # データが無いと案内だけで、節が出ない
+    window._add_dataset(Dataset(name="ds", df=pd.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0]}),
+                                x_col_name="x", y_col_name="y"))
+    window.redraw()
     window.resize(1440, 700)
     window.show()
     app = QApplication.instance()
@@ -1810,7 +1814,7 @@ def test_check_first_launch_loads_sample_when_requested(tmp_path, monkeypatch):
     window.settings.setValue("has_shown_welcome", False)
 
     class _FakeWelcomeDialog:
-        def __init__(self, parent=None, recent_files=None, last_tab_closed=False):
+        def __init__(self, parent=None, recent_files=None):
             self.open_project_requested = False
             self.load_sample_requested = True
             self.selected_recent_file = None
@@ -1833,7 +1837,7 @@ def test_check_first_launch_loads_sample_when_requested(tmp_path, monkeypatch):
 
 def _make_fake_welcome_dialog(load_sample=False, selected_recent_file=None, load_template=False):
     class _FakeWelcomeDialog:
-        def __init__(self, parent=None, recent_files=None, last_tab_closed=False):
+        def __init__(self, parent=None, recent_files=None):
             self.open_project_requested = False
             self.recent_files_passed = recent_files
             self.load_sample_requested = load_sample
@@ -1863,7 +1867,7 @@ def test_show_startup_screen_passes_recent_files(tmp_path, monkeypatch):
     captured = {}
     original_init = fake_cls.__init__
 
-    def _capturing_init(self, parent=None, recent_files=None, last_tab_closed=False):
+    def _capturing_init(self, parent=None, recent_files=None):
         captured['recent_files'] = recent_files
         original_init(self, parent=parent, recent_files=recent_files)
 
