@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import os
@@ -38,7 +39,7 @@ def _migrate_project_data(data):
     """CURRENT_FORMAT_VERSION まで順に変換する。新しい版のファイルはエラーにする(黙って半分だけ読まない)。"""
     version = data.get('format_version', 0)
     if version > CURRENT_FORMAT_VERSION:
-        raise ValueError(
+        raise ProjectTooNewError(
             f"このプロジェクトファイルはバージョン{version}で保存されていますが、"
             f"このアプリケーションが対応しているのはバージョン{CURRENT_FORMAT_VERSION}までです。"
             "アプリケーションを最新版に更新してください。"
@@ -50,6 +51,10 @@ def _migrate_project_data(data):
         data = migrate(data)
         version += 1
     return data
+
+
+class ProjectTooNewError(ValueError):
+    """このアプリより新しい版で保存されたファイル。"""
 
 
 class ProjectModel(QObject):
@@ -111,6 +116,27 @@ class ProjectModel(QObject):
                     key = f'{axis_key}_invert'
                     settings_list[index] = {**settings, key: not axis_setting(settings, key)}
         return replaced
+
+    def settle_layout(self):
+        """読み込んだ直後に、画面を作らずに描けるよう、軸の設定の数と束ねた軸の向きをそろえる。
+
+        窓で開いたとき(gui/project_files.py の _show_replaced_project)と同じ結果にすること。
+        """
+        settings_list = self.all_plot_settings
+        if self.active_axis_index >= len(settings_list):
+            self.active_axis_index = 0
+        total = self.layout_rows * self.layout_cols
+        if self.layout_mode != 'free' and total > 0 and max(len(settings_list), 1) != total:
+            # 足りない分は、編集中だった軸の設定で補う。注釈と凡例の順序は引き継がない
+            fresh = settings_list[self.active_axis_index] if settings_list else {}
+            fresh = {**fresh, 'annotations': [], 'legend_order': []}
+            missing = max(total - len(settings_list), 0)
+            self.all_plot_settings = settings_list[:total] + [copy.deepcopy(fresh) for _ in range(missing)]
+            for dataset in self.datasets:
+                dataset.subplot_target = min(dataset.subplot_target, total - 1)
+            if self.active_axis_index >= total:
+                self.active_axis_index = 0
+        self.match_shared_directions()
 
     def save_project(self, filepath):
         """JSON で保存する(開いてもコードが実行されない)。拡張子は .gra か .graphica。"""
