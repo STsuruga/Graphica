@@ -415,6 +415,14 @@ class PluginPage(QWidget):
     def _icon_labels(entries):
         return dict(zip((e.folder for e in entries), letter_labels([e.title for e in entries]), strict=True))
 
+    def plot_type_pixmap(self, type_name, size, token):
+        """種類を足したプラグインの絵(「種別」のコンボ用)。見つからなければ None。"""
+        entries = self._catalog()
+        entry = next((e for e in entries if type_name in e.plot_types), None)
+        if entry is None:
+            return None
+        return plugin_pixmap(entry, self._icon_labels(entries)[entry.folder], size, token)
+
     def _add_rows(self, title, entries):
         if not entries:
             return

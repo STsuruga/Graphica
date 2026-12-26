@@ -119,6 +119,7 @@ from graphica.gui import ui_mode
 from graphica.gui.shell.plugin_page import add_color_studio_button
 from graphica.gui.shell.side_pages import populate_side_pages
 from graphica.gui.shell.tab_shell import build_tab_shell
+from graphica.gui.widgets.plot_type_icons import PlotTypeIcons
 from graphica.gui.builders.common import (  # noqa: F401
     DATASET_TREE_VISIBILITY_COLUMN_WIDTH, DOCK_LAYOUT_VERSION, DATASET_PROPERTY_SECTIONS, PLOT_TYPE_COMBO_MIN_CHARS, COLORMAP_CHOICES, TOOLBAR_ICON_SIZE, _svg_icon, _DatasetTreeSelectionDelegate, _ClickableMathPreviewLabel, _insert_form_row_after,
     disable_wheel_tab_switching)
@@ -498,6 +499,7 @@ class PlotterApp(QMainWindow, UISetupMixin,
         # プラグインの plot_type を種類の欄の最後に足す(描き方は canvas._draw_plot_type が探す)
         for plot_type in self.plugin_api.get_plot_types():
             self.ui.plot_type_combo.addItem(plot_type.type_name)
+        self.plot_type_icons = PlotTypeIcons(self.ui.plot_type_combo, self.plugin_page.plot_type_pixmap)
 
         self._connect_signals()
 
