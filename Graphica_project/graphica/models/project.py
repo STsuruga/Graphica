@@ -146,6 +146,10 @@ class ProjectModel(QObject):
         self._save_project_json(filepath)
         self.current_filepath = filepath
 
+    def write_copy(self, filepath):
+        """今の中身を filepath にも書く。保存したことにはしない(current_filepath を変えない)。"""
+        self._save_project_json(filepath)
+
     def load_project(self, filepath):
         if not os.path.exists(filepath):
             raise FileNotFoundError(f"ファイルが見つかりません: {filepath}")
