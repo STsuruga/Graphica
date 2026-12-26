@@ -19,6 +19,7 @@ from graphica.gui import dialog_dirs
 from graphica.core.commands import (SetDatasetPropertiesCommand, ReorderDatasetsCommand)
 from graphica.core.dataset import Dataset
 from graphica.gui.datasets.order import DatasetOrder
+from graphica.gui.shell.series_highlight import SeriesHighlight
 from graphica.gui.workers import BUILTIN_DATA_FILE_EXTENSIONS
 from graphica.core.plugin_api import get_registered_importer_extensions
 from graphica.gui.data_editor import DataEditorDialog
@@ -437,6 +438,7 @@ class DatasetTreePanel:
         self._app.ui.dataset_list_widget.itemClicked.connect(self._on_dataset_tree_item_clicked)
         # ドラッグでの並べ替え(描画の重なり順)を project.datasets に合わせる
         self._app.ui.dataset_list_widget.items_dropped.connect(self._on_dataset_items_dropped)
+        self._app.series_highlight = SeriesHighlight(self._app)
 
 
         # プロパティの欄は表(gui/dataset_bindings.py)の順につなぐ
