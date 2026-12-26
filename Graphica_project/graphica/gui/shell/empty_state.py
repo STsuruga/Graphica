@@ -106,7 +106,10 @@ class EmptyState:
         self.property_note.setVisible(not datasets)
         app.inspector_target.setVisible(bool(datasets))
         app.ui.properties_groupbox.setVisible(bool(datasets))
+        was_collapsed = app.bottom_panel.is_collapsed()
         app.bottom_panel.set_empty(not datasets)
+        if app.bottom_panel.is_collapsed() != was_collapsed:
+            app.canvas.skip_pending_relayout()
 
     def start_with_empty_graph(self):
         self._frame_wanted_in = self._app.document_id
