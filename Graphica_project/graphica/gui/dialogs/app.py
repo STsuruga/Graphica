@@ -42,7 +42,7 @@ class PreferencesDialog(ScreenFitDialog):
                  plugin_records=None, plugin_registration_errors=None, disabled_plugin_names=None,
                  default_style_template="", wheel_zoom_speed="normal", theme_color=DEFAULT_THEME_COLOR,
                  on_check_plugin_updates=None, animations=True, ai_link_enabled=False, ai_scope="overview",
-                 default_style_template_with_content=False, startup_notices=True):
+                 default_style_template_with_content=False, startup_notices=True, update_stale_notice=True):
         """plugin_records=None は一度も読み込んでいない(セーフモードなど)。空のリスト(1つも無い)とは区別して表示する。"""
         super().__init__(parent)
         from graphica.core.i18n import tr, SUPPORTED_LANGUAGES, get_language
@@ -202,6 +202,15 @@ class PreferencesDialog(ScreenFitDialog):
         notice_row.setContentsMargins(9, 0, 9, 0)  # 上下の枠の中身と左端をそろえる
         notice_row.addWidget(self.startup_notices_checkbox)
         layout.addLayout(notice_row)
+
+        self.update_stale_checkbox = QCheckBox(tr("更新を長く確認できていないときに知らせる"))
+        self.update_stale_checkbox.setToolTip(tr(
+            "新しい版があるかを14日以上確認できていないときに、起動の少し後に画面の下で短く知らせます。"))
+        self.update_stale_checkbox.setChecked(bool(update_stale_notice))
+        update_stale_row = QHBoxLayout()
+        update_stale_row.setContentsMargins(9, 0, 9, 0)
+        update_stale_row.addWidget(self.update_stale_checkbox)
+        layout.addLayout(update_stale_row)
 
         # exe だけを置いた人向け。インストーラーで入れた人はインストーラーが登録・解除する
         association_group = QGroupBox(tr("ファイルの関連付け"))
@@ -450,6 +459,9 @@ class PreferencesDialog(ScreenFitDialog):
 
     def get_startup_notices(self):
         return self.startup_notices_checkbox.isChecked()
+
+    def get_update_stale_notice(self):
+        return self.update_stale_checkbox.isChecked()
 
     def get_wheel_zoom_speed(self):
         """'slow' / 'normal' / 'fast'。"""

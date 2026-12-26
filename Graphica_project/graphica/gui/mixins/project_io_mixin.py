@@ -132,6 +132,7 @@ class ProjectIOMixin:
             on_check_plugin_updates=self._on_check_plugin_updates,
             animations=app_settings.ANIMATIONS.read(self.settings),
             startup_notices=app_settings.STARTUP_NOTICES.read(self.settings),
+            update_stale_notice=app_settings.UPDATE_STALE_NOTICE.read(self.settings),
             ai_link_enabled=app_settings.AI_LINK_ENABLED.read(self.settings),
             ai_scope=app_settings.AI_SCOPE.read(self.settings),
         )
@@ -180,6 +181,9 @@ class ProjectIOMixin:
         new_startup_notices = dlg.get_startup_notices()
         if new_startup_notices != app_settings.STARTUP_NOTICES.read(self.settings):
             app_settings.STARTUP_NOTICES.write(self.settings, new_startup_notices)
+        new_update_stale_notice = dlg.get_update_stale_notice()
+        if new_update_stale_notice != app_settings.UPDATE_STALE_NOTICE.read(self.settings):
+            app_settings.UPDATE_STALE_NOTICE.write(self.settings, new_update_stale_notice)
 
         self._apply_ai_link_settings(*dlg.get_ai_link_settings())
 
