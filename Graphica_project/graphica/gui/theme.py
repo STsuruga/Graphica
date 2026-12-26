@@ -1293,6 +1293,12 @@ QPushButton#send_to_app_button:hover, QPushButton#send_to_app_button:focus {{
 QPushButton#send_to_app_button:pressed {{
     background: {surface_2};
 }}
+/* 処理が終わったことを少しの間見せているボタン(押した直後なので、ホバーとフォーカスでも同じ色にする) */
+QPushButton[resultTone="true"][showsDone="true"], QPushButton[resultTone="true"][showsDone="true"]:hover,
+QPushButton[resultTone="true"][showsDone="true"]:focus {{
+    background: {success_soft};
+    border-color: transparent;
+}}
 QPushButton[ghostButton="true"], QToolButton[ghostButton="true"] {{
     background: transparent;
     border: none;
