@@ -310,6 +310,31 @@ def test_sending_leaves_the_tab_and_the_file_alone(window, tab, receiver, tmp_pa
     assert len(receiver.seen()) == 1 and state() == before
 
 
+def test_hidden_datasets_are_left_out(tab, receiver):
+    tab._add_dataset(_dataset("隠す"), None)
+    tab.project.datasets[1].visible = False
+    _button(tab).click()
+    _wait_for_answer()
+    seen, = receiver.seen()
+    assert [dataset["name"] for dataset in seen["graph"]["datasets"]] == ["d"]
+    assert [ds.name for ds in tab.project.datasets] == ["d", "隠す"]
+    assert "非表示のデータセットは入りません" in _button(tab).toolTip()
+
+
+def test_a_graph_with_everything_hidden_is_not_sent(window, tab, receiver, told, tmp_path):
+    tab.project.datasets[0].visible = False
+    _button(tab).click()
+    assert told[-1][0] is window and "全部、非表示" in told[-1][2]
+    assert not receiver.commands and _button(tab).isEnabled() and _outgoing(tmp_path) == []
+
+
+def test_a_graph_without_data_can_still_be_sent(window, receiver):
+    _button(window.tab_widget.widget(0)).click()
+    _wait_for_answer()
+    seen, = receiver.seen()
+    assert seen["graph"]["datasets"] == []
+
+
 def test_an_unsaved_tab_and_the_same_name_twice(tab, receiver, tmp_path):
     for _ in range(2):
         _button(tab).click()
