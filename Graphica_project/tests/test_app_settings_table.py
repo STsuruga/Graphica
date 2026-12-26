@@ -40,6 +40,7 @@ def test_export_list_keeps_the_saved_json_layout():
         ("ui_animations", bool, True),
         ("startup_notices", bool, True),
         ("page_margins_json", str, ""),
+        ("update_stale_notice", bool, True),
     ]
 
 

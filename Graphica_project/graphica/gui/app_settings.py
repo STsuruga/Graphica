@@ -102,6 +102,12 @@ STARTUP_NOTICES = Setting("startup_notices", True, bool, export_as=bool)
 # 「次回から表示しない」にしたお知らせと、一度でも出したお知らせ(出した順)の id の JSON 配列。この PC でのことなので書き出さない
 DISMISSED_NOTICE_IDS = Setting("dismissed_notice_ids_json", "", str)
 SHOWN_NOTICE_IDS = Setting("shown_notice_ids_json", "", str)
+# 新しい版の確認が長く成功していないとき、起動時に知らせるか
+UPDATE_STALE_NOTICE = Setting("update_stale_notice", True, bool, export_as=bool)
+# その記録の日付(core/update_staleness.CheckRecord)。この PC でのことなので書き出さない
+UPDATE_COUNTING_FROM = Setting("update_counting_from", "", str)
+UPDATE_FIRST_FAILURE = Setting("update_first_failure", "", str)
+UPDATE_STALE_LAST_NOTICE = Setting("update_stale_last_notice", "", str)
 POINT_LABEL_MAX_POINTS = Setting("point_label_max_points", DEFAULT_POINT_LABEL_MAX_POINTS, int, export_as=int)
 SNAP_TO_GRID_ENABLED = Setting("snap_to_grid_enabled", DEFAULT_SNAP_TO_GRID_ENABLED, bool, export_as=bool)
 SNAP_GRID_INTERVAL_PX = Setting("snap_grid_interval_px", DEFAULT_SNAP_GRID_INTERVAL_PX, int, export_as=int)
@@ -145,6 +151,7 @@ EXPORTED_SETTINGS: tuple[Setting, ...] = (
     CUSTOM_COLOR_PALETTES, ACTIVE_COLOR_PALETTE, QUICK_ACCESS_PINNED_ACTIONS, DISABLED_PLUGINS,
     PLUGIN_RAIL_PINS,
     WHEEL_ZOOM_SPEED, THEME_COLOR, UI_MODE, ANIMATIONS, STARTUP_NOTICES, PAGE_MARGIN_PRESETS,
+    UPDATE_STALE_NOTICE,
 )
 
 
