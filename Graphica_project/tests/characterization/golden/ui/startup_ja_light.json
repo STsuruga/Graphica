@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "bf164061caaf9361eb8413bd3b91dd4b7cf1ec3de7cd1bca2d581b95182616a6",
+  "stylesheet_sha256": "7378c63143a0c61f123429554ed30360820fc446d730316df2515cab3d08415b",
   "palette": {
    "Window": "#fff1f2f4",
    "WindowText": "#ff191d1f",
@@ -4135,7 +4135,7 @@
                         ]
                        },
                        {
-                        "class": "QPushButton",
+                        "class": "ProgressButton",
                         "text": "コピー",
                         "visible": false,
                         "enabled": true,
@@ -4146,7 +4146,7 @@
                         }
                        },
                        {
-                        "class": "QPushButton",
+                        "class": "ProgressButton",
                         "text": "名前を付けて保存...",
                         "visible": false,
                         "enabled": true,
