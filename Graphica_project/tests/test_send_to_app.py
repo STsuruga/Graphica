@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QMessageBox, QScrollArea
 
 from graphica.core import i18n
 from graphica.core.dataset import Dataset
@@ -253,6 +253,88 @@ def test_the_button_does_not_push_the_save_button_down(tab, receiver, tmp_path, 
     without = _make_isolated_main_app_window(tmp_path, monkeypatch).tab_widget.widget(0)
     assert _button(without) is None
     assert with_button <= without.export_preview_panel.minimumSizeHint().height()
+
+
+@pytest.fixture
+def shown_button(window, tab):
+    tab.inspector.show_page("export")
+    button = _button(tab)
+    page = button.parentWidget()
+    while not isinstance(page, QScrollArea):
+        page = page.parentWidget()
+
+    def scrolled_into_view():
+        page.ensureWidgetVisible(button)
+        return button.is_on_screen()
+    _wait_until(scrolled_into_view)
+    return button
+
+
+def test_the_button_shows_the_progress_itself(window, tab, shown_button, receiver, told, monkeypatch):
+    """見えているボタンの上に、右下の知らせを重ねない。印がチェックになるのは、受け取られたときだけ。"""
+    monkeypatch.setattr(send_to_app.motion, "is_enabled", lambda: True)
+    shown_button._sent_timer.setInterval(200)
+    receiver.answer(0, wait=True)
+    shown_button.click()
+    assert shown_button.text() == "Folica に送っています..." and not shown_button.isEnabled()
+    assert shown_button._mark is None
+    places = set()
+    _wait_until(lambda: places.add(shown_button._line_at) or len(places) > 3)
+    receiver.go()
+    _wait_for_answer()
+    assert (shown_button.text(), shown_button._mark) == ("Folica に送りました", "check")
+    assert shown_button.isEnabled() and shown_button._line_at is None
+    _wait_until(lambda: shown_button.text() == "Folica に送る")
+    assert shown_button._mark == send_to_app.MARK_ICON and told == []
+
+
+def test_a_failure_puts_the_button_back(shown_button, receiver, told):
+    receiver.answer(3)
+    shown_button.click()
+    _wait_for_answer()
+    assert (shown_button.text(), shown_button._mark) == ("Folica に送る", send_to_app.MARK_ICON)
+    assert len(told) == 1 and told[0][1] == "Folica に送る"
+
+
+def test_without_motion_only_the_text_changes(shown_button, receiver):
+    receiver.answer(0, wait=True)
+    shown_button.click()
+    QTest.qWait(50)
+    assert shown_button.text() == "Folica に送っています..." and shown_button._line_at is None
+
+
+def test_nothing_keeps_running_while_the_button_is_hidden(tab, shown_button, receiver, monkeypatch):
+    monkeypatch.setattr(send_to_app.motion, "is_enabled", lambda: True)
+    running = lambda: send_to_app.motion.running(shown_button, "_motion_line")  # noqa: E731
+    receiver.answer(0, wait=True)
+    shown_button.click()
+    assert running() and not send_to_app.motion.busy()
+    shown_button.hide()
+    assert not running()
+    shown_button.show()
+    assert running()
+    receiver.go()
+    _wait_for_answer()
+    assert not running() and shown_button._sent_timer.isActive()
+    shown_button.hide()
+    assert not shown_button._sent_timer.isActive() and shown_button.text() == "Folica に送る"
+
+
+def test_the_width_does_not_depend_on_the_state(shown_button):
+    idle = shown_button.sizeHint()
+    shown_button._show_busy(True)
+    assert shown_button.sizeHint() == idle
+    shown_button._show_busy(False)
+
+
+def test_the_icon_is_drawn_as_it_is_at_each_size(tab, qapp):
+    """描き分けた大きさを選び、色を替えない。"""
+    icon = send_to_app.icon_utils.app_icon(send_to_app.APP_ICON)
+    assert {size.width() for size in icon.availableSizes()} == {16, 20, 24, 32, 40, 48}
+    for size in (16, 20, 32):
+        colors = {icon.pixmap(size, size).toImage().pixelColor(x, y).name() for x in range(size) for y in range(size)}
+        assert {"#0f4c5c", "#ffffff", "#f2b134"} <= colors
+    assert not _menu_action(tab).icon().isNull()
 
 
 def test_english_texts(receiver, told, tmp_path, monkeypatch):
