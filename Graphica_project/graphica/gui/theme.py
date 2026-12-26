@@ -1000,8 +1000,8 @@ QFrame#ai_notice {{
     border: 1px solid {accent};
     border-radius: {radius_md};
 }}
-/* 更新を長く確認できていないことを知らせる帯(widgets/update_stale_notice.py) */
-QFrame#update_stale_notice {{
+/* 下の真ん中の知らせ(widgets/bottom_notice.py): 更新を長く確認できていない・一覧から消した直後 */
+QFrame#update_stale_notice, QFrame#removal_notice {{
     background: {surface};
     border: 1px solid {accent};
     border-radius: {radius_md};

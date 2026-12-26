@@ -1,10 +1,10 @@
 """「しばらく更新を確認できていません」の帯。ウィンドウの下の真ん中に重ね、ほかの操作は止めない。"""
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from graphica.core.i18n import tr
 from graphica.core.update_staleness import CERTIFICATE, CONNECTION
-from graphica.gui import motion
+from graphica.gui.widgets.bottom_notice import BottomNotice
 
 
 def _detail_text(kind):
@@ -15,10 +15,8 @@ def _detail_text(kind):
     return tr("新しい版があるかは、公開ページで確かめられます。")
 
 
-class UpdateStaleNotice(QFrame):
+class UpdateStaleNotice(BottomNotice):
     SHOW_MS = 30_000
-    BOTTOM_MARGIN = 42  # ステータスバーの上
-    SIDE_MARGIN = 12
 
     open_page_requested = Signal()
     never_again_requested = Signal()
@@ -51,43 +49,20 @@ class UpdateStaleNotice(QFrame):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button.clicked.connect(self.hide)
             layout.addWidget(button)
-        self.hide()
 
-        self._timer = QTimer(self)
-        self._timer.setSingleShot(True)
-        self._timer.timeout.connect(self._on_timeout)
-        window.installEventFilter(self)
-
-    def show_notice(self):
-        self._place()
-        self.show()
-        self.raise_()
-        motion.fade_in(self)
-        self._timer.start(self.SHOW_MS)
-
-    def _on_timeout(self):
+    def _should_stay(self):
         # ほかのアプリを見ている間に消えると、次の14日間は気づけない
-        if self.underMouse() or not self.window().isActiveWindow():
-            self._timer.start(self.SHOW_MS)
-        else:
-            self.hide()
+        return super()._should_stay() or not self.window().isActiveWindow()
 
-    def _place(self):
-        window = self.parentWidget()
+    def size_in(self, room):
         self._wrap_texts(False)
-        size, room = self.sizeHint(), window.width() - 2 * self.SIDE_MARGIN
-        if size.width() > room:
-            self._wrap_texts(True)
-            size = QSize(room, self.layout().totalHeightForWidth(room))
-        self.resize(size)
-        self.move((window.width() - self.width()) // 2, window.height() - self.height() - self.BOTTOM_MARGIN)
+        size = self.sizeHint()
+        if size.width() <= room:
+            return size
+        self._wrap_texts(True)
+        return QSize(room, self.layout().totalHeightForWidth(room))
 
     def _wrap_texts(self, on):
         for label in (self.title_label, self.detail_label):
             label.setWordWrap(on)
         self.layout().invalidate()
-
-    def eventFilter(self, watched, event):
-        if event.type() == QEvent.Type.Resize and self.isVisible():
-            self._place()
-        return super().eventFilter(watched, event)

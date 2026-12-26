@@ -24,6 +24,10 @@ TRANSLATIONS = {
     "オートセーブ: 無効(&I)...": "Autosave: Off(&I)...",
     "オートセーブ: {minutes}分間隔(&I)...": "Autosave: Every {minutes} min(&I)...",
 
+    # --- データセットの一覧 ---
+    "「{name}」を削除しました": "Deleted \"{name}\"",
+    "{count}件を削除しました": "Deleted {count} datasets",
+
     # --- メニューバー: 編集 ---
     "編集(&E)": "&Edit",
     "元に戻す": "Undo",
