@@ -10,6 +10,8 @@ import sys
 import tempfile
 import urllib.request
 
+from graphica.core.https_context import https_context
+
 # アプリの中からの更新でインストーラーに渡す引数。/RELAUNCH=1 のときだけ、入れ終わったら起動し直す(installer/graphica.iss)。
 # 閉じるのは Graphica 自身が先に済ませる(未保存の確認のため)。/CLOSEAPPLICATIONS は終わりきる前に始まったときの保険
 INSTALLER_UPDATE_ARGS = ('/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/RELAUNCH=1')
@@ -63,7 +65,8 @@ def download_file(url, dest_path, expected_size=0, expected_sha256='', report_pr
     received = 0
     request = urllib.request.Request(url, headers={'User-Agent': 'Graphica-updater'})
     try:
-        with urllib.request.urlopen(request, timeout=_DOWNLOAD_TIMEOUT_SEC) as response, \
+        with urllib.request.urlopen(request, timeout=_DOWNLOAD_TIMEOUT_SEC,
+                                    context=https_context()) as response, \
                 open(partial_path, 'wb') as out:
             total = int(response.headers.get('Content-Length') or expected_size or 0)
             while True:

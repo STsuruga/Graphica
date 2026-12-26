@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Callable
 
+from graphica.core.https_context import https_context
 from graphica.core.update_check import _parse_version
 
 logger = logging.getLogger(__name__)
@@ -207,7 +208,8 @@ def _download(url: str, max_bytes: int, is_cancelled: Callable[[], bool]) -> byt
     request = urllib.request.Request(url, headers={'User-Agent': 'Graphica-startup-notice'})
     deadline = time.monotonic() + _TOTAL_TIMEOUT_SEC
     data = b''
-    with urllib.request.build_opener(_RedirectsStayOnSite).open(request, timeout=_TIMEOUT_SEC) as response:
+    opener = urllib.request.build_opener(_RedirectsStayOnSite, urllib.request.HTTPSHandler(context=https_context()))
+    with opener.open(request, timeout=_TIMEOUT_SEC) as response:
         while chunk := response.read(_CHUNK_BYTES):
             data += chunk
             if len(data) > max_bytes:
