@@ -273,26 +273,26 @@ def shown_button(window, tab):
 def test_the_button_shows_the_progress_itself(window, tab, shown_button, receiver, told, monkeypatch):
     """見えているボタンの上に、右下の知らせを重ねない。印がチェックになるのは、受け取られたときだけ。"""
     monkeypatch.setattr(send_to_app.motion, "is_enabled", lambda: True)
-    shown_button._sent_timer.setInterval(200)
+    shown_button._done_timer.setInterval(200)
     receiver.answer(0, wait=True)
     shown_button.click()
     assert shown_button.text() == "Folica に送っています..." and not shown_button.isEnabled()
-    assert shown_button._mark is None
+    assert shown_button.look.after is None
     places = set()
     _wait_until(lambda: places.add(shown_button._line_at) or len(places) > 3)
     receiver.go()
     _wait_for_answer()
-    assert (shown_button.text(), shown_button._mark) == ("Folica に送りました", "check")
+    assert (shown_button.text(), shown_button.look.after) == ("Folica に送りました", "check")
     assert shown_button.isEnabled() and shown_button._line_at is None
     _wait_until(lambda: shown_button.text() == "Folica に送る")
-    assert shown_button._mark == send_to_app.MARK_ICON and told == []
+    assert shown_button.look.after == "send" and told == []
 
 
 def test_a_failure_puts_the_button_back(shown_button, receiver, told):
     receiver.answer(3)
     shown_button.click()
     _wait_for_answer()
-    assert (shown_button.text(), shown_button._mark) == ("Folica に送る", send_to_app.MARK_ICON)
+    assert (shown_button.text(), shown_button.look.after) == ("Folica に送る", "send")
     assert len(told) == 1 and told[0][1] == "Folica に送る"
 
 
@@ -315,16 +315,16 @@ def test_nothing_keeps_running_while_the_button_is_hidden(tab, shown_button, rec
     assert running()
     receiver.go()
     _wait_for_answer()
-    assert not running() and shown_button._sent_timer.isActive()
+    assert not running() and shown_button._done_timer.isActive()
     shown_button.hide()
-    assert not shown_button._sent_timer.isActive() and shown_button.text() == "Folica に送る"
+    assert not shown_button._done_timer.isActive() and shown_button.text() == "Folica に送る"
 
 
 def test_the_width_does_not_depend_on_the_state(shown_button):
     idle = shown_button.sizeHint()
-    shown_button._show_busy(True)
+    shown_button._show_sending(True)
     assert shown_button.sizeHint() == idle
-    shown_button._show_busy(False)
+    shown_button._show_sending(False)
 
 
 def test_the_icon_is_drawn_as_it_is_at_each_size(tab, qapp):
@@ -346,7 +346,7 @@ def test_english_texts(receiver, told, tmp_path, monkeypatch):
         i18n.set_language("en")
         button = SendButton(tab)
         assert button.text() == "Send to Folica" and button.toolTip().startswith("Places a copy")
-        button._show_busy(True)
+        button._show_sending(True)
         assert button.text() == "Sending to Folica..."
         for code, expected in ((2, "could not read the file"), (3, "did not start or did not respond")):
             sender = send_to_app.graph_sender()
