@@ -275,7 +275,7 @@ TRANSLATIONS = {
     "Y軸補助目盛": "Y minor ticks",
     "主軸目盛(主/補助)": "Ticks (major/minor)",
     "第2軸目盛(主/補助)": "2nd-axis ticks",
-    "目盛の長さ": "Tick length",
+    "目盛の長さ (pt)": "Tick length (pt)",
     "主目盛の線の長さ(pt)": "Major tick length (pt)",
     "補助目盛の線の長さ(pt)。「自動」は主目盛の長さの約0.57倍":
         "Minor tick length (pt). \"Auto\" is about 0.57 × the major tick length",
@@ -517,7 +517,7 @@ TRANSLATIONS = {
         "For SVG and PDF, trims lines, points and fills that stick out of the plot frame (no clipping masks are used). "
         "Data outside the frame then no longer shows up when the figure is converted to shapes, e.g. in PowerPoint. Whe"
         "n off, data outside the frame is kept and hidden with a mask. 2D maps are not trimmed; they keep the mask.",
-    "データを間引かずに保存/コピー": "Save/copy with all data points (no thinning)",
+    "データを間引かずに保存/コピー": "Save/copy all data points (no thinning)",
     "「名前を付けて保存」「コピー」で、点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)を、画面表示用に間引かず全データ点で描きます(処理が遅くなる場合があります)。画像の解像度(dpi)とは別の設定です。常に描き直すプレビュー自体は、応答を優先して間引いたまま表示します。":
         "For \"Save As\" and \"Copy\", draws large Line datasets and 2D maps (heat maps/contours) with every data "
         "point instead of thinning them for the screen (may be slower). This is separate from the image resolution "
@@ -593,7 +593,8 @@ TRANSLATIONS = {
     "速い": "Fast",
     "軸の上のホイールで拡大する速さ": "Wheel zoom speed on an axis",
     "オフセットの指定": "Offset mode",
-    "段ごとの間隔(段の番号 × オフセット)": "Per step (step number × offset)",
+    "段ごとの間隔": "Per step",
+    "段の番号 × オフセットだけずらします": "Shifts by step number × offset",
     "ずらし量をそのまま": "Absolute shift",
     "(使わない)": "(none)",
     "使わない": "Clear",
@@ -843,9 +844,9 @@ TRANSLATIONS = {
     "空なら名前": "Name if empty",
     "段幅": "Column width",
     "学術誌の段の幅に合わせる(単位はミリメートルになる)": "Match a journal column width (switches the unit to millimetres)",
-    "学術誌 単段 (85mm)": "Journal single column (85 mm)",
-    "学術誌 1.5段 (114mm)": "Journal 1.5 columns (114 mm)",
-    "学術誌 2段 (170mm)": "Journal double column (170 mm)",
+    "学術誌 単段 (85mm)": "Single column (85 mm)",
+    "学術誌 1.5段 (114mm)": "1.5 columns (114 mm)",
+    "学術誌 2段 (170mm)": "Double column (170 mm)",
     "ライト配色で書き出す": "Export in light colors",
     "ダークモードのときも、書き出し・コピー・印刷はライトの配色(白地に濃い文字)で描きます。": "Even in dark mode, export, copy and print draw the figure in light colors (dark text on white).",
     "編集するサブプロットを選ぶ": "Choose the subplot to edit",

@@ -206,7 +206,8 @@ def build_dataset_style_controls(app):
     # オフセットの欄は大きな値や指数表記(1.5E6)も入れられる(main_window の _enable_scientific_notation_input)
     app.waterfall_offset_mode_label = QLabel(tr("オフセットの指定"))
     app.waterfall_offset_mode_combo = QComboBox()
-    app.waterfall_offset_mode_combo.addItem(tr("段ごとの間隔(段の番号 × オフセット)"), WATERFALL_OFFSET_STEP)
+    app.waterfall_offset_mode_combo.addItem(tr("段ごとの間隔"), WATERFALL_OFFSET_STEP)
+    app.waterfall_offset_mode_combo.setItemData(0, tr("段の番号 × オフセットだけずらします"), Qt.ItemDataRole.ToolTipRole)
     app.waterfall_offset_mode_combo.addItem(tr("ずらし量をそのまま"), WATERFALL_OFFSET_ABSOLUTE)
     cap_combo_width(app.waterfall_offset_mode_combo)
     app._prop_form('waterfall').addRow(app.waterfall_offset_mode_label, app.waterfall_offset_mode_combo)
@@ -331,6 +332,7 @@ def build_dataset_style_controls(app):
     app.nan_policy_combo.addItem(tr("線を切る(既定)"), "gap")
     app.nan_policy_combo.addItem(tr("前の値で埋める"), "ffill")
     app.nan_policy_combo.addItem(tr("無視してつなぐ"), "drop")
+    cap_combo_width(app.nan_policy_combo)
     app._prop_form('data').addRow(app.nan_policy_label, app.nan_policy_combo)
 
     # 平滑化の手法。オン/オフは Designer の smoothing_checkbox
