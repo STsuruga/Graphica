@@ -11,7 +11,7 @@ from graphica.gui.canvas import MINOR_TICK_LENGTH_AUTO
 _CHANGED = ('_on_axis_setting_changed',)
 
 # 欄を持たず操作から直接書き込まれるキー。集めるときは今の軸の設定から引き継ぐ(辞書は丸ごと入れ替わるので)
-CARRIED_AXIS_KEYS = ('annotations', 'legend_order', 'free_rect', 'legend_position')
+CARRIED_AXIS_KEYS = ('annotations', 'legend_order', 'free_rect', 'legend_position', 'waterfall_gaps')
 
 # 戻す間は信号を止めるが、値は持たない欄
 AXIS_BUTTONS = (
