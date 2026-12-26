@@ -1294,6 +1294,17 @@ QPushButton[primaryButton="true"]:disabled {{
     border-color: {border_strong};
     color: {surface};
 }}
+/* 「Folica に送る」: 塗りつぶした「名前を付けて保存」より控えめに、薄いテーマ色の地だけで見せる */
+QPushButton#send_to_app_button, QPushButton#send_to_app_button:disabled {{
+    background: {accent_soft};
+    border: 1px solid transparent;
+}}
+QPushButton#send_to_app_button:hover, QPushButton#send_to_app_button:focus {{
+    border-color: {accent};
+}}
+QPushButton#send_to_app_button:pressed {{
+    background: {surface_2};
+}}
 QPushButton[ghostButton="true"], QToolButton[ghostButton="true"] {{
     background: transparent;
     border: none;

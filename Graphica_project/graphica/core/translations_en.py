@@ -784,8 +784,8 @@ TRANSLATIONS = {
     "イエロー": "Yellow",
     "無題のプロジェクト": "Untitled project",
     "{app} に送る": "Send to {app}",
-    "今のグラフの写しを {app} の図に置きます。非表示のデータセットは入りません。{app} が開いていなければ起動します。":
-        "Places a copy of the current graph in your {app} figure. Hidden datasets are left out. Starts {app} if it is not running.",
+    "今のグラフの写しを {app} の図に並べて、論文やスライドに仕上げます。非表示のデータセットは入りません。{app} が開いていなければ起動します。":
+        "Places a copy of the current graph in your {app} figure for papers and slides. Hidden datasets are left out. Starts {app} if it is not running.",
     "{app} に送っています...": "Sending to {app}...",
     "{app} に送りました": "Sent to {app}",
     "「{name}」を {app} に送れませんでした。": "\"{name}\" could not be sent to {app}.",
