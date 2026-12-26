@@ -3,7 +3,7 @@
     python scripts/preview_notice.py [JSON] [--id ID] [--language ja|en] [--dark] [--save 画像.png]
     python scripts/preview_notice.py [JSON] --check       # 書き方だけを確かめる(窓は出さない)
 
-JSON を省くと docs/site/notices.json。通信はせず、設定にも触れない(「見た」印は付かない)。期間と版に関わらず出す。
+JSON を省くと docs/site/notices.json。通信はせず、設定にも触れない(「次回から表示しない」に印を付けても残らない)。期間と版に関わらず出す。
 画像は、公開前でも見られるよう docs/site/ の下のファイルを使う。誤りがあれば終了コード 1。
 """
 import argparse
@@ -37,6 +37,8 @@ def check_file(path):
         if unknown:
             cautions.append(f"{entry.get('id')}: 知らない項目は無視されます: {', '.join(unknown)}")
     for notice in notices:
+        if notice.end is None:
+            cautions.append(f"{notice.id}: end がありません(印を付けずに閉じた人には、取り下げるまで起動のたびに出ます)")
         for key, texts in (("title", notice.title), ("text", notice.text)):
             missing = [language for language in ("ja", "en") if language not in texts]
             if missing:
@@ -89,8 +91,10 @@ def show(notice, language, dark, save_path):
             app.processEvents()
         dialog.grab().save(save_path)
         print(save_path)
-    elif dialog.exec() == NoticeDialog.DialogCode.Accepted:
-        print("「詳しく見る」の行き先:", notice.url)
+    else:
+        if dialog.exec() == NoticeDialog.DialogCode.Accepted:
+            print("「詳しく見る」の行き先:", notice.url)
+        print("次の起動:", "もう出ない" if dialog.dont_show_again_checkbox.isChecked() else "また出る")
 
 
 def main():

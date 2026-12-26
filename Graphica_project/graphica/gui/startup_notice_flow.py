@@ -1,4 +1,4 @@
-"""起動時のお知らせ: ほかの起動時の窓が済んでから調べ、まだ見ていないものがあれば1件だけ窓を出す。"""
+"""起動時のお知らせ: ほかの起動時の窓が済んでから調べ、「次回から表示しない」にしていないものを1件だけ窓で出す。"""
 import datetime
 import json
 import logging
@@ -22,22 +22,31 @@ START_DELAY_MS = 4500
 _RETRY_MS = 1000
 # ほかの窓がこの回数のあいだ閉じなければ、次の起動に回す
 _MAX_RETRIES = 120
-_MAX_SEEN_IDS = 200
+_MAX_IDS = 200
 _MAX_IMAGE_PIXELS = 4096
 _IMAGE_FORMATS = ((b'\x89PNG\r\n\x1a\n', b'png'), (b'\xff\xd8\xff', b'jpeg'))
 
 
-def seen_notice_ids(settings):
+def _read_ids(settings, setting):
     try:
-        ids = json.loads(app_settings.SEEN_NOTICE_IDS.read(settings) or "[]")
+        ids = json.loads(setting.read(settings) or "[]")
     except ValueError:
         return []
     return [i for i in ids if isinstance(i, str)] if isinstance(ids, list) else []
 
 
-def _remember_seen(settings, notice_id):
-    ids = [i for i in seen_notice_ids(settings) if i != notice_id] + [notice_id]
-    app_settings.SEEN_NOTICE_IDS.write(settings, json.dumps(ids[-_MAX_SEEN_IDS:]))
+def dismissed_notice_ids(settings):
+    return _read_ids(settings, app_settings.DISMISSED_NOTICE_IDS)
+
+
+def shown_notice_ids(settings):
+    """出した順。最後が直近。"""
+    return _read_ids(settings, app_settings.SHOWN_NOTICE_IDS)
+
+
+def _add_id(settings, setting, notice_id):
+    ids = [i for i in _read_ids(settings, setting) if i != notice_id] + [notice_id]
+    setting.write(settings, json.dumps(ids[-_MAX_IDS:]))
 
 
 def _may_show(app):
@@ -69,7 +78,8 @@ def start_startup_check(app):
 def _fetch(app):
     if app._notice_task_runner is not None:
         return
-    runner = TaskRunner(check_for_notice, __version__, seen_notice_ids(app.settings), datetime.date.today(), parent=app)
+    runner = TaskRunner(check_for_notice, __version__, dismissed_notice_ids(app.settings),
+                        shown_notice_ids(app.settings), datetime.date.today(), parent=app)
     runner.succeeded.connect(lambda found: _on_fetched(app, found))
     runner.failed.connect(lambda message: _on_failed(app, message))
     app._notice_task_runner = runner
@@ -90,15 +100,18 @@ def _on_failed(app, message):
 
 def _show(app, notice, image_data):
     from graphica.gui.dialogs import NoticeDialog
-    # 同時に開いているほかの Graphica が先に出したかもしれない
+    # 同時に開いているほかの Graphica で、先に「次回から表示しない」にしたかもしれない
     app.settings.sync()
-    if notice.id in seen_notice_ids(app.settings):
+    if notice.id in dismissed_notice_ids(app.settings):
         return
     language = get_language()
     dialog = NoticeDialog(localized(notice.title, language), localized(notice.text, language),
                           decode_image(image_data), app)
-    _remember_seen(app.settings, notice.id)
+    _add_id(app.settings, app_settings.SHOWN_NOTICE_IDS, notice.id)
     wants_details = dialog.exec() == NoticeDialog.DialogCode.Accepted
+    # どの閉じ方でも、印が付いていれば二度と出さない
+    if dialog.dont_show_again_checkbox.isChecked():
+        _add_id(app.settings, app_settings.DISMISSED_NOTICE_IDS, notice.id)
     dialog.deleteLater()
     if wants_details and is_allowed_url(notice.url):
         webbrowser.open(notice.url)

@@ -5649,7 +5649,7 @@
                "checked": true,
                "visible": true,
                "enabled": true,
-               "tooltip": "Shows short notices from the author of Graphica at startup, once each. When off, Graphica does not look for them at all. No information about you is sent either way."
+               "tooltip": "Shows short notices from the author of Graphica at startup, one at a time. When off, Graphica does not look for them at all. No information about you is sent either way."
               },
               {
                "class": "QGroupBox",
@@ -6518,6 +6518,13 @@
        ]
       }
      ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "Don't show this again",
+     "checked": false,
+     "visible": true,
+     "enabled": true
     },
     {
      "class": "QDialogButtonBox",
