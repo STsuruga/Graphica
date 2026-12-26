@@ -321,6 +321,23 @@ def animate_value(owner, name, start, end, on_value, on_finished=None, duration=
     return animation
 
 
+def repeat_value(owner, name, on_value, duration):
+    """終わりの分からない待ちのために、0 から 1 をくり返し on_value に渡す。stop() で止めるまで続くので、見えない間は止める。
+
+    動きが止まっていれば何もしないで False。busy() には数えない(止まるのを待つ側が、終わりの無いものを待たないように)。
+    """
+    if not is_enabled():
+        return False
+    animation = QVariantAnimation(owner)
+    animation.setDuration(duration)
+    animation.setStartValue(0.0)
+    animation.setEndValue(1.0)
+    animation.setLoopCount(-1)
+    animation.valueChanged.connect(on_value)
+    _keep(owner, name, animation).start()
+    return True
+
+
 def stop(owner, name):
     animation = getattr(owner, name, None)
     if animation is not None and shiboken6.isValid(animation):
