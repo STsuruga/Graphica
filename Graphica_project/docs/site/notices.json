@@ -1,4 +1,19 @@
 {
   "format_version": 1,
-  "notices": []
+  "notices": [
+    {
+      "id": "folica-0.1.0",
+      "title": {
+        "ja": "図を仕上げるアプリ Folica を公開しました",
+        "en": "Introducing Folica, for finishing your figures"
+      },
+      "text": {
+        "ja": "Graphica のグラフを並べ、番号・文字・矢印を足して、論文の図やスライドに仕上げる無料のアプリです(Windows)。\n大きさを変えても文字はそのまま。PowerPoint に貼った後も直せます。",
+        "en": "A free Windows app that arranges your Graphica graphs and adds labels, text and arrows for papers and slides.\nText keeps its size when you resize, and stays editable in PowerPoint. (The app is in Japanese.)"
+      },
+      "url": "https://stsuruga.github.io/Folica/",
+      "image": "https://stsuruga.github.io/Folica/images/poster.png",
+      "end": "2027-02-27"
+    }
+  ]
 }
