@@ -15,6 +15,7 @@ from graphica.core.i18n import tr
 from graphica.gui import app_settings, dialog_dirs, notify, theme, ui_mode
 from graphica.gui.ai_link.server import AiLinkServer
 from graphica.gui import motion
+from graphica.gui.drop_curtain import DropCurtain
 from graphica.gui.theme_color import theme_color_or_default
 from graphica.gui.main_window import PlotterApp, resource_path
 from graphica.gui.shell.header import AppHeader
@@ -82,6 +83,7 @@ class MainAppWindow(QMainWindow):
         else:
             self.resize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
 
+        self.drop_curtain = DropCurtain(self)
         # 最初のタブは起動時の確認をするタブ
         self.add_new_project_tab(run_startup_checks=True)
 

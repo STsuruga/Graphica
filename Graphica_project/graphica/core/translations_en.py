@@ -1219,4 +1219,17 @@ TRANSLATIONS = {
     "Graphica で開けるファイル": "Files Graphica can open",
     "データファイル": "Data Files",
     "ファイルを開く": "Open Files",
+    "ここに落として読み込む": "Drop to Import",
+    "今のグラフにデータを足します": "The data is added to the current graph",
+    "ここに落としてプロジェクトを開く": "Drop to Open the Project",
+    "このタブで開きます": "It opens in this tab",
+    "このタブで開き、データをそのグラフに足します": "It opens in this tab, and the data is added to its graph",
+    "開けるプロジェクトは1つです。「{name}」だけを開きます": "Only one project can be opened: \"{name}\"",
+    "読み込めないファイル {count}件は飛ばします": "Files that cannot be read are skipped ({count})",
+    "{name} ほか{count}件": "{name} and {count} more",
+    "このファイルは読み込めません": "This File Cannot Be Read",
+    "読み込める種類: {kinds}": "Supported types: {kinds}",
+    "フォルダは読み込めません": "Folders Cannot Be Read",
+    "フォルダの中のファイルは、メニューの「フォルダから一括インポート」で読み込めます":
+        "To import the files in a folder, use Import Folder in the menu",
 }
