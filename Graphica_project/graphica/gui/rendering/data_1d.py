@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 SPLINE_MIN_POINTS = 1000
 
 
-def draw_data(canvas, ax, axis_index, datasets, full_resolution=False):
+def draw_data(canvas, ax, axis_index, datasets, full_resolution=False, waterfall_gaps=()):
     """
     その軸のデータセットを描く。full_resolution=True なら表示用の間引きをしない(エクスポートの「フル解像度」)。
 
@@ -55,7 +55,7 @@ def draw_data(canvas, ax, axis_index, datasets, full_resolution=False):
         secondary_ax = ax.twinx()
         canvas.all_secondary_axes[axis_index] = secondary_ax
 
-    waterfall = _waterfall_layout(datasets_1d_all)
+    waterfall = _waterfall_layout(datasets_1d_all, waterfall_gaps)
     canvas.waterfall_x_shift[axis_index] = _waterfall_x_shift(shown_1d, waterfall, is_category_x)
     for ds in shown_1d:
         target_ax = secondary_ax if ds.use_secondary_y else ax

@@ -228,7 +228,8 @@ class _CanvasDrawingMixin:
             else:
                 continue
 
-            self._draw_data(ax, index, datasets, full_resolution=full_resolution)
+            self._draw_data(ax, index, datasets, full_resolution=full_resolution,
+                            waterfall_gaps=axis_setting(settings, 'waterfall_gaps'))
             self._apply_appearance(ax, index, settings)
             # _apply_appearance が目盛数値の表示を毎回設定し直すので、共有で隠すのはその後
             if not is_free_layout:
@@ -335,7 +336,8 @@ class _CanvasDrawingMixin:
             self.downsample_index_map.pop(dataset_id, None)
             self._non_pickable_dataset_ids.discard(dataset_id)
 
-        self._draw_data(ax, axis_index, datasets, full_resolution=full_resolution)
+        self._draw_data(ax, axis_index, datasets, full_resolution=full_resolution,
+                        waterfall_gaps=axis_setting(settings, 'waterfall_gaps'))
         self._apply_appearance(ax, axis_index, settings)
         self._draw_annotations(ax, axis_index, settings, datasets=datasets, full_resolution=full_resolution)
         if panel_labels_enabled:
@@ -370,7 +372,7 @@ class _CanvasDrawingMixin:
         self.axis_is_category_x.append(False)
 
         axis_index = len(self.all_axes) - 1
-        self._draw_data(ax, axis_index, datasets)
+        self._draw_data(ax, axis_index, datasets, waterfall_gaps=axis_setting(settings, 'waterfall_gaps'))
         self._apply_appearance(ax, axis_index, settings)
         self._draw_annotations(ax, axis_index, settings, datasets=datasets)
         if panel_labels_enabled:
@@ -473,8 +475,8 @@ class _CanvasDrawingMixin:
     def _draw_2d_data(self, ax, axis_index, datasets_2d, full_resolution=False):
         return data_2d.draw_2d_data(self, ax, axis_index, datasets_2d, full_resolution)
 
-    def _draw_data(self, ax, axis_index, datasets, full_resolution=False):
-        return data_1d.draw_data(self, ax, axis_index, datasets, full_resolution)
+    def _draw_data(self, ax, axis_index, datasets, full_resolution=False, waterfall_gaps=()):
+        return data_1d.draw_data(self, ax, axis_index, datasets, full_resolution, waterfall_gaps)
 
     def _record_x_axis_kind(self, axis_index, datasets):
         return data_1d.record_x_axis_kind(self, axis_index, datasets)

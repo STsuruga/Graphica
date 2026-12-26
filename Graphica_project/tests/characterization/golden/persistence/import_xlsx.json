@@ -239,6 +239,7 @@
    "legend_order": [],
    "free_rect": null,
    "legend_position": null,
+   "waterfall_gaps": [],
    "y2_autoscale": true,
    "y2_min": 0.0,
    "y2_max": 1.0,
