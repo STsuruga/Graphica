@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                                QLabel, QComboBox, QCheckBox, QDoubleSpinBox, QSpinBox,
-                               QMessageBox, QPushButton, QApplication)
+                               QMessageBox, QPushButton, QApplication, QSizePolicy)
 
 from graphica.core.i18n import tr
 from graphica.gui import motion, notify
@@ -52,7 +52,7 @@ EXPORT_UNITS = (
 MILLIMETRE_UNIT = "ミリメートル (mm)"
 INCH_UNIT = "インチ (in)"
 COPY_FORMATS = ("PNG", "SVG")
-COPY_FORMAT_SEGMENTS_WIDTH = 92
+COPY_FORMAT_SEGMENTS_WIDTH = 84
 # 「名前を付けて保存」の形式と拡張子。名前だけを入れたときは先頭の拡張子を付ける
 SAVE_FORMATS = (
     ("PNG", (".png",)), ("PDF", (".pdf",)), ("SVG", (".svg",)),
@@ -80,7 +80,7 @@ def _done_look(text):
 
 
 def make_copy_button():
-    button = ProgressButton(Look(tr("コピー"), "copy"), Look(tr("コピー中...")), _done_look(tr("コピーしました")))
+    button = ProgressButton(Look(tr("コピー"), "copy"), Look(tr("コピー中...")), _done_look(tr("コピー済み")))
     button.setProperty("resultTone", True)
     return button
 
@@ -280,8 +280,10 @@ class ExportPreviewPanel(QWidget):
         self.copy_format_segments = SegmentedControl()
         for fmt in COPY_FORMATS:
             self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))
-        self.copy_format_segments.setFixedWidth(COPY_FORMAT_SEGMENTS_WIDTH)
-        button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo))
+        # 隣のボタンの文字が先。余った幅だけをもらう
+        self.copy_format_segments.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.copy_format_segments.setMinimumWidth(COPY_FORMAT_SEGMENTS_WIDTH)
+        button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo), 1)
         self.copy_format_mirror = ComboMirror(self.copy_format_segments, self.copy_format_combo)
 
         self.copy_button = make_copy_button()

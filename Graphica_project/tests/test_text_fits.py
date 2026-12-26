@@ -19,7 +19,7 @@ from graphica.gui import send_to_app, theme, ui_mode
 from graphica.gui.dock_layout import inspector_forms
 from graphica.gui.widgets import SegmentedControl
 from test_main_app_window import _make_isolated_main_app_window
-from text_fit import crowded_forms, cut_texts
+from text_fit import BUTTON_SIDE_ROOM, crowded_forms, cut_texts
 
 FONT_FILES = [os.path.join(os.environ.get("SystemRoot", ""), "Fonts", name)
               for name in ("YuGothR.ttc", "YuGothM.ttc", "YuGothB.ttc")]
@@ -166,3 +166,24 @@ def test_the_smallest_window_has_no_overlap(window):
         window.resize(window.minimumSizeHint())
         _pump()
         assert crowded_forms(tab) == [], mode
+
+
+def test_the_save_and_copy_buttons_keep_their_width_and_side_room_in_every_state(window):
+    tab = window.tab_widget.currentWidget()
+    tab.inspector.show_page("export")
+    _pump()
+    panel = tab.export_preview_panel
+    buttons = (panel.copy_button, panel.save_button)
+    widths = set()
+    for change in ("show_idle", "show_busy", "show_done"):
+        for button in buttons:
+            getattr(button, change)()
+        _pump()
+        widths.add((panel.copy_format_segments.width(), *(button.width() for button in buttons)))
+        for button in buttons:
+            shown = button._fitting_look()
+            assert shown.text == button.look.text
+            assert button.width() - button._width_of(shown) >= 2 * BUTTON_SIDE_ROOM, (change, button.text())
+    assert len(widths) == 1
+    panel.save_button.setFixedWidth(panel.save_button.width() - 4)
+    assert any(panel.save_button._looks[0].text in text for text in cut_texts(panel))

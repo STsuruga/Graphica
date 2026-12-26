@@ -549,14 +549,15 @@ def test_output_size_label_shows_the_image_size(window_with_plot):
 def test_preview_of_a_large_figure_is_rendered_at_a_reduced_dpi(window_with_plot, monkeypatch):
     panel = window_with_plot.export_preview_panel
     _select_unit(panel, "インチ (in)")
-    panel.width_spinbox.setValue(20)
-    panel.height_spinbox.setValue(15)
+    panel.width_spinbox.setValue(12)
+    panel.height_spinbox.setValue(9)
     seen = []
     monkeypatch.setattr(panel, "_render_full_figure_pixmap", lambda w, h, dpi: seen.append((w, h, dpi)))
 
     panel._render_preview()
 
     (width_in, height_in, dpi), = seen
+    assert dpi < 150
     assert width_in * dpi <= panel.preview_label.width() * 2 + 1
     assert height_in * dpi <= panel.preview_label.height() * 2 + 1
 
@@ -718,7 +719,7 @@ def test_the_copy_button_tells_that_it_copied(shown_panel, monkeypatch, fmt):
     seen, places = _watch_drawing(panel, monkeypatch, button), [w.geometry() for w in (button, panel.save_button)]
     button.click()
     assert set(seen) == {"コピー中..."}
-    assert (button.text(), button.look.before, button.property("showsDone")) == ("コピーしました", "check", True)
+    assert (button.text(), button.look.before, button.property("showsDone")) == ("コピー済み", "check", True)
     assert panel.told == [] and panel.main_window.statusBar().currentMessage() == ""
     QApplication.processEvents()
     assert [w.geometry() for w in (button, panel.save_button)] == places

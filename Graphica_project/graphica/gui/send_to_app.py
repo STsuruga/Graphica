@@ -322,7 +322,7 @@ class SendButton(ProgressButton):
             Look(tr("{app} に送る").format(app=APP), icon, "send", icon_color="text_secondary"),
             Look(tr("{app} に送っています...").format(app=APP), icon, text_color="text_secondary"),
             Look(tr("{app} に送りました").format(app=APP), icon, "check", icon_color="success"),
-            done_ms=1800, margin=8, before_size=20, gap=8)
+            done_ms=1800, before_size=20, gap=8)
         self.setObjectName("send_to_app_button")
         sender = graph_sender()
         self.setToolTip(tr("今のグラフの写しを {app} の図に並べて、論文やスライドに仕上げます。非表示のデータセットは入りません。"

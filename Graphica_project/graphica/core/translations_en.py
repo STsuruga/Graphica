@@ -1024,6 +1024,7 @@ TRANSLATIONS = {
     "保存しました": "Saved",
     "書き出しました": "Exported",
     "コピーしました": "Copied",
+    "コピー済み": "Copied",
     "コピー中...": "Copying...",
     "保存しています...": "Saving...",
     "列の選択: {name}": "Choose columns: {name}",

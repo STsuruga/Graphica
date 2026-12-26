@@ -9,6 +9,10 @@ from graphica.gui.widgets import ElidedLabel, ProgressButton, SectionHeader
 
 # 入力欄の QLineEdit が文字の左右に必ず空ける分
 LINE_EDIT_INNER_MARGIN = 2 * 2
+# ボタンの文字と絵の左右に空ける分
+BUTTON_SIDE_ROOM = 8
+# セグメントの QSS の枠と余白。これを引いた幅に入らない文字を、Qt は「…」にする
+SEGMENT_FRAME = 2 * (1 + 4)
 # 右に出す状態の文字と見出しの間
 HEADER_GAP = 8
 
@@ -50,8 +54,10 @@ def _needs(widget):
         for text in _combo_texts(widget):
             yield text, metrics.horizontalAdvance(text) + icon, room
     elif isinstance(widget, ProgressButton):
-        look = widget._fitting_look()
-        yield widget.text(), widget._width_of(look) if look.text == widget.look.text else 10_000, widget.width() - 2
+        # ふだんは絵も、ほかの状態は文字が入ること
+        for look in widget._looks:
+            need = widget._width_of(look, with_icons=look is widget._looks[0])
+            yield look.text, need + 2 * BUTTON_SIDE_ROOM, widget.width()
     elif isinstance(widget, SectionHeader):
         state = metrics.horizontalAdvance(widget.state_text()) + HEADER_GAP if widget.state_text() else 0
         yield widget.text(), widget.sizeHint().width() + state, widget.width()
@@ -62,7 +68,8 @@ def _needs(widget):
         if widget.text() and widget.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly \
                 if hasattr(widget, "toolButtonStyle") else widget.text():
             icon = 0 if widget.icon().isNull() else widget.iconSize().width() + 4
-            frame = 2 * (1 + 4) if isinstance(widget, QPushButton) else 4
+            frame = (2 * BUTTON_SIDE_ROOM if isinstance(widget, QPushButton)
+                     else SEGMENT_FRAME if widget.objectName() == "segment" else 4)
             yield widget.text(), metrics.horizontalAdvance(widget.text().replace("&", "")) + icon + frame, widget.width()
     elif isinstance(widget, QTabBar):
         yield widget.tabText(0), widget.sizeHint().width(), widget.width()

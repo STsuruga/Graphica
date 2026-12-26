@@ -1204,7 +1204,7 @@ QToolButton#segment {{
     background: transparent;
     border: none;
     border-radius: 13px;
-    padding: 0 8px;
+    padding: 0 4px;
     color: {text_secondary};
 }}
 QToolButton#segment:hover {{

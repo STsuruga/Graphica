@@ -22,7 +22,7 @@ class Look(NamedTuple):
 class ProgressButton(QPushButton):
     """絵と文字を真ん中に並べる。幅は状態で変えず、狭くて入らない絵や文字は省く。"""
 
-    def __init__(self, idle, busy, done, *, done_ms=1600, margin=5, before_size=14, after_size=17, gap=5):
+    def __init__(self, idle, busy, done, *, done_ms=1600, margin=8, before_size=14, after_size=17, gap=5):
         super().__init__()
         self._looks = (idle, busy, done)
         self._margin, self._before_size, self._after_size, self._gap = margin, before_size, after_size, gap
@@ -126,7 +126,7 @@ class ProgressButton(QPushButton):
         return QSize(self._width_of(self._looks[0], with_icons=False) + 2 * self._margin, self.sizeHint().height())
 
     def _fitting_look(self):
-        look, room = self._look, self.width() - 6
+        look, room = self._look, self.width() - 2 * self._margin
         if self._width_of(look) <= room:
             return look
         without_icons = look._replace(before=None, after=None)
