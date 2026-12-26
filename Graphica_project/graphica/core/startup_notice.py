@@ -1,6 +1,6 @@
-"""起動時に1回だけ出すお知らせ: 配布元のサイトの JSON を読み、出すものを1件選ぶ。
+"""起動時に出すお知らせ: 配布元のサイトの JSON を読み、出すものを1件選ぶ。
 
-匿名の GET だけで、利用者を特定できるもの(版・言語・見たお知らせなど)は送らない。選ぶのはこの PC の中でする。
+匿名の GET だけで、利用者を特定できるもの(版・言語・出したお知らせなど)は送らない。選ぶのはこの PC の中でする。
 JSON の書き方は docs/dev/STARTUP_NOTICES.md。
 """
 import http.client
@@ -12,7 +12,7 @@ import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Callable
@@ -179,9 +179,15 @@ def is_due(notice: Notice, app_version: str, today: date) -> bool:
             and (not notice.max_version or version <= _parse_version(notice.max_version)))
 
 
-def pick_notice(notices: list[Notice], app_version: str, today: date, seen_ids: Collection[str]) -> Notice | None:
-    """まだ見ていないもののうち、JSON で先に書いてある1件。"""
-    return next((n for n in notices if n.id not in seen_ids and is_due(n, app_version, today)), None)
+def pick_notice(notices: list[Notice], app_version: str, today: date, dismissed_ids: Collection[str],
+                shown_ids: Sequence[str]) -> Notice | None:
+    """「次回から表示しない」にしていないもののうち、まだ出していない1件(JSON で先に書いてある順)。
+
+    全部出したことがあれば、出したのがいちばん前のもの(印を付けない人にも、かわるがわる出る)。
+    shown_ids は出した順で、最後が直近。
+    """
+    due = [n for n in notices if n.id not in dismissed_ids and is_due(n, app_version, today)]
+    return min(due, key=lambda n: shown_ids.index(n.id) if n.id in shown_ids else -1, default=None)
 
 
 class _RedirectsStayOnSite(urllib.request.HTTPRedirectHandler):
@@ -211,7 +217,7 @@ def _download(url: str, max_bytes: int, is_cancelled: Callable[[], bool]) -> byt
     return data
 
 
-def check_for_notice(app_version: str, seen_ids: Collection[str], today: date,
+def check_for_notice(app_version: str, dismissed_ids: Collection[str], shown_ids: Sequence[str], today: date,
                      is_cancelled: Callable[[], bool] = _never_cancelled,
                      **_ignored: Any) -> tuple[Notice, bytes | None] | None:
     """TaskRunner 用。(出すお知らせ, 画像の中身か None)。無いとき・読めないときは None(ログだけ残す)。"""
@@ -223,7 +229,7 @@ def check_for_notice(app_version: str, seen_ids: Collection[str], today: date,
     notices, problems = parse_notices(data)
     for problem in problems:
         logger.warning("お知らせの書き方の誤り: %s", problem)
-    notice = pick_notice(notices, app_version, today, seen_ids)
+    notice = pick_notice(notices, app_version, today, dismissed_ids, shown_ids)
     if notice is None:
         return None
     image = None

@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QLineEdit, QListWidget, QPushButton, QTableWidget
 
 import graphica.gui.dialogs as dialogs
+from graphica.core import i18n
 from graphica.core.dataset import Dataset
 from graphica.core.fit_models import CUSTOM_FORMULA_LABEL
 from graphica.core.startup_notice import MAX_TEXT_LENGTH, MAX_TEXT_LINES, MAX_TITLE_LENGTH
@@ -170,6 +171,21 @@ def test_buttons_stay_on_the_screen_after_the_contents_grow(show, monkeypatch, t
         assert dialog.frameGeometry().top() >= 0 and dialog.frameGeometry().bottom() < room
     if dialog.findChild(ScrollPage) is not None and not isinstance(dialog, dialogs.NoticeDialog):
         _reach_everything(dialog)
+
+
+@pytest.mark.parametrize("language", ["ja", "en"])
+@pytest.mark.parametrize("room", ROOMS)
+def test_the_notice_checkbox_stays_beside_the_buttons(show, tmp_path, room, language):
+    before = i18n.get_language()
+    i18n.set_language(language)
+    try:
+        dialog = show(_largest_notice(tmp_path), room)
+    finally:
+        i18n.set_language(before)
+    box, buttons = dialog.dont_show_again_checkbox, (dialog.details_button, dialog.close_button)
+    assert not _is_inside(box, ScrollPage) and box.width() >= box.sizeHint().width()
+    assert dialog.rect().contains(_rect_in(box, dialog))
+    assert all(_rect_in(box, dialog).right() < _rect_in(b, dialog).left() for b in buttons)
 
 
 def test_tables_stay_readable_while_the_page_scrolls(show, tmp_path):

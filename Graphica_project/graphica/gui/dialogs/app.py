@@ -195,7 +195,7 @@ class PreferencesDialog(ScreenFitDialog):
 
         self.startup_notices_checkbox = QCheckBox(tr("起動時にお知らせを表示する"))
         self.startup_notices_checkbox.setToolTip(tr(
-            "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。"
+            "Graphica の作者からの短いお知らせを、起動時に1件ずつ出します。"
             "オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"))
         self.startup_notices_checkbox.setChecked(bool(startup_notices))
         notice_row = QHBoxLayout()
@@ -911,7 +911,13 @@ class NoticeDialog(ScreenFitDialog):
         self.details_button.setAutoDefault(False)
         self.close_button.setDefault(True)
         self.close_button.setFocus()
-        outer.addWidget(buttons)
+
+        self.dont_show_again_checkbox = QCheckBox(tr("次回から表示しない"))
+        bottom_row = QHBoxLayout()
+        bottom_row.addWidget(self.dont_show_again_checkbox)
+        bottom_row.addStretch(1)
+        bottom_row.addWidget(buttons)
+        outer.addLayout(bottom_row)
 
     def _fitted_pixmap(self, image):
         ratio = self.devicePixelRatioF()

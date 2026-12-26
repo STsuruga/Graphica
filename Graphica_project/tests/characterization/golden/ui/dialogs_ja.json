@@ -5649,7 +5649,7 @@
                "checked": true,
                "visible": true,
                "enabled": true,
-               "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件につき1回だけ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
+               "tooltip": "Graphica の作者からの短いお知らせを、起動時に1件ずつ出します。オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"
               },
               {
                "class": "QGroupBox",
@@ -6518,6 +6518,13 @@
        ]
       }
      ]
+    },
+    {
+     "class": "QCheckBox",
+     "text": "次回から表示しない",
+     "checked": false,
+     "visible": true,
+     "enabled": true
     },
     {
      "class": "QDialogButtonBox",

@@ -116,7 +116,7 @@ def test_refused_urls(url):
     assert not is_allowed_url(url)
 
 
-# --- 期間・版・見たか ---
+# --- 期間・版・選ぶ順 ---
 
 @pytest.mark.parametrize("today, due", [
     (date(2027, 1, 9), False), (date(2027, 1, 10), True), (date(2027, 1, 20), True), (date(2027, 1, 21), False)])
@@ -135,11 +135,26 @@ def test_a_notice_without_limits_is_always_due():
     assert is_due(one(), "0.1", date(2000, 1, 1))
 
 
-def test_the_first_unseen_due_notice_is_picked():
-    notices, _ = parse(entry(id="old", end="2026-12-31"), entry(id="seen"), entry(id="next"), entry(id="later"))
-    assert pick_notice(notices, "2.12.0", TODAY, ["seen"]).id == "next"
-    assert pick_notice(notices, "2.12.0", TODAY, ["seen", "next", "later"]) is None
-    assert pick_notice([], "2.12.0", TODAY, []) is None
+@pytest.mark.parametrize("dismissed, shown, picked", [
+    ([], [], "a"),
+    (["a"], [], "b"),
+    ([], ["a"], "b"),  # まだ出していないものが先
+    ([], ["c", "a"], "b"),
+    ([], ["a", "b", "c"], "a"),  # 全部出したら、いちばん前に出したもの
+    ([], ["b", "c", "a"], "b"),
+    (["b"], ["b", "c", "a"], "c"),
+    (["a", "b"], ["a", "b", "c"], "c"),
+    (["a", "b", "c"], [], None),
+    ([], ["gone"], "a"),
+])
+def test_which_notice_is_picked(dismissed, shown, picked):
+    notices, _ = parse(entry(id="old", end="2026-12-31"), entry(id="a"), entry(id="b"), entry(id="c"))
+    notice = pick_notice(notices, "2.12.0", TODAY, dismissed, shown)
+    assert (notice and notice.id) == picked
+
+
+def test_nothing_is_picked_from_an_empty_file():
+    assert pick_notice([], "2.12.0", TODAY, [], []) is None
 
 
 # --- 読み取り ---
@@ -178,13 +193,13 @@ def as_json(*entries):
     return json.dumps({"format_version": 1, "notices": list(entries)}).encode("utf-8")
 
 
-def check(seen=()):
-    return check_for_notice("2.12.0", list(seen), TODAY, report_progress=None)
+def check(dismissed=(), shown=()):
+    return check_for_notice("2.12.0", list(dismissed), list(shown), TODAY, report_progress=None)
 
 
 def test_the_request_carries_nothing_about_the_user(monkeypatch):
     site = FakeSite(monkeypatch, {NOTICES_URL: b"\xef\xbb\xbf" + as_json(entry())})
-    notice, image = check(seen=["other"])
+    notice, image = check(dismissed=["other"], shown=["another"])
     assert notice.id == "sample-1" and image is None
     request, = site.requests
     assert request.full_url == NOTICES_URL and request.get_method() == "GET" and request.data is None
@@ -194,8 +209,8 @@ def test_the_request_carries_nothing_about_the_user(monkeypatch):
 def test_the_image_is_read_only_for_the_picked_notice(monkeypatch):
     picture = URL + "images/a.png"
     site = FakeSite(monkeypatch, {
-        NOTICES_URL: as_json(entry(id="seen", image=URL + "no.png"), entry(id="b", image=picture)), picture: b"PNG"})
-    notice, image = check(seen=["seen"])
+        NOTICES_URL: as_json(entry(id="a", image=URL + "no.png"), entry(id="b", image=picture)), picture: b"PNG"})
+    notice, image = check(dismissed=["a"])
     assert (notice.id, image) == ("b", b"PNG")
     assert [r.full_url for r in site.requests] == [NOTICES_URL, picture]
 
@@ -229,7 +244,7 @@ def test_mistakes_in_the_file_are_logged(monkeypatch, caplog):
 
 def test_reading_stops_when_the_tab_is_closing(monkeypatch):
     FakeSite(monkeypatch, {NOTICES_URL: as_json(entry())})
-    assert check_for_notice("2.12.0", [], TODAY, is_cancelled=lambda: True) is None
+    assert check_for_notice("2.12.0", [], [], TODAY, is_cancelled=lambda: True) is None
 
 
 def test_a_redirect_to_another_site_is_refused():

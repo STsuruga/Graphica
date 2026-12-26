@@ -4,10 +4,11 @@ import json
 import pytest
 from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QWidget
 
 import graphica.core.plugin_api as plugin_api_module
-from graphica.core.startup_notice import parse_notices
+from graphica.core.startup_notice import parse_notices, pick_notice
 from graphica.gui import app_settings, dialog_dirs, notify, plugin_update_flow
 from graphica.gui import startup_notice_flow as flow
 from graphica.gui.dialogs import NoticeDialog, PluginUpdatesDialog, PreferencesDialog, UpdateDialog
@@ -50,14 +51,23 @@ class SyncRunner:
             self.succeeded.emit(result)
 
 
+CLOSE_WAYS = {
+    "close": lambda dialog: dialog.close_button.click(),
+    "x": lambda dialog: dialog.close(),
+    "escape": lambda dialog: QTest.keyClick(dialog, Qt.Key.Key_Escape),
+    "enter": lambda dialog: QTest.keyClick(dialog, Qt.Key.Key_Return),
+    "details": lambda dialog: dialog.details_button.click(),
+}
+
+
 class Startup:
-    """1つのタブと、差し替えた通信・窓・待ち時間。"""
+    """1つのタブと、差し替えた通信・窓・待ち時間。run() 1回が起動1回にあたる。"""
 
     def __init__(self, monkeypatch):
         self.notices = [make_notice()]
         self.image = None
         self.checks, self.shown, self.opened, self.waiting = [], [], [], []
-        self.answer = QDialog.DialogCode.Rejected
+        self.tick, self.close_way = False, "close"
         self.window = PlotterApp(run_startup_checks=False, tab_id=2)
         self.window._is_first_launch = False
         monkeypatch.setattr(flow, "TaskRunner", SyncRunner)
@@ -66,15 +76,20 @@ class Startup:
         monkeypatch.setattr(flow.QTimer, "singleShot", lambda ms, owner, call: self.waiting.append(call))
         monkeypatch.setattr(NoticeDialog, "exec", self._exec())
 
-    def _check(self, version, seen, today):
-        self.checks.append(list(seen))
-        notice = next((n for n in self.notices if n.id not in seen), None)
+    def _check(self, version, dismissed, shown, today):
+        self.checks.append((list(dismissed), list(shown)))
+        notice = pick_notice(self.notices, version, today, dismissed, shown)
         return None if notice is None else (notice, self.image)
 
     def _exec(self):
         def fake_exec(dialog):
             self.shown.append(dialog.findChild(QLabel, "notice_title").text())
-            return self.answer
+            dialog.show()
+            if self.tick:
+                dialog.dont_show_again_checkbox.click()
+            CLOSE_WAYS[self.close_way](dialog)
+            assert not dialog.isVisible()
+            return dialog.result()
         return fake_exec
 
     def run(self):
@@ -86,8 +101,13 @@ class Startup:
             call()
 
     @property
-    def seen(self):
-        return flow.seen_notice_ids(self.window.settings)
+    def dismissed(self):
+        return flow.dismissed_notice_ids(self.window.settings)
+
+    @property
+    def recorded(self):
+        """出した印。"""
+        return flow.shown_notice_ids(self.window.settings)
 
 
 @pytest.fixture
@@ -96,39 +116,77 @@ def startup(monkeypatch):
     return Startup(monkeypatch)
 
 
-# --- 1回だけ・1件だけ ---
+# --- 次の起動でまた出すか・1回の起動に1件 ---
 
-def test_each_notice_is_shown_once_and_one_per_start(startup):
-    startup.notices = [make_notice("a", title="1つ目"), make_notice("b", title="2つ目")]
+@pytest.mark.parametrize("way", CLOSE_WAYS)
+def test_without_the_tick_it_comes_back_at_the_next_start(startup, way):
+    startup.close_way = way
     startup.run()
-    assert startup.shown == ["1つ目"] and startup.seen == ["a"]
+    assert startup.shown == ["見本のお知らせ"] and startup.waiting == []  # 同じ起動の中では1回だけ
+    assert startup.dismissed == []
     startup.run()
-    startup.run()
-    assert startup.shown == ["1つ目", "2つ目"] and startup.seen == ["a", "b"]
-    assert startup.checks == [[], ["a"], ["a", "b"]]
-
-
-def test_details_opens_the_page_and_close_does_not(startup):
-    startup.run()
-    assert startup.opened == []
-    startup.notices = [make_notice("b")]
-    startup.answer = QDialog.DialogCode.Accepted
-    startup.run()
-    assert startup.opened == [URL]
+    assert startup.shown == ["見本のお知らせ"] * 2
+    assert startup.opened == ([URL, URL] if way == "details" else [])
 
 
-def test_a_broken_seen_mark_is_treated_as_nothing_seen(startup):
+@pytest.mark.parametrize("way", CLOSE_WAYS)
+def test_with_the_tick_it_never_comes_back(startup, way):
+    startup.tick, startup.close_way = True, way
+    startup.run()
+    startup.run()
+    assert startup.shown == ["見本のお知らせ"] and startup.dismissed == ["sample-1"]
+    assert startup.opened == ([URL] if way == "details" else [])
+
+
+def test_notices_without_the_tick_take_turns(startup):
+    startup.notices = [make_notice(i, title=i) for i in "abc"]
+    for _ in range(5):
+        startup.run()
+    assert startup.shown == list("abcab")
+    startup.notices.append(make_notice("new", title="new"))
+    startup.run()
+    startup.run()
+    assert startup.shown == [*"abcab", "new", "c"]
+
+
+def test_a_dismissed_notice_leaves_the_others(startup):
+    startup.notices = [make_notice("a", title="a"), make_notice("b", title="b")]
+    startup.tick = True
+    startup.run()
+    startup.tick = False
+    startup.run()
+    startup.run()
+    assert startup.shown == ["a", "b", "b"] and startup.dismissed == ["a"]
+    assert startup.checks == [([], []), (["a"], ["a"]), (["a"], ["a", "b"])]
+
+
+def test_broken_marks_are_treated_as_none(startup):
     for broken in ("{", "3", '{"a": 1}'):
-        app_settings.SEEN_NOTICE_IDS.write(startup.window.settings, broken)
-        assert startup.seen == []
+        for setting in (app_settings.DISMISSED_NOTICE_IDS, app_settings.SHOWN_NOTICE_IDS):
+            setting.write(startup.window.settings, broken)
+        assert startup.dismissed == startup.recorded == []
+    startup.tick = True
     startup.run()
-    assert startup.seen == ["sample-1"]
+    assert startup.dismissed == startup.recorded == ["sample-1"]
 
 
-def test_the_seen_marks_do_not_grow_forever(startup):
-    app_settings.SEEN_NOTICE_IDS.write(startup.window.settings, json.dumps([f"n{i}" for i in range(500)]))
+def test_the_marks_do_not_grow_forever(startup):
+    for setting in (app_settings.DISMISSED_NOTICE_IDS, app_settings.SHOWN_NOTICE_IDS):
+        setting.write(startup.window.settings, json.dumps([f"n{i}" for i in range(500)]))
+    startup.tick = True
     startup.run()
-    assert len(startup.seen) == 200 and startup.seen[-1] == "sample-1"
+    for ids in (startup.dismissed, startup.recorded):
+        assert len(ids) == 200 and ids[-1] == "sample-1"
+
+
+@pytest.mark.parametrize("tick", [False, True])
+def test_marks_that_cannot_be_saved_only_bring_it_back(startup, monkeypatch, tick):
+    monkeypatch.setattr(startup.window.settings, "setValue", lambda key, value: None)
+    startup.tick, startup.close_way = tick, "details"
+    startup.run()
+    assert startup.shown == ["見本のお知らせ"] and startup.waiting == [] and startup.opened == [URL]
+    startup.run()
+    assert len(startup.shown) == 2
 
 
 # --- 出さない・待つ ---
@@ -143,7 +201,7 @@ def test_turned_off_means_no_request(startup):
 def test_not_on_these_starts(startup, name):
     setattr(startup.window, name, True)
     startup.run()
-    assert startup.checks == [] and startup.shown == [] and startup.seen == []
+    assert startup.checks == [] and startup.shown == [] and startup.recorded == []
 
 
 def test_not_in_safe_mode(startup, monkeypatch):
@@ -185,12 +243,12 @@ def test_a_window_opened_while_reading_is_not_covered(startup, monkeypatch):
 
     monkeypatch.setattr(flow, "check_for_notice", check)
     startup.run()
-    assert startup.shown == [] and startup.seen == []
+    assert startup.shown == [] and startup.recorded == []
     # その間に更新の知らせが出たら、印を付けずに次の起動へ回す
     open_windows.clear()
     startup.window._update_notice_shown = True
     startup.wait()
-    assert startup.shown == [] and startup.seen == []
+    assert startup.shown == [] and startup.recorded == []
 
 
 def test_gives_up_until_the_next_start_when_a_window_stays_open(startup, monkeypatch):
@@ -210,11 +268,11 @@ def test_nothing_new_and_failures_show_nothing(startup, monkeypatch):
 
     monkeypatch.setattr(flow, "check_for_notice", fail)
     startup.run()
-    assert startup.shown == [] and startup.seen == [] and startup.window._notice_task_runner is None
+    assert startup.shown == [] and startup.recorded == [] and startup.window._notice_task_runner is None
 
 
-def test_another_graphica_may_have_shown_it_meanwhile(startup):
-    flow._remember_seen(startup.window.settings, "sample-1")
+def test_another_graphica_may_have_dismissed_it_meanwhile(startup):
+    flow._add_id(startup.window.settings, app_settings.DISMISSED_NOTICE_IDS, "sample-1")
     flow._show(startup.window, make_notice(), None)
     assert startup.shown == []
 
@@ -226,7 +284,7 @@ def test_a_window_that_cannot_be_made_leaves_no_mark(startup, monkeypatch):
     monkeypatch.setattr(NoticeDialog, "__init__", broken)
     with pytest.raises(RuntimeError):
         flow._show(startup.window, make_notice(), None)
-    assert startup.seen == []
+    assert startup.recorded == startup.dismissed == []
 
 
 # --- 起動の流れとのつながり ---
@@ -297,28 +355,29 @@ def test_the_preference_is_saved(startup, monkeypatch):
     assert app_settings.STARTUP_NOTICES.read(settings) is False
 
 
-def test_the_settings_file_carries_the_switch_but_not_the_seen_marks(startup, monkeypatch, tmp_path):
-    """見た印を持ち込むと、別の PC でまだ見ていないお知らせが出なくなる。"""
+def test_the_settings_file_carries_the_switch_but_not_the_marks(startup, monkeypatch, tmp_path):
+    """印を持ち込むと、別の PC でまだ見ていないお知らせが出なくなる。"""
     window, path = startup.window, str(tmp_path / "settings.json")
     monkeypatch.setattr(dialog_dirs, "get_save_file_name", lambda *a, **k: (path, ""))
     monkeypatch.setattr(dialog_dirs, "get_open_file_name", lambda *a, **k: (path, ""))
     monkeypatch.setattr(notify, "information", lambda *a, **k: None)
     app_settings.STARTUP_NOTICES.write(window.settings, False)
-    startup_seen = json.dumps(["here"])
-    app_settings.SEEN_NOTICE_IDS.write(window.settings, startup_seen)
+    marks = (app_settings.DISMISSED_NOTICE_IDS, app_settings.SHOWN_NOTICE_IDS)
+    for setting in marks:
+        setting.write(window.settings, json.dumps(["here"]))
     window._on_export_settings()
     with open(path, encoding="utf-8") as f:
         payload = json.load(f)
     assert payload["settings"]["startup_notices"] is False
-    assert app_settings.SEEN_NOTICE_IDS.key not in payload["settings"]
-
-    payload["settings"][app_settings.SEEN_NOTICE_IDS.key] = json.dumps(["elsewhere"])
+    for setting in marks:
+        assert setting.key not in payload["settings"]
+        payload["settings"][setting.key] = json.dumps(["elsewhere"])
     with open(path, "w", encoding="utf-8") as f:
         json.dump(payload, f)
     app_settings.STARTUP_NOTICES.write(window.settings, True)
     window._on_import_settings()
     assert app_settings.STARTUP_NOTICES.read(window.settings) is False
-    assert startup.seen == ["here"]
+    assert startup.dismissed == startup.recorded == ["here"]
 
 
 # --- 窓 ---
@@ -334,6 +393,7 @@ def test_the_text_is_never_read_as_markup(qapp):
 
 def test_enter_and_escape_do_not_open_the_page(qapp):
     dialog = NoticeDialog("題", "文")
+    assert not dialog.dont_show_again_checkbox.isChecked()
     assert dialog.close_button.isDefault()
     assert not dialog.details_button.isDefault() and not dialog.details_button.autoDefault()
     dialog.details_button.click()
