@@ -16,7 +16,7 @@ from graphica.gui.shell.icons import themed_icon
 from graphica.gui.shell.start_screen import StartScreen
 
 # データが無ければ何も変わらない設定。残っていても、整えたことにはしない
-_NEEDS_DATA_KEYS = frozenset({'legend_order'})
+_NEEDS_DATA_KEYS = frozenset({'legend_order', 'waterfall_gaps'})
 
 
 class EmptyNote(QWidget):
