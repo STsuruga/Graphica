@@ -13,6 +13,15 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-27): 一覧の名前に触れると、その線だけ浮き上がる(未リリース)
+
+- `gui/shell/series_highlight.py`(幕と出し入れ)と `gui/rendering/series_picture.py`(その系列だけの絵)。作りは `CLAUDE.md` の
+  「Hovering a row of the dataset list」、テストは `tests/test_series_highlight.py`。
+- 速さ(1260x349、絵1枚の中央値): 折れ線は 200本×1000点でも 5本×100万点でも 15ms 以内、散布図は 100万点で 24〜31ms(5000 点に間引く)。
+- 50ms を超えそうなら出さない。今の目安は、棒 1500 本、誤差棒 1500 点ほど、間引かれない線(線+点・階段・並べ替えていない X)の数万点。
+- 点のラベルは1つ約 2ms かかるので、11 個以上あるときは線と点だけ浮かせる。
+- 次は、削除のあとにすぐ戻せる知らせ(同じ枝、別の PR)。
+
 ## 並行(2026-12-27): 更新を長く確認できていないとき、起動時に帯で知らせる(未リリース)
 
 - 判断は `core/update_staleness.py`(日付だけ、Qt なし)、流れは `gui/update_stale_flow.py`、帯は `gui/widgets/update_stale_notice.py`。

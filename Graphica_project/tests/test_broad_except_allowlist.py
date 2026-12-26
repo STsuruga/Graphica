@@ -43,6 +43,7 @@ ALLOWED = {
     "graphica/gui/rendering/annotations.py": 1,
     "graphica/gui/rendering/data_1d.py": 1,
     "graphica/gui/send_to_app.py": 1,
+    "graphica/gui/shell/series_highlight.py": 1,
     "graphica/gui/task_runner.py": 1,
     "graphica/gui/workers.py": 1,
 }

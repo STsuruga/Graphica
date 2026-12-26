@@ -121,10 +121,11 @@ def draw_1d_dataset(canvas, target_ax, axis_index, ds, waterfall, is_category_x,
     if (ds.waterfall_enabled and ds.waterfall_occlusion_enabled
             and ds.plot_type != 'Area' and len(plot_x_data) > 0):
         bg_color = DARK_AXES_FACECOLOR if canvas.dark_mode else LIGHT_AXES_FACECOLOR
-        target_ax.fill_between(
+        hider = target_ax.fill_between(
             plot_x_data, plot_y_data, waterfall.baseline,
             color=bg_color, alpha=1.0, zorder=occlusion_zorder, linewidth=0,
         )
+        hider.graphica_hides_behind = True
 
     # 平滑化した曲線の点は元の行と対応しないので、クリックで選べないようにする。
     # データカーソルモードの一括 set_picker からも外すため、_non_pickable_dataset_ids にも入れる
