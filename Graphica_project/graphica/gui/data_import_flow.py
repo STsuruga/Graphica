@@ -5,6 +5,7 @@ import pandas as pd
 import re
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 from graphica.core.dataset import Dataset
+from graphica.core.i18n import tr
 from graphica.core.plugin_api import get_registered_importer_extensions
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
@@ -37,7 +38,10 @@ def dragEnterEvent(app, event):
 
 def dropEvent(app, event):
     urls = event.mimeData().urls()
-    file_paths = [url.toLocalFile() for url in urls if url.toLocalFile()]
+    open_files_in_tab(app, [url.toLocalFile() for url in urls if url.toLocalFile()])
+
+
+def open_files_in_tab(app, file_paths):
     project_paths = [p for p in file_paths if p.lower().endswith(PROJECT_FILE_EXTENSIONS)]
     data_paths = [p for p in file_paths if not p.lower().endswith(PROJECT_FILE_EXTENSIONS)]
     # 先にプロジェクトを開く。一緒に落としたデータはそのプロジェクトに加わる
@@ -58,6 +62,18 @@ def open_dropped_project(app, project_paths):
     if not app.confirm_unsaved_changes("別のプロジェクトを開く"):
         return
     app._load_project_from_path(project_paths[0])
+
+
+def on_open_files(app):
+    """データもプロジェクトも選べるファイルダイアログ。選んだ後は、窓に落としたときと同じ。"""
+    data = " ".join(f"*{ext}" for ext in app._all_supported_data_file_extensions())
+    projects = " ".join(f"*{ext}" for ext in PROJECT_FILE_EXTENSIONS)
+    file_filter = ";;".join((
+        tr("Graphica で開けるファイル") + f" ({data} {projects})", tr("データファイル") + f" ({data})",
+        f"Graphica Project ({projects})", "All Files (*)"))
+    paths, _ = dialog_dirs.get_open_file_names(app, dialog_dirs.DATA, tr("ファイルを開く"), file_filter)
+    if paths:
+        open_files_in_tab(app, paths)
 
 
 def all_supported_data_file_extensions(app):

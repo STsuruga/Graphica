@@ -609,6 +609,10 @@ def test_properties_dock_vertical_scroll_still_works_after_collapse(tmp_path, mo
     from PySide6.QtWidgets import QScrollArea
 
     window = _make_isolated_plotter_app(tmp_path, monkeypatch)
+    # データが無いと案内だけで、節が出ない
+    window._add_dataset(Dataset(name="ds", df=pd.DataFrame({"x": [1.0, 2.0], "y": [3.0, 4.0]}),
+                                x_col_name="x", y_col_name="y"))
+    window.redraw()
     window.resize(1440, 700)
     window.show()
     app = QApplication.instance()

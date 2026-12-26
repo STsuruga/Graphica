@@ -7,7 +7,7 @@ import logging
 import math
 import numbers
 
-from PySide6.QtCore import QObject, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QObject, QRectF, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QColor, QGuiApplication, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView, QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QSizePolicy,
@@ -111,6 +111,10 @@ class BottomPanel(QFrame):
         self._icons = {}
         self._badges = {}
         self._restore_height = BOTTOM_PANEL_HEIGHT
+        self._empty_note = None
+        self._empty = False
+        # データが無いので畳んでいる(利用者が畳んだのではない)
+        self._collapsed_for_empty = False
         self.refresh_icons()
 
     def add_page(self, key, title, icon_name, widget):
@@ -151,6 +155,7 @@ class BottomPanel(QFrame):
             self.stack.setCurrentIndex(index)
             motion.crossfade(self.stack, before)
             self.page_changed.emit(key)
+            self._show_body(not self.is_collapsed())
         self.set_collapsed(False)
 
     def current_page(self):
@@ -173,11 +178,47 @@ class BottomPanel(QFrame):
     def is_collapsed(self):
         return self.collapse_button.isChecked()
 
-    def set_collapsed(self, collapsed):
+    def set_empty_note(self, note):
+        """データが無いときに、ログのほかのタブの中身の代わりに出すもの。"""
+        self._empty_note = note
+        self.layout().addWidget(note, 1)
+        self._show_body(not self.is_collapsed())
+
+    def set_empty(self, empty):
+        """データが無い間は畳む。利用者が開け閉めしたら、その形のままにする。"""
+        if empty == self._empty:
+            return
+        self._empty = empty
+        if empty and not self.is_collapsed():
+            restore_height = self._restore_height
+            self._set_collapsed_at_once(True)
+            if not self.isVisible():
+                # 並べる前の仕切りの持ち分は、まだ本当の高さではない
+                self._restore_height = restore_height
+            self._collapsed_for_empty = True
+        elif not empty and self._collapsed_for_empty:
+            self._set_collapsed_at_once(False)
+        else:
+            self._show_body(not self.is_collapsed())
+
+    def _set_collapsed_at_once(self, collapsed):
+        blocker = QSignalBlocker(self.collapse_button)
+        self.collapse_button.setChecked(collapsed)
+        blocker.unblock()
+        self.set_collapsed(collapsed, animate=False)
+
+    def _show_body(self, visible):
+        noted = self._empty and self._empty_note is not None and self.current_page() != "log"
+        self.stack.setVisible(visible and not noted)
+        if self._empty_note is not None:
+            self._empty_note.setVisible(visible and noted)
+
+    def set_collapsed(self, collapsed, animate=True):
         """畳むと見出しの行だけを残し、空いた高さはグラフに回す(仕切りは見出しの高さで止まる)。"""
         if self.collapse_button.isChecked() != collapsed:
             self.collapse_button.setChecked(collapsed)
             return
+        self._collapsed_for_empty = False
         collapsed_height = HEADER_HEIGHT + 2
         splitter = self.parentWidget()
         if not isinstance(splitter, QSplitter):
@@ -193,10 +234,12 @@ class BottomPanel(QFrame):
 
         def set_panel_height(height):
             height = int(height)
-            splitter.setSizes([max(0, total - height), height])
+            # 並べる前は、余りを全部グラフに回す形で渡す(組み立てのときと同じ)
+            card = max(0, total - height) if splitter.isVisible() else 10000
+            splitter.setSizes([card, height])
 
         def finish(resize=True):
-            self.stack.setVisible(not collapsed)
+            self._show_body(not collapsed)
             self.setMaximumHeight(collapsed_height if collapsed else 16777215)
             if splitter is not None and resize:
                 set_panel_height(collapsed_height if collapsed else self._restore_height)
@@ -208,8 +251,13 @@ class BottomPanel(QFrame):
             finish(resize=False)
             return  # 開いたまま(タブを押しただけ)なら、ドラッグで決めた高さを変えない
 
+        if not animate:
+            motion.stop(self, "_motion_collapse")
+            finish()
+            return
+
         # 動かす間は中身を出したまま高さだけ変え、止まってから畳んだ形(見出しだけ)にする
-        self.stack.setVisible(True)
+        self._show_body(True)
         self.setMaximumHeight(16777215)
         target = collapsed_height if collapsed else self._restore_height
         motion.animate_value(self, "_motion_collapse", own, target, set_panel_height, finish, motion.EXPAND_MS,
