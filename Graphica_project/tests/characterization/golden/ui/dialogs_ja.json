@@ -566,236 +566,259 @@
    "enabled": true,
    "children": [
     {
-     "class": "QComboBox",
-     "items": [
-      "現在のプロジェクトの各サブプロットを個別に書き出す",
-      "複数のプロジェクトファイルをまとめて書き出す"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QStackedWidget",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
      "enabled": true,
      "children": [
       {
        "class": "QWidget",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QLabel",
-         "text": "書き出すプロジェクトファイル(.gra/.graphica)を追加してください:",
-         "visible": false,
-         "enabled": true
-        },
-        {
-         "class": "QListWidget",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        },
-        {
-         "class": "QPushButton",
-         "text": "追加...",
-         "visible": false,
-         "enabled": true
-        },
-        {
-         "class": "QPushButton",
-         "text": "削除",
-         "visible": false,
-         "enabled": true
-        }
-       ]
-      },
-      {
-       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
        "visible": true,
        "enabled": true,
        "children": [
         {
-         "class": "QLabel",
-         "text": "書き出すサブプロットを選択してください:",
-         "visible": true,
-         "enabled": true
-        },
-        {
-         "class": "QListWidget",
+         "class": "_Body",
          "visible": true,
          "enabled": true,
          "children": [
           {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
+           "class": "QComboBox",
+           "items": [
+            "現在のプロジェクトの各サブプロットを個別に書き出す",
+            "複数のプロジェクトファイルをまとめて書き出す"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QStackedWidget",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QWidget",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QLabel",
+               "text": "書き出すプロジェクトファイル(.gra/.graphica)を追加してください:",
+               "visible": false,
+               "enabled": true
+              },
+              {
+               "class": "QListWidget",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QPushButton",
+               "text": "追加...",
+               "visible": false,
+               "enabled": true
+              },
+              {
+               "class": "QPushButton",
+               "text": "削除",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QWidget",
+             "visible": true,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QLabel",
+               "text": "書き出すサブプロットを選択してください:",
+               "visible": true,
+               "enabled": true
+              },
+              {
+               "class": "QListWidget",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QCheckBox",
+               "text": "表示中の範囲で書き出す",
+               "checked": true,
+               "visible": true,
+               "enabled": true,
+               "tooltip": "グラフの上でマウスで拡大・移動した範囲で書き出します。外すと、プロットのプロパティで決めた範囲(自動ならデータ全体)で書き出します。"
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "出力先フォルダ",
            "visible": true,
            "enabled": true
-          }
-         ]
-        },
-        {
-         "class": "QCheckBox",
-         "text": "表示中の範囲で書き出す",
-         "checked": true,
-         "visible": true,
-         "enabled": true,
-         "tooltip": "グラフの上でマウスで拡大・移動した範囲で書き出します。外すと、プロットのプロパティで決めた範囲(自動ならデータ全体)で書き出します。"
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "出力先フォルダ",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLineEdit",
-     "text": "",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QPushButton",
-     "text": "参照...",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "text": "ファイル名の接頭辞",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLineEdit",
-     "text": "export",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "text": "形式",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "PNG",
-      "PDF",
-      "SVG"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
+          },
           {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
+           "class": "QLineEdit",
+           "text": "",
+           "visible": true,
            "enabled": true
+          },
+          {
+           "class": "QPushButton",
+           "text": "参照...",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "text": "ファイル名の接頭辞",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLineEdit",
+           "text": "export",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "text": "形式",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "PNG",
+            "PDF",
+            "SVG"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "解像度(ラスター形式時)",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QSpinBox",
+           "value": "150 dpi",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "150 dpi",
+             "visible": true,
+             "enabled": true
+            }
+           ]
+          },
+          {
+           "class": "QCheckBox",
+           "text": "背景を透過",
+           "checked": true,
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QCheckBox",
+           "text": "文字をアウトライン化する(SVG)",
+           "checked": false,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "SVG出力時、目盛の数字やラベルの文字をパス(輪郭線)として出力します。PNG/PDF形式には影響しません。"
+          },
+          {
+           "class": "QCheckBox",
+           "text": "枠の外を切り落とす(SVG/PDF)",
+           "checked": false,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "SVG・PDF で、プロット枠の外にはみ出す線・点・塗りを削って書き出します(クリッピングマスクも使いません)。PowerPoint で「図形に変換」したときなどに、枠の外のデータが出てこなくなります。オフのときは枠の外のデータも残し、マスクで隠します。2D マップは削らずマスクで隠します。"
+          },
+          {
+           "class": "QCheckBox",
+           "text": "データを間引かずにエクスポート",
+           "checked": true,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)も、全データ点でエクスポートします(処理が遅くなる場合があります)。チェックを外すと、画面表示と同じく間引いて描きます。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。"
           }
          ]
         }
        ]
       }
      ]
-    },
-    {
-     "class": "QLabel",
-     "text": "解像度(ラスター形式時)",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QSpinBox",
-     "value": "150 dpi",
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "150 dpi",
-       "visible": true,
-       "enabled": true
-      }
-     ]
-    },
-    {
-     "class": "QCheckBox",
-     "text": "背景を透過",
-     "checked": true,
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QCheckBox",
-     "text": "文字をアウトライン化する(SVG)",
-     "checked": false,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "SVG出力時、目盛の数字やラベルの文字をパス(輪郭線)として出力します。PNG/PDF形式には影響しません。"
-    },
-    {
-     "class": "QCheckBox",
-     "text": "枠の外を切り落とす(SVG/PDF)",
-     "checked": false,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "SVG・PDF で、プロット枠の外にはみ出す線・点・塗りを削って書き出します(クリッピングマスクも使いません)。PowerPoint で「図形に変換」したときなどに、枠の外のデータが出てこなくなります。オフのときは枠の外のデータも残し、マスクで隠します。2D マップは削らずマスクで隠します。"
-    },
-    {
-     "class": "QCheckBox",
-     "text": "データを間引かずにエクスポート",
-     "checked": true,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "点数の多い Line(折れ線)データセットや 2D マップ(ヒートマップ/等高線)も、全データ点でエクスポートします(処理が遅くなる場合があります)。チェックを外すと、画面表示と同じく間引いて描きます。画像の解像度(dpi)とは別の設定です。Scatter/Line+Scatter のマーカーは、この設定に関わらず常に全点描きます。"
     },
     {
      "class": "QDialogButtonBox",
@@ -1463,99 +1486,8 @@
    "enabled": true,
    "children": [
     {
-     "class": "QLabel",
-     "text": "日付の順番",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "月/日/年",
-      "日/月/年"
-     ],
-     "current": 0,
-     "visible": false,
-     "enabled": true,
-     "tooltip": "「03/04/2025」のような日付の、月と日のどちらが先かを選びます",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "数値の書き方",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "文字のまま",
-      "1,234.5(コンマは桁区切り)",
-      "1.234,5(コンマは小数点)"
-     ],
-     "current": 0,
-     "visible": false,
-     "enabled": true,
-     "tooltip": "「1,234」や「0,50」のコンマが、桁区切りか小数点かを選びます",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "3行 × 3列 が見つかりました。プレビューを確認し、X軸・Y軸に使う列を選択してください。\n列名は、表の見出しをダブルクリックすると書き換えられます。",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "name": "import_alignment_note",
-     "text": "",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QTableWidget",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
      "enabled": true,
      "children": [
@@ -1563,108 +1495,222 @@
        "class": "QWidget",
        "name": "qt_scrollarea_viewport",
        "visible": true,
-       "enabled": true
-      },
-      {
-       "class": "QHeaderView",
-       "visible": true,
        "enabled": true,
        "children": [
         {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
+         "class": "_Body",
          "visible": true,
-         "enabled": true
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": true,
-       "enabled": true,
-       "tooltip": "ダブルクリックで列名を書き換えられます",
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": true,
-         "enabled": true
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "X軸の列",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "x",
-      "y",
-      "label"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
          "enabled": true,
          "children": [
           {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
+           "class": "QLabel",
+           "text": "日付の順番",
            "visible": false,
            "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "Y軸の列",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "x",
-      "y",
-      "label"
-     ],
-     "current": 1,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
+          },
           {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
+           "class": "QComboBox",
+           "items": [
+            "月/日/年",
+            "日/月/年"
+           ],
+           "current": 0,
+           "visible": false,
+           "enabled": true,
+           "tooltip": "「03/04/2025」のような日付の、月と日のどちらが先かを選びます",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "数値の書き方",
            "visible": false,
            "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "文字のまま",
+            "1,234.5(コンマは桁区切り)",
+            "1.234,5(コンマは小数点)"
+           ],
+           "current": 0,
+           "visible": false,
+           "enabled": true,
+           "tooltip": "「1,234」や「0,50」のコンマが、桁区切りか小数点かを選びます",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "3行 × 3列 が見つかりました。プレビューを確認し、X軸・Y軸に使う列を選択してください。\n列名は、表の見出しをダブルクリックすると書き換えられます。",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "name": "import_alignment_note",
+           "text": "",
+           "visible": false,
+           "enabled": true
+          },
+          {
+           "class": "QTableWidget",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QWidget",
+             "name": "qt_scrollarea_viewport",
+             "visible": true,
+             "enabled": true
+            },
+            {
+             "class": "QHeaderView",
+             "visible": true,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": true,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": true,
+             "enabled": true,
+             "tooltip": "ダブルクリックで列名を書き換えられます",
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": true,
+               "enabled": true
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "X軸の列",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "x",
+            "y",
+            "label"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "Y軸の列",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "x",
+            "y",
+            "label"
+           ],
+           "current": 1,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
           }
          ]
         }
@@ -2688,219 +2734,8 @@
    "enabled": true,
    "children": [
     {
-     "class": "QLabel",
-     "text": "フィットする関数の種類を選択してください:",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "線形 (y = ax + b)",
-      "2次多項式 (y = ax^2 + bx + c)",
-      "3次多項式 (y = ax^3 + bx^2 + cx + d)",
-      "指数関数 (y = a * exp(bx))",
-      "対数 (y = a * ln(x) + b)",
-      "べき乗 (y = a * x^b)",
-      "ガウシアン (y = a * exp(-(x-b)^2 / (2c^2)) + d)",
-      "ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)",
-      "擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
-      "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
-      "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)",
-      "ボルツマンシグモイド (y = a2 + (a1-a2) / (1 + exp((x-x0)/dx)))",
-      "シグモイド (y = a / (1 + exp(-b(x-c))))",
-      "ヒルの式 (y = vmax*x^n / (k^n + x^n))",
-      "擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
-      "カスタム数式..."
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "数式 (xとパラメータ名を使って入力、例: a*exp(-b*x)+c)",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QLineEdit",
-     "text": "",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "text": "",
-     "visible": false,
-     "enabled": true
-    },
-    {
-     "class": "QCheckBox",
-     "text": "Y誤差列を重みとして使用する(設定されている場合)",
-     "checked": false,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
-    },
-    {
-     "class": "QLabel",
-     "text": "Y誤差の使い方",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "誤差の大きさをそのまま使う",
-      "点どうしの比だけを使う"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": false,
-     "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": false,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": false,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": false
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "損失関数",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "通常の最小二乗(既定)",
-      "ロバスト(Soft L1)",
-      "ロバスト(Huber)"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。\n外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QCheckBox",
-     "text": "フィット範囲を指定する",
-     "checked": false,
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "text": "最小X",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "NumberField",
-     "value": "0",
-     "visible": true,
-     "enabled": false,
-     "children": [
-      {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "0",
-       "visible": true,
-       "enabled": false
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "最大X",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "NumberField",
-     "value": "10",
-     "visible": true,
-     "enabled": false,
-     "children": [
-      {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "10",
-       "visible": true,
-       "enabled": false
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "パラメータごとの初期値・固定・範囲拘束(収束しない場合に指定してください):",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "FitParamTable",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
      "enabled": true,
      "children": [
@@ -2911,186 +2746,420 @@
        "enabled": true,
        "children": [
         {
-         "class": "NumberField",
-         "value": "1",
+         "class": "_Body",
          "visible": true,
          "enabled": true,
          "children": [
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "1",
+           "class": "QLabel",
+           "text": "フィットする関数の種類を選択してください:",
            "visible": true,
            "enabled": true
-          }
-         ]
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": true,
-         "enabled": true
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": true,
-         "enabled": true
-        },
-        {
-         "class": "NumberField",
-         "value": "-1000000000000",
-         "visible": true,
-         "enabled": false,
-         "children": [
+          },
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "-1000000000000",
+           "class": "QComboBox",
+           "items": [
+            "線形 (y = ax + b)",
+            "2次多項式 (y = ax^2 + bx + c)",
+            "3次多項式 (y = ax^3 + bx^2 + cx + d)",
+            "指数関数 (y = a * exp(bx))",
+            "対数 (y = a * ln(x) + b)",
+            "べき乗 (y = a * x^b)",
+            "ガウシアン (y = a * exp(-(x-b)^2 / (2c^2)) + d)",
+            "ローレンツ関数 (y = a / (1 + ((x-b)/c)^2) + d)",
+            "擬似フォークト (y = a*(η/(1+4((x-b)/w)^2) + (1-η)*exp(-4ln2*((x-b)/w)^2)) + d)",
+            "フォークト関数 (y = a*Re[wofz((x-b+iγ)/(σ√2))] / (σ√(2π)) + d)",
+            "2成分指数関数 (y = a1*exp(b1*x) + a2*exp(b2*x) + c)",
+            "ボルツマンシグモイド (y = a2 + (a1-a2) / (1 + exp((x-x0)/dx)))",
+            "シグモイド (y = a / (1 + exp(-b(x-c))))",
+            "ヒルの式 (y = vmax*x^n / (k^n + x^n))",
+            "擬似フォークト関数・旧定義 (y = a*(η/(1+((x-b)/c)^2) + (1-η)*exp(-4ln2*((x-b)/c)^2)) + d)",
+            "カスタム数式..."
+           ],
+           "current": 0,
            "visible": true,
-           "enabled": false
-          }
-         ]
-        },
-        {
-         "class": "NumberField",
-         "value": "1000000000000",
-         "visible": true,
-         "enabled": false,
-         "children": [
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "1000000000000",
-           "visible": true,
-           "enabled": false
-          }
-         ]
-        },
-        {
-         "class": "NumberField",
-         "value": "1",
-         "visible": true,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "1",
-           "visible": true,
-           "enabled": true
-          }
-         ]
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": true,
-         "enabled": true
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": true,
-         "enabled": true
-        },
-        {
-         "class": "NumberField",
-         "value": "-1000000000000",
-         "visible": true,
-         "enabled": false,
-         "children": [
-          {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "-1000000000000",
-           "visible": true,
-           "enabled": false
-          }
-         ]
-        },
-        {
-         "class": "NumberField",
-         "value": "1000000000000",
-         "visible": true,
-         "enabled": false,
-         "children": [
-          {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "1000000000000",
-           "visible": true,
-           "enabled": false
-          }
-         ]
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": false,
-         "enabled": true
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": true,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": true,
-         "enabled": true
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "信頼帯/予測帯",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "表示しない",
-      "信頼帯 (95%)",
-      "予測帯 (95%)"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "信頼帯: 真の回帰曲線が収まると考えられる範囲(パラメータの不確かさのみ)。\n予測帯: 次に測定する新しい1点が収まると考えられる範囲\n(パラメータの不確かさに加え、観測ノイズの分散も加味するため信頼帯より広くなる)。",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
+           "class": "QLabel",
+           "text": "数式 (xとパラメータ名を使って入力、例: a*exp(-b*x)+c)",
            "visible": false,
            "enabled": true
+          },
+          {
+           "class": "QLineEdit",
+           "text": "",
+           "visible": false,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "text": "",
+           "visible": false,
+           "enabled": true
+          },
+          {
+           "class": "QCheckBox",
+           "text": "Y誤差列を重みとして使用する(設定されている場合)",
+           "checked": false,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+          },
+          {
+           "class": "QLabel",
+           "text": "Y誤差の使い方",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "誤差の大きさをそのまま使う",
+            "点どうしの比だけを使う"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": false,
+           "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": false,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": false
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "損失関数",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "通常の最小二乗(既定)",
+            "ロバスト(Soft L1)",
+            "ロバスト(Huber)"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "外れ値に引きずられにくい損失関数に切り替える(scipy.optimize.least_squares)。\nSoft L1/Huberはいずれも外れ値の寄与を線形二乗より抑える点で似ているが、\nHuberの方が正常値付近では通常の最小二乗に近い挙動になる。\n外れ値とみなす大きさは、残差のばらつきから決まる(結果に表示)。",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QCheckBox",
+           "text": "フィット範囲を指定する",
+           "checked": false,
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "text": "最小X",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "NumberField",
+           "value": "0",
+           "visible": true,
+           "enabled": false,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "0",
+             "visible": true,
+             "enabled": false
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "最大X",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "NumberField",
+           "value": "10",
+           "visible": true,
+           "enabled": false,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "10",
+             "visible": true,
+             "enabled": false
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "パラメータごとの初期値・固定・範囲拘束(収束しない場合に指定してください):",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "FitParamTable",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QWidget",
+             "name": "qt_scrollarea_viewport",
+             "visible": true,
+             "enabled": true,
+             "children": [
+              {
+               "class": "NumberField",
+               "value": "1",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "1",
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": true,
+               "enabled": true
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": true,
+               "enabled": true
+              },
+              {
+               "class": "NumberField",
+               "value": "-1000000000000",
+               "visible": true,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "-1000000000000",
+                 "visible": true,
+                 "enabled": false
+                }
+               ]
+              },
+              {
+               "class": "NumberField",
+               "value": "1000000000000",
+               "visible": true,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "1000000000000",
+                 "visible": true,
+                 "enabled": false
+                }
+               ]
+              },
+              {
+               "class": "NumberField",
+               "value": "1",
+               "visible": true,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "1",
+                 "visible": true,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": true,
+               "enabled": true
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": true,
+               "enabled": true
+              },
+              {
+               "class": "NumberField",
+               "value": "-1000000000000",
+               "visible": true,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "-1000000000000",
+                 "visible": true,
+                 "enabled": false
+                }
+               ]
+              },
+              {
+               "class": "NumberField",
+               "value": "1000000000000",
+               "visible": true,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "1000000000000",
+                 "visible": true,
+                 "enabled": false
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": true,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": true,
+               "enabled": true
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "信頼帯/予測帯",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "表示しない",
+            "信頼帯 (95%)",
+            "予測帯 (95%)"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "信頼帯: 真の回帰曲線が収まると考えられる範囲(パラメータの不確かさのみ)。\n予測帯: 次に測定する新しい1点が収まると考えられる範囲\n(パラメータの不確かさに加え、観測ノイズの分散も加味するため信頼帯より広くなる)。",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
           }
          ]
         }
@@ -3922,93 +3991,8 @@
    "enabled": true,
    "children": [
     {
-     "class": "QLabel",
-     "text": "成分タイプ(全ピーク共通)",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "ガウシアン",
-      "ローレンツ",
-      "擬似フォークト",
-      "フォークト",
-      "擬似フォークト(旧定義)"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "ベースライン",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "なし",
-      "定数",
-      "1次"
-     ],
-     "current": 1,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": true,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": true
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "各ピークの初期値(中心X・高さ・おおよその幅[FWHM]):",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QTableWidget",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
      "enabled": true,
      "children": [
@@ -4016,265 +4000,373 @@
        "class": "QWidget",
        "name": "qt_scrollarea_viewport",
        "visible": true,
-       "enabled": true
-      },
-      {
-       "class": "QHeaderView",
-       "visible": false,
        "enabled": true,
        "children": [
         {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": false,
-         "enabled": true
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": true,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
+         "class": "_Body",
          "visible": true,
-         "enabled": true
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QPushButton",
-     "text": "行を追加",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QPushButton",
-     "text": "選択行を削除",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QPushButton",
-     "text": "ピーク検出から自動配置...",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QCheckBox",
-     "text": "Y誤差列を重みとして使用する(設定されている場合)",
-     "checked": false,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
-    },
-    {
-     "class": "QLabel",
-     "text": "Y誤差の使い方",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "誤差の大きさをそのまま使う",
-      "点どうしの比だけを使う"
-     ],
-     "current": 0,
-     "visible": true,
-     "enabled": false,
-     "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
-       "enabled": false,
-       "children": [
-        {
-         "class": "QListView",
-         "visible": false,
-         "enabled": false,
-         "children": [
-          {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
-           "enabled": false
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "class": "QCheckBox",
-     "text": "フィット範囲を指定する",
-     "checked": false,
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "text": "最小X",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "NumberField",
-     "value": "0",
-     "visible": true,
-     "enabled": false,
-     "children": [
-      {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "0",
-       "visible": true,
-       "enabled": false
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "最大X",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "NumberField",
-     "value": "4",
-     "visible": true,
-     "enabled": false,
-     "children": [
-      {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "4",
-       "visible": true,
-       "enabled": false
-      }
-     ]
-    },
-    {
-     "class": "QCheckBox",
-     "text": "係数ごとに、初期値・固定・範囲を指定する",
-     "checked": false,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "名前の数字はピークの番号(表の上から)。a: 高さ(フォークトは面積)、b: 中心、c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。"
-    },
-    {
-     "class": "FitParamTable",
-     "visible": false,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QWidget",
-       "name": "qt_scrollarea_viewport",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "NumberField",
-         "value": "0",
-         "visible": false,
          "enabled": true,
          "children": [
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "0",
-           "visible": false,
+           "class": "QLabel",
+           "text": "成分タイプ(全ピーク共通)",
+           "visible": true,
            "enabled": true
-          }
-         ]
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": false,
-         "enabled": true
-        },
-        {
-         "class": "QCheckBox",
-         "text": "",
-         "checked": false,
-         "visible": false,
-         "enabled": true
-        },
-        {
-         "class": "NumberField",
-         "value": "-1000000000000",
-         "visible": false,
-         "enabled": false,
-         "children": [
+          },
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "-1000000000000",
-           "visible": false,
-           "enabled": false
-          }
-         ]
-        },
-        {
-         "class": "NumberField",
-         "value": "1000000000000",
-         "visible": false,
-         "enabled": false,
-         "children": [
+           "class": "QComboBox",
+           "items": [
+            "ガウシアン",
+            "ローレンツ",
+            "擬似フォークト",
+            "フォークト",
+            "擬似フォークト(旧定義)"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
           {
-           "class": "QLineEdit",
-           "name": "qt_spinbox_lineedit",
-           "text": "1000000000000",
+           "class": "QLabel",
+           "text": "ベースライン",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "なし",
+            "定数",
+            "1次"
+           ],
+           "current": 1,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "各ピークの初期値(中心X・高さ・おおよその幅[FWHM]):",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QTableWidget",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QWidget",
+             "name": "qt_scrollarea_viewport",
+             "visible": true,
+             "enabled": true
+            },
+            {
+             "class": "QHeaderView",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": true,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": true,
+               "enabled": true
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QPushButton",
+           "text": "行を追加",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QPushButton",
+           "text": "選択行を削除",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QPushButton",
+           "text": "ピーク検出から自動配置...",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QCheckBox",
+           "text": "Y誤差列を重みとして使用する(設定されている場合)",
+           "checked": false,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "誤差が大きい点ほどフィットへの影響を小さくする(scipy.optimize.curve_fitのsigma)。\n対象データセットにY誤差列が設定されていない場合はチェックしても効果がありません。"
+          },
+          {
+           "class": "QLabel",
+           "text": "Y誤差の使い方",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "誤差の大きさをそのまま使う",
+            "点どうしの比だけを使う"
+           ],
+           "current": 0,
+           "visible": true,
+           "enabled": false,
+           "tooltip": "そのまま使う: 測定の標準偏差など、大きさが分かっている誤差のとき。係数の誤差は、Y誤差の大きさから決まります。\n比だけを使う: 誤差の大きさが確かでないとき。係数の誤差は、残差のばらつきから決めます。\n係数の値は、どちらでも同じです。",
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": false,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": false
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QCheckBox",
+           "text": "フィット範囲を指定する",
+           "checked": false,
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "text": "最小X",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "NumberField",
+           "value": "0",
+           "visible": true,
+           "enabled": false,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "0",
+             "visible": true,
+             "enabled": false
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "最大X",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "NumberField",
+           "value": "4",
+           "visible": true,
+           "enabled": false,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "4",
+             "visible": true,
+             "enabled": false
+            }
+           ]
+          },
+          {
+           "class": "QCheckBox",
+           "text": "係数ごとに、初期値・固定・範囲を指定する",
+           "checked": false,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "名前の数字はピークの番号(表の上から)。a: 高さ(フォークトは面積)、b: 中心、c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。"
+          },
+          {
+           "class": "FitParamTable",
            "visible": false,
-           "enabled": false
+           "enabled": true,
+           "children": [
+            {
+             "class": "QWidget",
+             "name": "qt_scrollarea_viewport",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "NumberField",
+               "value": "0",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "0",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": false,
+               "enabled": true
+              },
+              {
+               "class": "QCheckBox",
+               "text": "",
+               "checked": false,
+               "visible": false,
+               "enabled": true
+              },
+              {
+               "class": "NumberField",
+               "value": "-1000000000000",
+               "visible": false,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "-1000000000000",
+                 "visible": false,
+                 "enabled": false
+                }
+               ]
+              },
+              {
+               "class": "NumberField",
+               "value": "1000000000000",
+               "visible": false,
+               "enabled": false,
+               "children": [
+                {
+                 "class": "QLineEdit",
+                 "name": "qt_spinbox_lineedit",
+                 "text": "1000000000000",
+                 "visible": false,
+                 "enabled": false
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            },
+            {
+             "class": "QHeaderView",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QWidget",
+               "name": "qt_scrollarea_viewport",
+               "visible": false,
+               "enabled": true
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QCheckBox",
+           "text": "成分ごとの曲線も追加する",
+           "checked": true,
+           "visible": true,
+           "enabled": true,
+           "tooltip": "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。"
           }
          ]
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": false,
-         "enabled": true
-        }
-       ]
-      },
-      {
-       "class": "QHeaderView",
-       "visible": false,
-       "enabled": true,
-       "children": [
-        {
-         "class": "QWidget",
-         "name": "qt_scrollarea_viewport",
-         "visible": false,
-         "enabled": true
         }
        ]
       }
      ]
-    },
-    {
-     "class": "QCheckBox",
-     "text": "成分ごとの曲線も追加する",
-     "checked": true,
-     "visible": true,
-     "enabled": true,
-     "tooltip": "合計の曲線のほかに、ピークごとの曲線(ベースラインを足したもの)とベースラインを追加します。"
     },
     {
      "class": "QDialogButtonBox",
@@ -4960,56 +5052,92 @@
    "enabled": true,
    "children": [
     {
-     "class": "QLabel",
-     "text": "回数",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QSpinBox",
-     "value": "3",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
      "enabled": true,
      "children": [
       {
-       "class": "QLineEdit",
-       "name": "qt_spinbox_lineedit",
-       "text": "3",
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
        "visible": true,
-       "enabled": true
-      }
-     ]
-    },
-    {
-     "class": "QLabel",
-     "text": "k",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QComboBox",
-     "items": [
-      "a",
-      "b"
-     ],
-     "current": 1,
-     "visible": true,
-     "enabled": true,
-     "children": [
-      {
-       "class": "QFrame",
-       "visible": false,
        "enabled": true,
        "children": [
         {
-         "class": "QListView",
-         "visible": false,
+         "class": "_Body",
+         "visible": true,
          "enabled": true,
          "children": [
           {
-           "class": "QWidget",
-           "name": "qt_scrollarea_viewport",
-           "visible": false,
+           "class": "QLabel",
+           "text": "回数",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QSpinBox",
+           "value": "3",
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QLineEdit",
+             "name": "qt_spinbox_lineedit",
+             "text": "3",
+             "visible": true,
+             "enabled": true
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "k",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QComboBox",
+           "items": [
+            "a",
+            "b"
+           ],
+           "current": 1,
+           "visible": true,
+           "enabled": true,
+           "children": [
+            {
+             "class": "QFrame",
+             "visible": false,
+             "enabled": true,
+             "children": [
+              {
+               "class": "QListView",
+               "visible": false,
+               "enabled": true,
+               "children": [
+                {
+                 "class": "QWidget",
+                 "name": "qt_scrollarea_viewport",
+                 "visible": false,
+                 "enabled": true
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "class": "QLabel",
+           "text": "有効",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QCheckBox",
+           "text": "",
+           "checked": true,
+           "visible": true,
            "enabled": true
           }
          ]
@@ -5017,19 +5145,6 @@
        ]
       }
      ]
-    },
-    {
-     "class": "QLabel",
-     "text": "有効",
-     "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QCheckBox",
-     "text": "",
-     "checked": true,
-     "visible": true,
-     "enabled": true
     },
     {
      "class": "QDialogButtonBox",
@@ -5208,8 +5323,8 @@
          ]
         },
         {
-         "class": "_ScrollPage",
-         "name": "preferences_page",
+         "class": "ScrollPage",
+         "name": "dialog_page",
          "visible": true,
          "enabled": true,
          "children": [
@@ -6368,18 +6483,41 @@
    "enabled": true,
    "children": [
     {
-     "class": "QLabel",
-     "name": "notice_title",
-     "text": "見本のお知らせ",
+     "class": "ScrollPage",
+     "name": "dialog_page",
      "visible": true,
-     "enabled": true
-    },
-    {
-     "class": "QLabel",
-     "name": "notice_text",
-     "text": "1行目\n2行目",
-     "visible": true,
-     "enabled": true
+     "enabled": true,
+     "children": [
+      {
+       "class": "QWidget",
+       "name": "qt_scrollarea_viewport",
+       "visible": true,
+       "enabled": true,
+       "children": [
+        {
+         "class": "_Body",
+         "visible": true,
+         "enabled": true,
+         "children": [
+          {
+           "class": "QLabel",
+           "name": "notice_title",
+           "text": "見本のお知らせ",
+           "visible": true,
+           "enabled": true
+          },
+          {
+           "class": "QLabel",
+           "name": "notice_text",
+           "text": "1行目\n2行目",
+           "visible": true,
+           "enabled": true
+          }
+         ]
+        }
+       ]
+      }
+     ]
     },
     {
      "class": "QDialogButtonBox",

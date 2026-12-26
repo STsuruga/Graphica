@@ -33,6 +33,7 @@ from graphica.core.atomic_write import write_csv_atomically
 from graphica.gui.theme import apply_form_spacing
 from graphica.gui.widgets.fit_param_table import FitParamTable
 from graphica.gui.widgets.number_field import NumberField
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class _FitConditionRows:
         return (self.range_min_spinbox.value(), self.range_max_spinbox.value())
 
 
-class FitDialog(_FitConditionRows, QDialog):
+class FitDialog(_FitConditionRows, ScreenFitDialog):
     """フィットのモデルと条件を選ぶ。"""
     
     def __init__(self, parent=None, x_min=None, x_max=None):
@@ -102,7 +103,7 @@ class FitDialog(_FitConditionRows, QDialog):
         super().__init__(parent)
         self.setWindowTitle("曲線フィット")
 
-        layout = QVBoxLayout(self)
+        layout = self.add_scroll_body()
 
         layout.addWidget(QLabel("フィットする関数の種類を選択してください:"))
         
@@ -150,6 +151,7 @@ class FitDialog(_FitConditionRows, QDialog):
         layout.addWidget(QLabel("パラメータごとの初期値・固定・範囲拘束(収束しない場合に指定してください):"))
         self.param_table = FitParamTable()
         layout.addWidget(self.param_table)
+        self.keep_readable(self.param_table, 130)
 
         self.fit_type_combo.currentTextChanged.connect(self._rebuild_param_table)
         # 入力途中でもパラメータの数が変わるので、1文字ごとに作り直す(解釈できなければ0行になるだけ)
@@ -170,7 +172,7 @@ class FitDialog(_FitConditionRows, QDialog):
                                     QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.layout().addWidget(button_box)
 
         self._rebuild_param_table()
 
@@ -252,7 +254,7 @@ class FitDialog(_FitConditionRows, QDialog):
         return None, None, False, None, {}, {}, {}, None, 'linear'
 
 
-class MultiPeakFitDialog(_FitConditionRows, QDialog):
+class MultiPeakFitDialog(_FitConditionRows, ScreenFitDialog):
     """多峰分離の設定。各ピークの初期値の行は、手で、ピーク検出から、またはキャンバスのクリックで入れる。"""
 
     COMPONENT_TYPES = [
@@ -275,7 +277,7 @@ class MultiPeakFitDialog(_FitConditionRows, QDialog):
         self._x_data = x_data
         self._y_data = y_data
 
-        layout = QVBoxLayout(self)
+        layout = self.add_scroll_body()
 
         form = QFormLayout()
         self.component_combo = QComboBox()
@@ -353,7 +355,7 @@ class MultiPeakFitDialog(_FitConditionRows, QDialog):
                                        QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self._on_accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.layout().addWidget(button_box)
 
     def _numeric_points(self):
         """数として読めて、両方そろった点(X の順)。降順や、並びがばらばらのデータでも幅を正しく測るため。"""
@@ -454,7 +456,7 @@ class MultiPeakFitDialog(_FitConditionRows, QDialog):
         return None, None, None, {}
 
 
-class PeakSettingsDialog(QDialog):
+class PeakSettingsDialog(ScreenFitDialog):
     """ピーク/谷検出(scipy.signal.find_peaks)の height・distance・prominence を入力する。"""
 
     # height の最小値を「なし」(高さで絞らない)として表示する。
@@ -539,7 +541,7 @@ class PeakSettingsDialog(QDialog):
         return None
 
 
-class ResultDialog(QDialog):
+class ResultDialog(ScreenFitDialog):
     """結果の文章をスクロールできる欄で見せる(ピークが多いと QMessageBox は画面からはみ出す)。"""
 
     def __init__(self, title, text, parent=None, csv_data=None, residual_x=None, residual_y=None):
@@ -630,7 +632,7 @@ class ResultDialog(QDialog):
             notify.warning(self, "保存エラー", f"CSV保存中にエラーが発生しました:\n{e}")
 
 
-class BaselineCorrectionDialog(QDialog):
+class BaselineCorrectionDialog(ScreenFitDialog):
     METHOD_ALS = "ALS(Asymmetric Least Squares)"
     METHOD_POLYNOMIAL = "多項式(反復フィット)"
     METHOD_RUBBERBAND = "ラバーバンド(下側凸包)"
@@ -772,7 +774,7 @@ class BaselineCorrectionDialog(QDialog):
         return method, params, self.output_name_edit.text().strip(), self.add_baseline_checkbox.isChecked()
 
 
-class SavGolDialog(QDialog):
+class SavGolDialog(ScreenFitDialog):
     MODE_SMOOTH = "平滑化"
     MODE_DERIV1 = "1次微分"
     MODE_DERIV2 = "2次微分"
@@ -840,7 +842,7 @@ class SavGolDialog(QDialog):
         )
 
 
-class IntervalIntegralDialog(QDialog):
+class IntervalIntegralDialog(ScreenFitDialog):
     """区間積分の設定。X の範囲はデータの範囲を初期値にする(そのまま OK で全体を積分)。"""
 
     METHOD_TRAPEZOID = "台形則(Trapezoidal)"
@@ -908,7 +910,7 @@ class IntervalIntegralDialog(QDialog):
         return method, x_range, self.subtract_baseline_checkbox.isChecked()
 
 
-class CumulativeIntegralDialog(QDialog):
+class CumulativeIntegralDialog(ScreenFitDialog):
     METHOD_TRAPEZOID = "台形則(Trapezoidal)"
     METHOD_SIMPSON = "Simpson則"
     METHODS = [METHOD_TRAPEZOID, METHOD_SIMPSON]
@@ -953,7 +955,7 @@ class CumulativeIntegralDialog(QDialog):
         return method, self.output_name_edit.text().strip()
 
 
-class NormalizeDatasetDialog(QDialog):
+class NormalizeDatasetDialog(ScreenFitDialog):
     """最大値か、指定した X での値を 1.0 にする。"""
 
     MODE_MAX = "最大値基準"
@@ -1010,7 +1012,7 @@ class NormalizeDatasetDialog(QDialog):
         return mode, reference_x, self.output_name_edit.text().strip()
 
 
-class ResampleDatasetDialog(QDialog):
+class ResampleDatasetDialog(ScreenFitDialog):
     """ほかのデータセットの X か等間隔のグリッドに補間する。"""
 
     SOURCE_DATASET = "他のデータセットのX格子"
@@ -1129,7 +1131,7 @@ class ResampleDatasetDialog(QDialog):
         )
 
 
-class OutlierDetectionDialog(QDialog):
+class OutlierDetectionDialog(ScreenFitDialog):
     """外れ値の検出の設定。マスクに適用するかは別のチェック(既定はオフ、結果を見てから決められる)。"""
 
     METHOD_ZSCORE = "Z-score"
@@ -1196,7 +1198,7 @@ class OutlierDetectionDialog(QDialog):
         return method, value, self.apply_mask_checkbox.isChecked()
 
 
-class HistogramKDEDialog(QDialog):
+class HistogramKDEDialog(ScreenFitDialog):
     """ヒストグラムか KDE。対象の列は Y に限らない(分布を見たいのは Y とは限らない)。"""
 
     MODE_HISTOGRAM = "ヒストグラム"
@@ -1290,7 +1292,7 @@ class HistogramKDEDialog(QDialog):
         return settings
 
 
-class DatasetArithmeticDialog(QDialog):
+class DatasetArithmeticDialog(ScreenFitDialog):
     """A と B の演算。X が揃わないので、呼び出し側が B を A の X に補間してから計算する。"""
 
     OPERATIONS = ["A - B", "B - A", "A + B", "A × B", "A ÷ B", "B ÷ A"]
@@ -1333,7 +1335,7 @@ class DatasetArithmeticDialog(QDialog):
         return self.operation_combo.currentText(), self.output_name_edit.text().strip()
 
 
-class XAxisAlignmentDialog(QDialog):
+class XAxisAlignmentDialog(ScreenFitDialog):
     """B(動かす側)を A に重ねる。シフト量は自動で求めるので、出力名だけ尋ねる。"""
 
     def __init__(self, name_a, name_b, parent=None):

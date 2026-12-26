@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
@@ -27,9 +26,10 @@ from graphica.gui import dialog_dirs
 from graphica.gui.theme import apply_form_spacing
 from graphica.core.cvd_simulation import CVD_TYPE_LABELS
 from graphica.gui.cvd_preview import simulate_qimage
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 
 
-class BatchExportDialog(QDialog):
+class BatchExportDialog(ScreenFitDialog):
     """サブプロットごと、または複数のプロジェクトファイルをまとめて書き出す設定。書き出しは呼び出し側。"""
 
     def __init__(self, subplot_count, parent=None, extra_formats=None):
@@ -38,7 +38,7 @@ class BatchExportDialog(QDialog):
         self.setWindowTitle("バッチエクスポート")
         self.resize(480, 480)
 
-        layout = QVBoxLayout(self)
+        layout = self.add_scroll_body()
 
         self.mode_combo = QComboBox()
         self.mode_combo.addItems([
@@ -61,6 +61,7 @@ class BatchExportDialog(QDialog):
             item.setCheckState(Qt.CheckState.Checked)
             self.subplot_list.addItem(item)
         subplot_page_layout.addWidget(self.subplot_list)
+        self.keep_readable(self.subplot_list, 110)
         self.visible_range_checkbox = QCheckBox(tr("表示中の範囲で書き出す"))
         self.visible_range_checkbox.setChecked(True)
         self.visible_range_checkbox.setToolTip(tr("グラフの上でマウスで拡大・移動した範囲で書き出します。外すと、プロットのプロパティで決めた範囲(自動ならデータ全体)で書き出します。"))
@@ -72,6 +73,7 @@ class BatchExportDialog(QDialog):
         files_page_layout.addWidget(QLabel("書き出すプロジェクトファイル(.gra/.graphica)を追加してください:"))
         self.project_files_list = QListWidget()
         files_page_layout.addWidget(self.project_files_list)
+        self.keep_readable(self.project_files_list, 110)
         files_button_row = QHBoxLayout()
         add_files_button = QPushButton("追加...")
         add_files_button.clicked.connect(self._on_add_project_files)
@@ -141,7 +143,7 @@ class BatchExportDialog(QDialog):
         button_box.button(QDialogButtonBox.StandardButton.Ok).setText("実行")
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.layout().addWidget(button_box)
 
         apply_form_spacing(self)
 
@@ -188,7 +190,7 @@ class BatchExportDialog(QDialog):
         }
 
 
-class CaptionGeneratorDialog(QDialog):
+class CaptionGeneratorDialog(ScreenFitDialog):
     """論文用の LaTeX の \\includegraphics 一式と Word 用のキャプションを作ってコピーする。画像ファイル名は自由入力。"""
 
     WIDTH_OPTIONS = [r'\linewidth', r'0.8\linewidth', r'0.5\linewidth', r'\textwidth']
@@ -271,7 +273,7 @@ class CaptionGeneratorDialog(QDialog):
         QApplication.clipboard().setText(self.caption_edit.text())
 
 
-class CVDSimulationDialog(QDialog):
+class CVDSimulationDialog(ScreenFitDialog):
     """色覚シミュレーションのプレビュー。呼び出し側が1回撮った画像を、モードごとに変換して見せる(グラフは描き直さない)。"""
 
     MODE_NORMAL = "通常(変換なし)"

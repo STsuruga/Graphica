@@ -4,7 +4,6 @@ import re
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
     QFormLayout,
@@ -30,6 +29,7 @@ from graphica.gui.color_history import ask_color, get_color_with_history
 from graphica.gui.theme import apply_form_spacing
 from graphica.gui.mathtext_preview import FitWidthPixmapLabel
 from graphica.gui.widgets.number_field import NumberField
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 from graphica.core.i18n import tr
 from graphica.core.color_palettes import BUILTIN_PALETTES, DEFAULT_PALETTE_NAME, default_color_cycle
 from graphica.core.named_colors import (
@@ -44,7 +44,7 @@ from graphica.core.named_colors import (
 from graphica.core.page_margins import PageMarginError, remove_preset, rename_preset
 
 
-class LabelEditDialog(QDialog):
+class LabelEditDialog(ScreenFitDialog):
     """タイトルと軸ラベルの編集。装飾ボタンは選択範囲を mathtext で包み、記号はカーソル位置に入れる。"""
 
     def __init__(self, initial_text, window_title, symbol_palette, parent=None):
@@ -255,7 +255,7 @@ class LabelEditDialog(QDialog):
         return self.text_edit.text()
 
 
-class ColorPaletteDialog(QDialog):
+class ColorPaletteDialog(ScreenFitDialog):
     """「自動配色」のパレットを作り、選ぶ。「Matplotlib既定」と組み込みのパレットは読み取り専用。"""
 
     DEFAULT_PALETTE_NAME = DEFAULT_PALETTE_NAME
@@ -445,7 +445,7 @@ def _named_color_icon(color_name, size=16):
     return _color_icon(color_name, size=size)
 
 
-class NamedColorManagerDialog(QDialog):
+class NamedColorManagerDialog(ScreenFitDialog):
     """名前を付けて登録した色(core/named_colors.py)の管理。配色パレット(色の並び)とは別物。
 
     登録簿を育てる操作で、プロットの見た目は変えないので、OK を待たずにその場で保存する。
@@ -595,7 +595,7 @@ class NamedColorManagerDialog(QDialog):
         self._commit(entries, new_index)
 
 
-class PageMarginManagerDialog(QDialog):
+class PageMarginManagerDialog(ScreenFitDialog):
     """「用紙に置いて確認」の窓で登録した余白(core/page_margins.py)の、名前の変更と削除。その場で保存する。"""
 
     def __init__(self, presets, save, parent=None):
@@ -659,7 +659,7 @@ class PageMarginManagerDialog(QDialog):
         self._commit(remove_preset(self.presets, row), row)
 
 
-class NamedColorPickerDialog(QDialog):
+class NamedColorPickerDialog(ScreenFitDialog):
     """登録した色を名前で絞り込んで選ぶ(色欄のポップアップは先頭 POPUP_LIMIT 件しか並べない)。編集はしない。"""
 
     def __init__(self, settings, parent=None, title=None):
@@ -715,7 +715,7 @@ class NamedColorPickerDialog(QDialog):
         return self._selected
 
 
-class LegendOrderDialog(QDialog):
+class LegendOrderDialog(ScreenFitDialog):
     """凡例の並びを、描画順とは別にドラッグで決める。"""
 
     def __init__(self, labels, parent=None):
@@ -778,7 +778,7 @@ class _AnnotationColorButton(QPushButton):
             self.set_color(color.name())
 
 
-class TextAnnotationDialog(QDialog):
+class TextAnnotationDialog(ScreenFitDialog):
     """文字の注釈の文字と色。"""
 
     def __init__(self, parent=None, settings=None):
@@ -811,7 +811,7 @@ class TextAnnotationDialog(QDialog):
         return self.color_button.color()
 
 
-class ArrowAnnotationDialog(QDialog):
+class ArrowAnnotationDialog(ScreenFitDialog):
     """矢印の注釈のラベル、形('single' / 'double' / 'bracket')、曲がり具合。"""
 
     STYLE_SINGLE = "通常(片矢印)"
@@ -867,7 +867,7 @@ class ArrowAnnotationDialog(QDialog):
         return self.color_button.color()
 
 
-class InsetDialog(QDialog):
+class InsetDialog(ScreenFitDialog):
     """拡大図の位置(角と大きさ)と、拡大する X の範囲。"""
 
     CORNERS = ["右上", "左上", "右下", "左下"]
