@@ -27,6 +27,7 @@ from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
 from graphica.gui.theme import apply_form_spacing, current_tokens
 from graphica.gui.widget_translation import translate_widget_texts
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 from graphica.gui.workers import NO_HEADER_ROW, convert_column_type, take_detected_header_row
 
 logger = logging.getLogger(__name__)
@@ -77,7 +78,7 @@ class _ColumnNameEditor(QLineEdit):
             self.finished.emit(True)
 
 
-class ColumnPreviewDialog(QDialog):
+class ColumnPreviewDialog(ScreenFitDialog):
     """読み込む前に内容を見せて X/Y の列を選ばせる(列の多いファイルで意図しない列が選ばれないように)。
 
     Excel はシートとヘッダー行、CSV は文字コード・区切り文字・ヘッダー行・固定長を変えられ、変えるたびにファイルから読み直す。
@@ -162,7 +163,7 @@ class ColumnPreviewDialog(QDialog):
                 logger.warning("CSVの区切り文字自動判定に失敗しました: %s", e)
                 self._detected_delimiter = ','
 
-        layout = QVBoxLayout(self)
+        layout = self.add_scroll_body()
 
         if self.is_excel:
             excel_form = QFormLayout()
@@ -313,6 +314,7 @@ class ColumnPreviewDialog(QDialog):
         header.sectionDoubleClicked.connect(self._start_editing_column_name)
         self.table.horizontalScrollBar().valueChanged.connect(lambda _value: self._finish_editing_column_name(True))
         layout.addWidget(self.table)
+        self.keep_readable(self.table, 150)
 
         form = QFormLayout()
         self.x_col_combo = QComboBox()
@@ -327,7 +329,7 @@ class ColumnPreviewDialog(QDialog):
                                     QDialogButtonBox.StandardButton.Cancel)
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
-        layout.addWidget(button_box)
+        self.layout().addWidget(button_box)
 
         apply_form_spacing(self)
         translate_widget_texts(self)
@@ -816,7 +818,7 @@ class ColumnPreviewDialog(QDialog):
         return settings or None
 
 
-class ColumnTypeDialog(QDialog):
+class ColumnTypeDialog(ScreenFitDialog):
     """自動判定した列の型を見せ、「数値」「文字列」「日付」に直せるようにする(日付が数値として読まれることがある)。"""
 
     OVERRIDE_CHOICES = ["自動 (変換しない)", "数値", "文字列", "日付"]
@@ -873,7 +875,7 @@ class ColumnTypeDialog(QDialog):
         return overrides
 
 
-class ExcelMultiSheetDialog(QDialog):
+class ExcelMultiSheetDialog(ScreenFitDialog):
     """取り込むシートを選ぶ。複数選ぶとシートごとに別のデータセットになる。"""
 
     def __init__(self, sheet_names, parent=None):
@@ -914,7 +916,7 @@ class ExcelMultiSheetDialog(QDialog):
         return result
 
 
-class FolderImportDialog(QDialog):
+class FolderImportDialog(ScreenFitDialog):
     """フォルダ一括取り込みの対象の一覧と、ファイル名から条件を取り出す正規表現。読み込みはドラッグ&ドロップと同じ待ち行列。"""
 
     def __init__(self, folder_path, file_names, parent=None):
@@ -984,7 +986,7 @@ class FolderImportDialog(QDialog):
         return pattern if pattern else None
 
 
-class NewDatasetDialog(QDialog):
+class NewDatasetDialog(ScreenFitDialog):
     """名前・列名・行数だけで空のデータセットを作る(作った後はデータエディタで打ち込む)。"""
 
     def __init__(self, parent=None):

@@ -2,7 +2,6 @@
 
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
     QDialogButtonBox,
     QFormLayout,
     QGroupBox,
@@ -21,9 +20,10 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from graphica.core.safe_eval import column_reference
 from graphica.gui.theme import apply_form_spacing
+from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 
 
-class ColumnCalculatorDialog(QDialog):
+class ColumnCalculatorDialog(ScreenFitDialog):
     """列の計算の出力先の列と式(式は safe_eval_column_formula で評価する)。"""
     
     def __init__(self, column_names, parent=None):
@@ -134,7 +134,7 @@ class ColumnCalculatorDialog(QDialog):
         return output_column_name, formula_string
 
 
-class CalcHelpDialog(QDialog):
+class CalcHelpDialog(ScreenFitDialog):
     """列の計算で使える書き方のリファレンス。"""
     
     def __init__(self, parent=None):
@@ -225,7 +225,7 @@ class CalcHelpDialog(QDialog):
         )
 
 
-class ColumnStringOpsDialog(QDialog):
+class ColumnStringOpsDialog(ScreenFitDialog):
     """列の分割・結合・数値の抽出の設定。処理は呼び出し側(DataEditorDialog)が行う。"""
 
     MODE_SPLIT = "列の分割"
@@ -336,7 +336,7 @@ class ColumnStringOpsDialog(QDialog):
         )
 
 
-class FindReplaceDialog(QDialog):
+class FindReplaceDialog(ScreenFitDialog):
     """検索と置換。入力欄とボタンだけで、処理は DataEditorDialog が持つ。表を見ながら使うので非モーダル。"""
 
     def __init__(self, column_names, parent=None):
@@ -390,7 +390,7 @@ class FindReplaceDialog(QDialog):
         self.status_label.setText(text)
 
 
-class RowFilterDialog(QDialog):
+class RowFilterDialog(ScreenFitDialog):
     """条件式(例: "y > 0.5")を満たさない行をマスクする。式は列の計算と同じ規則。"""
 
     def __init__(self, column_names, parent=None):
@@ -431,7 +431,7 @@ class RowFilterDialog(QDialog):
         return self.formula_edit.text().strip()
 
 
-class ColumnVisibilityDialog(QDialog):
+class ColumnVisibilityDialog(ScreenFitDialog):
     """チェックを外した列を表で隠す(表示だけで dataset.df は変えない)。"""
 
     def __init__(self, column_names, hidden_columns, parent=None):
@@ -467,7 +467,7 @@ class ColumnVisibilityDialog(QDialog):
         return hidden
 
 
-class DuplicateXDialog(QDialog):
+class DuplicateXDialog(ScreenFitDialog):
     """同じ X の行を、平均した新しいデータセットにするか、先頭以外をマスクする。"""
 
     MODE_AVERAGE = "平均化(新しいデータセットを作成)"
@@ -522,7 +522,7 @@ class DuplicateXDialog(QDialog):
         return mode, self.output_name_edit.text().strip()
 
 
-class ReplicateErrorDialog(QDialog):
+class ReplicateErrorDialog(ScreenFitDialog):
     """反復測定の列を選び、行ごとの平均と誤差(SD / SEM / 95%CI)の列を作る。"""
 
     def __init__(self, column_names, parent=None):
