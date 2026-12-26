@@ -121,9 +121,14 @@ class DatasetPage(QWidget):
         # 余った高さは一覧に回す(カードや見出しは中身の高さのまま)
         tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         tree_row.addWidget(tree)
+        self._tree_row = tree_row
         layout.addLayout(tree_row, 1)
 
         # 選んでいるデータセットの統計
+        self.stats_box = QWidget()
+        stats_layout = QVBoxLayout(self.stats_box)
+        stats_layout.setContentsMargins(0, 0, 0, 0)
+        stats_layout.setSpacing(0)
         stats_head = QHBoxLayout()
         stats_head.setContentsMargins(14, 6, 14, 6)
         stats_head.setSpacing(6)
@@ -132,12 +137,13 @@ class DatasetPage(QWidget):
         self.stats_name.setObjectName("stats_target_label")
         stats_head.addWidget(self.stats_swatch)
         stats_head.addWidget(self.stats_name, 1)
-        layout.addLayout(stats_head)
+        stats_layout.addLayout(stats_head)
         self.cards = {}
-        layout.addWidget(self._card_row((("n", "点の数"), ("mean", "平均"), ("sd", "標準偏差"))))
+        stats_layout.addWidget(self._card_row((("n", "点の数"), ("mean", "平均"), ("sd", "標準偏差"))))
         app.dataset_stats_advanced_row = self._card_row((("min", "最小"), ("max", "最大"), ("missing", "欠損")))
-        layout.addWidget(app.dataset_stats_advanced_row)
-        layout.addSpacing(6)
+        stats_layout.addWidget(app.dataset_stats_advanced_row)
+        stats_layout.addSpacing(6)
+        layout.addWidget(self.stats_box)
 
         # 操作のボタンの行
         foot = QFrame()
@@ -186,6 +192,10 @@ class DatasetPage(QWidget):
             signal.connect(lambda *args: self._count_timer.start(0))
         self.refresh_count()
         self.set_stats(None)
+
+    def set_empty_note(self, note):
+        """一覧が空のときに、一覧の代わりに出すもの。"""
+        self._tree_row.addWidget(note)
 
     def _card_row(self, entries):
         row = QWidget()

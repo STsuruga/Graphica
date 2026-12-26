@@ -13,6 +13,22 @@
   URLが失われていてもファイル自体がリポジトリにあるので、`DATA`配列の`true`/`false`を見れば
   完了状況が分かる)
 
+## 並行(2026-12-27): プロパティの「種別」の名前の前に絵を付けた(未公開)
+
+- `gui/widgets/plot_type_icons.py`。種類を足すときは `PLOT_TYPE_GLYPHS` に名前を、`type_tiles.draw_glyph` に絵を足す。表に無い種類は、
+  足したプラグインの絵(`plugin_page.plot_type_pixmap`)、それも無ければパズルの絵になる。
+- コンボに区切りの行は入れない(番号がずれ、頭文字やキーボードでの選択にも混ざる)。値は今までどおり表示の文字。
+- 絵は画面の倍率に合わせて描き直す(`DevicePixelRatioChange`)。シンプル表示の4つのタイルの見た目は変えていない。
+
+## 並行(2026-12-27): データが無いときの画面と、ファイルを重ねたときの幕(未リリース)
+
+- 画面は `gui/shell/start_screen.py`(見た目)と `gui/shell/empty_state.py`(出し入れ)、幕は `gui/drop_curtain.py`。どちらも図の中には描かず、
+  Qt の部品を重ねる(書き出し・サムネイル・未保存の印に影響しない)。作りは `CLAUDE.md` の「No data yet, and dragging files in」。
+- 「空のグラフから始める」の後や、整えた設定があるときは枠を見せる。判断は `EmptyState._look()` が新しいタブの最初の設定と比べる。
+- 最後のタブを閉じた後の `WelcomeDialog` はやめた(初回起動とメニューは残した)。
+- 最近使ったファイルの日付は、`RECENT_FILE_DATES` に開いた日を書いておく(ファイルを調べると、切れた共有フォルダで止まるため)。
+- wiki の画面の説明と画像は、公開のときに直す。
+
 ## 並行(2026-12-27): 一覧から消した直後に「元に戻す」を出す(未リリース)
 
 - `gui/shell/removal_notice.py`(知らせと、出している間の見張り)、`gui/shell/row_collapse.py`(行が縮む動き)、`gui/widgets/bottom_notice.py`

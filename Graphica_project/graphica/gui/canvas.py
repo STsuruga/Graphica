@@ -615,6 +615,10 @@ class MplCanvas(FigureCanvas, _CanvasDrawingMixin):
         super().resizeEvent(event)
         self._relayout_timer.start()
 
+    def skip_pending_relayout(self):
+        """この後すぐ今の大きさで描き直すとき。余白を合わせる回数が増えると、図がごくわずかに動く。"""
+        self._relayout_timer.stop()
+
     def _relayout_after_resize(self):
         if not self.fig.axes:
             return
