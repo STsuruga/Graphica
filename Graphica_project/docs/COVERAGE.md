@@ -1,6 +1,6 @@
 # テストカバレッジ
 
-計測日: 2026-12-26  
+計測日: 2026-12-27  
 対象: `graphica`(設定は `pyproject.toml` の `[tool.coverage.*]`)
 
 このファイルは `bash scripts/run_coverage.sh` が自動生成する。手で編集しても次回の実行で上書きされる。
@@ -12,9 +12,9 @@ CI が master への push ごとに更新する。このファイルの数字は
 
 | 指標 | 値 |
 |---|---|
-| 行カバレッジ | **95.0%** (29,955 / 31,085 行) |
-| 分岐カバレッジ | 89.9% (7,209 / 8,022) |
-| 対象ファイル数 | 234 |
+| 行カバレッジ | **95.2%** (31,918 / 33,057 行) |
+| 分岐カバレッジ | 90.0% (7,674 / 8,526) |
+| 対象ファイル数 | 251 |
 
 ## パッケージ別
 
@@ -24,19 +24,19 @@ CI が master への push ごとに更新する。このファイルの数字は
 | `graphica/ai` | 7 | 91.5% |
 | `graphica/assets` | 1 | 0.0% |
 | `graphica/assets/icons` | 1 | 0.0% |
-| `graphica/core` | 58 | 97.7% |
-| `graphica/gui` | 59 | 95.4% |
+| `graphica/core` | 60 | 97.8% |
+| `graphica/gui` | 62 | 95.7% |
 | `graphica/gui/ai_link` | 5 | 93.8% |
-| `graphica/gui/builders` | 9 | 98.6% |
-| `graphica/gui/datasets` | 12 | 97.4% |
+| `graphica/gui/builders` | 9 | 98.7% |
+| `graphica/gui/datasets` | 13 | 97.7% |
 | `graphica/gui/datasets/operations` | 8 | 97.3% |
 | `graphica/gui/dialogs` | 7 | 97.8% |
-| `graphica/gui/mixins` | 6 | 95.1% |
-| `graphica/gui/panels` | 3 | 95.3% |
-| `graphica/gui/rendering` | 9 | 97.8% |
-| `graphica/gui/shell` | 17 | 97.1% |
+| `graphica/gui/mixins` | 6 | 95.2% |
+| `graphica/gui/panels` | 3 | 95.5% |
+| `graphica/gui/rendering` | 10 | 97.6% |
+| `graphica/gui/shell` | 22 | 97.4% |
 | `graphica/gui/tools` | 11 | 93.0% |
-| `graphica/gui/widgets` | 12 | 96.8% |
+| `graphica/gui/widgets` | 17 | 97.7% |
 | `graphica/models` | 2 | 99.4% |
 | `graphica/plugin` | 3 | 97.8% |
 | `graphica/plugins/example_plugin` | 1 | 66.7% |
