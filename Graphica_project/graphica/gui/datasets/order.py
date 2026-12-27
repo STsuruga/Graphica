@@ -61,21 +61,31 @@ class DatasetOrder:
                 return item
         return None
 
+    def selected_current_item(self):
+        """操作の対象の項目。今の項目が選ばれていればそれ、違えば選んでいる最初の項目、無ければ None。
+
+        Ctrl+クリックで選択を外した行にも Qt の今の項目は残るので、currentItem() をそのまま対象にしない。
+        検索で隠れた項目は selectedItems() に入らない。
+        """
+        selected = self.tree.selectedItems()
+        current = self.tree.currentItem()
+        if any(item is current for item in selected):
+            return current
+        return selected[0] if selected else None
+
     def current_dataset(self):
-        item = self.tree.currentItem()
-        if item is None:
-            return None
-        return item_dataset(item)
+        """操作の対象のデータセット。フォルダと一緒に選ばれていれば、選んでいる最初のデータセット。"""
+        item = self.selected_current_item()
+        dataset = item_dataset(item) if item is not None else None
+        return dataset if dataset is not None else next(iter(self.selected_datasets()), None)
 
     def selected_datasets(self):
         return [ds for item in self.tree.selectedItems() if (ds := item_dataset(item)) is not None]
 
     def target_folder(self):
         """選択中の項目がフォルダならそれ(新しいデータセットをその中に入れる)。"""
-        current_item = self.tree.currentItem()
-        if current_item is not None and item_dataset(current_item) is None:
-            return current_item
-        return None
+        item = self.selected_current_item()
+        return item if item is not None and item_dataset(item) is None else None
 
     @staticmethod
     def top_level_items(items):

@@ -59,7 +59,7 @@ def _select_one_but_leave_the_current_item_on_the_other(window, selected, curren
     _click(window, current, Qt.KeyboardModifier.ControlModifier)
     _click(window, current, Qt.KeyboardModifier.ControlModifier)
     assert window.dataset_order.selected_datasets() == [selected]
-    assert window.current_dataset() is current
+    assert window.dataset_order.item_for(current) is window.ui.dataset_list_widget.currentItem()
 
 
 def test_clicking_a_row_changes_the_header_without_a_redraw(window):

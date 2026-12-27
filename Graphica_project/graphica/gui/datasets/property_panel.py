@@ -58,18 +58,8 @@ class DatasetPropertyPanel:
         self._app._notify_plugins_selection_changed()
 
     def shown_dataset(self):
-        """プロパティに出すデータセット。今の項目が選ばれていればそれ、違えば選んでいる最初のデータセット、無ければ None。
-
-        削除のあとなどは今の項目だけが残って選ばれていない。その値を無効の欄に出すと、選んでいるように見えて紛らわしい。
-        """
-        tree = self._app.ui.dataset_list_widget
-        current_item = tree.currentItem()
-        if current_item is not None and current_item.isSelected():
-            current = self._app._get_current_dataset()
-            if current is not None:
-                return current
-        selected = self._app._get_selected_datasets()
-        return selected[0] if selected else None
+        """プロパティに出すデータセット。メニューの操作の対象と同じ(DatasetOrder.current_dataset())。"""
+        return self._app._get_current_dataset()
 
     def _current_selection(self):
         tree = self._app.ui.dataset_list_widget

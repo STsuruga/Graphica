@@ -96,26 +96,21 @@ class DatasetTreePanel:
         if not ok or not name:
             return
 
-        current_item = self._app.ui.dataset_list_widget.currentItem()
-        parent_item = None
-        if current_item is not None and current_item.data(0, Qt.ItemDataRole.UserRole) is None:
-            parent_item = current_item
-
-        self._app._add_dataset_folder_item(name, parent_item)
+        self._app._add_dataset_folder_item(name, self._app.dataset_order.target_folder())
 
     def _on_rename_dataset_folder(self):
         """
         フォルダの構造は Undo の対象外なので、名前の変更も Undo しない。
         保存時はツリーの表示文字列を読むので、setText だけで保存にも反映される。
         """
-        current_item = self._app.ui.dataset_list_widget.currentItem()
-        if current_item is None or current_item.data(0, Qt.ItemDataRole.UserRole) is not None:
+        folder_item = self._app.dataset_order.target_folder()
+        if folder_item is None:
             return
-        old_name = current_item.text(0)
+        old_name = folder_item.text(0)
         new_name, ok = notify.get_text(self._app, "フォルダ名を変更", "新しいフォルダ名:", text=old_name)
         if not ok or not new_name:
             return
-        current_item.setText(0, new_name)
+        folder_item.setText(0, new_name)
 
     def _set_folder_datasets_visibility(self, folder_item, visible):
         """フォルダの中(サブフォルダも)のデータセットをまとめて表示/非表示にする(Undo 1回分)。"""
@@ -157,16 +152,16 @@ class DatasetTreePanel:
         self._set_all_datasets_visibility(False)
 
     def _on_show_all_in_folder(self):
-        current_item = self._app.ui.dataset_list_widget.currentItem()
-        if current_item is None:
+        folder_item = self._app.dataset_order.target_folder()
+        if folder_item is None:
             return
-        self._set_folder_datasets_visibility(current_item, True)
+        self._set_folder_datasets_visibility(folder_item, True)
 
     def _on_hide_all_in_folder(self):
-        current_item = self._app.ui.dataset_list_widget.currentItem()
-        if current_item is None:
+        folder_item = self._app.dataset_order.target_folder()
+        if folder_item is None:
             return
-        self._set_folder_datasets_visibility(current_item, False)
+        self._set_folder_datasets_visibility(folder_item, False)
 
     def _on_dataset_tree_context_menu(self, pos):
         menu = QMenu(self._app)
@@ -263,7 +258,7 @@ class DatasetTreePanel:
         item.setIcon(0, make_dataset_style_icon(dataset))
         item.setIcon(DATASET_TREE_VISIBILITY_COLUMN, make_dataset_visibility_icon(dataset))
         apply_dataset_visibility_text_style(item, dataset)
-        if item is self._app.ui.dataset_list_widget.currentItem():
+        if dataset is self._app.property_panel.shown_dataset():
             self._app.property_panel.update_ui_state()
 
     def _refresh_after_dataset_property_change(self, dataset, changed_keys=(), old_values=None, new_values=None):
