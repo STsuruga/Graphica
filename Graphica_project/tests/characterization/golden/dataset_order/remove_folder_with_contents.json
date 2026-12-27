@@ -349,13 +349,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": true
+    "selected": false
    },
    {
     "text": "F1",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false,
+    "selected": true,
     "children": [
      {
       "text": "B",
@@ -402,7 +402,7 @@
     "D"
    ]
   },
-  "current": "A",
+  "current": null,
   "undo": {
    "texts": [
     "2件のデータセットの削除"

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QAbstractButton, QComboBox, QDockWidget, QGroupBo
 import graphica.gui.app_settings as app_settings_module
 from graphica.core import i18n
 from graphica.core.dataset import Dataset
-from graphica.gui.dataset_bindings import NO_ERROR_COLUMN_LABEL, POINT_LABEL_Y_VALUE_LABEL
+from graphica.gui.dataset_bindings import POINT_LABEL_Y_VALUE_LABEL
 
 _JAPANESE = re.compile(r"[぀-ヿ一-鿿]")
 # プラグイン(example_plugin)が自分で付けたメニューの名前は、本体の訳の対象ではない
@@ -105,8 +105,8 @@ def test_the_whole_window_is_english_in_both_modes(english, tmp_path, monkeypatc
                                  y_col_name="y"))
         toggle_settings_popover(tab, tab.settings_rail_button)
         leftovers = _japanese_texts(window) | _japanese_texts(tab.settings_popover)
-        # 列のコンボの「(なし)」「Y値」は、選んだ値として文字のまま比べる目印なので訳さない(dataset_bindings.py)
-        assert leftovers - {NO_ERROR_COLUMN_LABEL, POINT_LABEL_Y_VALUE_LABEL} == set()
+        # 列のコンボの「Y値」は、選んだ値として文字のまま比べる目印なので訳さない(dataset_bindings.py)
+        assert leftovers - {POINT_LABEL_Y_VALUE_LABEL} == set()
     finally:
         window.close()
 

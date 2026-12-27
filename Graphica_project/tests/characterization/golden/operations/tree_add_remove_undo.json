@@ -348,13 +348,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": true
+    "selected": false
    },
    {
     "text": "bb",
@@ -370,7 +370,7 @@
     "bb"
    ]
   },
-  "current": "B",
+  "current": "A",
   "undo": {
    "texts": [
     "「A」の削除"

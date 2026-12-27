@@ -305,6 +305,7 @@ TRANSLATIONS = {
     "上部に追加する第2X軸に変換して表示する単位": "Unit shown on the secondary X axis added at the top",
     "単位": "Unit",
     "なし": "None",
+    "(なし)": "(None)",
     "nm(波長)": "nm (wavelength)",
     "cm⁻¹(波数)": "cm⁻¹ (wavenumber)",
     "eV(エネルギー)": "eV (energy)",

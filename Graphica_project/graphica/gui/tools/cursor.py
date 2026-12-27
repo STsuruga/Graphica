@@ -166,7 +166,7 @@ class CursorTool:
             return
 
         item = self._app._get_dataset_tree_item(owning_dataset)
-        if item is not None and self._app.ui.dataset_list_widget.currentItem() is not item:
+        if item is not None and self._app.dataset_order.selected_current_item() is not item:
             self._app.ui.dataset_list_widget.setCurrentItem(item)
 
     def _owning_dataset(self, artist):

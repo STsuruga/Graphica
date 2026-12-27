@@ -9,7 +9,8 @@ from graphica.core.marker_style import MARKER_EDGE_COLOR, MARKER_FILL_COLOR, mar
 from graphica.gui.binding import Binder
 from graphica.gui.builders import canvas_area, property_sections, property_widgets
 from graphica.gui.shell import bottom_panel, inspector
-from graphica.gui.dataset_bindings import DATASET_PROPERTY_BINDINGS, NO_ERROR_COLUMN_LABEL, NO_MARKER
+from graphica.gui.dataset_bindings import (DATASET_PROPERTY_BINDINGS, NO_MARKER, chosen_error_column,
+                                           fill_error_column_combo)
 from graphica.gui.dataset_style_icon import NON_LINE_PLOT_TYPES, NON_MARKER_PLOT_TYPES
 
 logger = logging.getLogger(__name__)
@@ -57,19 +58,16 @@ class DatasetPropertyPanel:
         self.update_ui_state()
         self._app._notify_plugins_selection_changed()
 
-    def shown_dataset(self):
-        """プロパティに出すデータセット。今の項目が選ばれていればそれ、違えば選んでいる最初のデータセット、無ければ None。
+    def on_dataset_rows_changed(self):
+        """行を足す・消すコマンドの後に呼ぶ。選択の通知は止めてあるので、変わっていればプラグインにもここで知らせる。"""
+        selection_changed = not self._selection_unchanged()
+        self.update_ui_state()
+        if selection_changed:
+            self._app._notify_plugins_selection_changed()
 
-        削除のあとなどは今の項目だけが残って選ばれていない。その値を無効の欄に出すと、選んでいるように見えて紛らわしい。
-        """
-        tree = self._app.ui.dataset_list_widget
-        current_item = tree.currentItem()
-        if current_item is not None and current_item.isSelected():
-            current = self._app._get_current_dataset()
-            if current is not None:
-                return current
-        selected = self._app._get_selected_datasets()
-        return selected[0] if selected else None
+    def shown_dataset(self):
+        """プロパティに出すデータセット。メニューの操作の対象と同じ(DatasetOrder.current_dataset())。"""
+        return self._app._get_current_dataset()
 
     def _current_selection(self):
         tree = self._app.ui.dataset_list_widget
@@ -356,12 +354,8 @@ class DatasetPropertyPanel:
             self._app.x_err_col_combo.blockSignals(True)
             self._app.y_err_col_combo.blockSignals(True)
 
-            self._app.x_err_col_combo.clear()
-            self._app.y_err_col_combo.clear()
-            self._app.x_err_col_combo.addItems([NO_ERROR_COLUMN_LABEL] + all_columns)
-            self._app.y_err_col_combo.addItems([NO_ERROR_COLUMN_LABEL] + all_columns)
-            self._app.x_err_col_combo.setCurrentText(dataset.x_err_col_name or NO_ERROR_COLUMN_LABEL)
-            self._app.y_err_col_combo.setCurrentText(dataset.y_err_col_name or NO_ERROR_COLUMN_LABEL)
+            fill_error_column_combo(self._app.x_err_col_combo, all_columns, dataset.x_err_col_name)
+            fill_error_column_combo(self._app.y_err_col_combo, all_columns, dataset.y_err_col_name)
 
             self._app.x_err_col_combo.blockSignals(False)
             self._app.y_err_col_combo.blockSignals(False)
@@ -590,10 +584,8 @@ class DatasetPropertyPanel:
         if dataset is None:
             return
 
-        new_x_err = self._app.x_err_col_combo.currentText()
-        new_y_err = self._app.y_err_col_combo.currentText()
-        new_x_err_col = None if (not new_x_err or new_x_err == NO_ERROR_COLUMN_LABEL) else new_x_err
-        new_y_err_col = None if (not new_y_err or new_y_err == NO_ERROR_COLUMN_LABEL) else new_y_err
+        new_x_err_col = chosen_error_column(self._app.x_err_col_combo)
+        new_y_err_col = chosen_error_column(self._app.y_err_col_combo)
 
         old_values, new_values = {}, {}
         if new_x_err_col != dataset.x_err_col_name:

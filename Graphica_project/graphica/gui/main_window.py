@@ -90,6 +90,7 @@ from graphica.gui.subplot_layout import SubplotLayout
 from graphica.gui.datasets.fitting import FittingController
 from graphica.gui.datasets.host import DatasetHost
 from graphica.gui.datasets.order import DatasetOrder
+from graphica.gui.datasets.selection_memory import SelectionMemory
 from graphica.gui.panels import create_panels, expose_panel_names
 from graphica.gui.widget_translation import translate_widget_texts
 from graphica.gui.tools import MOUSE_MODES, ToolManager, create_tools, expose_tool_names
@@ -1170,26 +1171,30 @@ class PlotterApp(QMainWindow, UISetupMixin,
 
     def _add_dataset_with_undo(self, dataset, parent_folder=None, description="データセットの追加"):
         """_add_dataset() の Undo できる版(プラグインの処理と解析の結果用)。"""
-        def do_add():
-            self._add_dataset(dataset, parent_folder, select=True)
-
-        def do_remove():
-            self.dataset_order.remove_added(dataset)
-            self.property_panel.update_ui_state()
-            self._update_plot()
-
-        command = AddDatasetCommand(do_add, do_remove, description=description)
-        self.undo_stack.push(command)
+        self._push_dataset_additions(
+            lambda: self._add_dataset(dataset, parent_folder, select=True), [dataset], description)
 
     def _push_dataset_additions(self, add, datasets, description):
         """add() で足す datasets を、Undo 1回で取り除けるように積む(積むとすぐ add() が走る)。"""
+        memory = SelectionMemory(self.dataset_order)
+
+        def do_add():
+            memory.do(add)
+            self.property_panel.on_dataset_selected()
+
         def remove():
             for dataset in reversed(datasets):
                 self.dataset_order.remove_added(dataset)
-            self.property_panel.update_ui_state()
-            self._update_plot()
 
-        self.undo_stack.push(AddDatasetCommand(add, remove, description=description))
+        def do_remove():
+            memory.undo(remove)
+            self._refresh_after_dataset_rows_changed()
+
+        self.undo_stack.push(AddDatasetCommand(do_add, do_remove, description=description))
+
+    def _refresh_after_dataset_rows_changed(self):
+        self.property_panel.on_dataset_rows_changed()
+        self._update_plot()
 
     def _remove_dataset_items_with_undo(self, top_level_items, description=None):
         """ツリーの項目(データセットかフォルダ)を Undo できるように削除する。
@@ -1207,15 +1212,21 @@ class PlotterApp(QMainWindow, UISetupMixin,
             else:
                 description = f"{len(removed_datasets)}件のデータセットの削除"
 
-        def do_remove():
+        memory = SelectionMemory(self.dataset_order)
+
+        def remove_and_select_neighbour():
+            had_selection = bool(self.ui.dataset_list_widget.selectedItems())
             remove()
-            self.property_panel.update_ui_state()
-            self._update_plot()
+            if had_selection and not self.ui.dataset_list_widget.selectedItems():
+                self.dataset_order.select_neighbour()
+
+        def do_remove():
+            memory.do(remove_and_select_neighbour)
+            self._refresh_after_dataset_rows_changed()
 
         def do_restore():
-            restore()
-            self.property_panel.update_ui_state()
-            self._update_plot()
+            memory.undo(restore)
+            self._refresh_after_dataset_rows_changed()
 
         self.undo_stack.push(
             RemoveDatasetCommand(do_remove, do_restore, description=description)

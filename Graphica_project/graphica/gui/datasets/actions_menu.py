@@ -1,5 +1,4 @@
 """データセット操作メニュー(ツリーの右クリックとツールバーのボタンで同じものを出す)。"""
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMenu
 
 from graphica.core.i18n import tr
@@ -33,8 +32,7 @@ def populate_dataset_actions_menu(app, menu):
         menu.addAction(tr("すべて表示")).triggered.connect(app._on_show_all_datasets)
         menu.addAction(tr("すべて非表示")).triggered.connect(app._on_hide_all_datasets)
 
-    current_item = app.ui.dataset_list_widget.currentItem()
-    if current_item is not None and current_item.data(0, Qt.ItemDataRole.UserRole) is None:
+    if app.dataset_order.target_folder() is not None:
         menu.addAction(tr("フォルダ名を変更...")).triggered.connect(app._on_rename_dataset_folder)
         menu.addAction(tr("フォルダ内を全て表示")).triggered.connect(app._on_show_all_in_folder)
         menu.addAction(tr("フォルダ内を全て非表示")).triggered.connect(app._on_hide_all_in_folder)
