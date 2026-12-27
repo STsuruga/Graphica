@@ -108,15 +108,15 @@ class FitResultView(QWidget):
         self.copy_text_button.clicked.connect(lambda: self._copy(self._text_view.toPlainText()))
         buttons = QHBoxLayout()
         buttons.setContentsMargins(0, 0, 0, 0)
-        buttons.setSpacing(6)
+        buttons.setSpacing(8)
         for button in (self.copy_table_button, self.copy_values_button, self.copy_text_button):
             buttons.addWidget(button)
         buttons.addStretch(1)
 
         table_page = QWidget()
         table_layout = QVBoxLayout(table_page)
-        table_layout.setContentsMargins(14, 8, 14, 8)
-        table_layout.setSpacing(6)
+        table_layout.setContentsMargins(12, 8, 12, 8)
+        table_layout.setSpacing(8)
         table_layout.addLayout(title_row)
         table_layout.addWidget(self.problem_label)
         table_layout.addWidget(self.table, 1)

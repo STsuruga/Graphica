@@ -24,7 +24,7 @@ class LayoutPopover(QFrame):
         body.setObjectName("settings_popover")
         outer.addWidget(body)
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
 
         title_row = QHBoxLayout()

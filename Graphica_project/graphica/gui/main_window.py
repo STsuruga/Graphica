@@ -141,7 +141,7 @@ from graphica.gui.detached_canvas_window import DetachedCanvasWindow
 from graphica.gui.minimap_widget import overview_x_inverted
 from graphica.gui import theme
 from graphica.gui.theme_color import theme_color_or_default
-from graphica.gui.theme import FORM_ROW_SPACING, apply_form_spacing
+from graphica.gui.theme import FORM_ROW_SPACING
 from graphica.gui.dialogs import (WelcomeDialog)
 
 
@@ -588,9 +588,6 @@ class PlotterApp(QMainWindow, UISetupMixin,
             QTimer.singleShot(3000, self, lambda: plugin_update_flow.start_startup_check(self))
             QTimer.singleShot(startup_notice_flow.START_DELAY_MS, self,
                               lambda: startup_notice_flow.start_startup_check(self))
-
-        # 項目の間の余白を広げる。フォームが全部できた最後に
-        apply_form_spacing(self, FORM_ROW_SPACING)
 
     def _restore_dock_layout(self):
         return dock_layout.restore_dock_layout(self)

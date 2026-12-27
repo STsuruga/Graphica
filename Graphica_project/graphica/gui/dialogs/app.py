@@ -28,7 +28,7 @@ from graphica.gui import notify
 import os
 from graphica.gui import dialog_dirs
 from graphica.gui import icon_utils
-from graphica.gui.theme import apply_form_spacing
+from graphica.gui.theme import set_own_size
 from graphica.gui.theme_color import DEFAULT_THEME_COLOR, theme_color_or_default
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog, ScrollPage
 
@@ -66,7 +66,7 @@ class PreferencesDialog(ScreenFitDialog):
         theme_row = QHBoxLayout()
         theme_row.addWidget(QLabel(tr("テーマカラー")))
         self.theme_color_button = QPushButton()
-        self.theme_color_button.setFixedSize(34, 24)
+        set_own_size(self.theme_color_button, 34, 24)
         self.theme_color_button.clicked.connect(self._on_pick_theme_color)
         self.theme_color_label = QLabel()
         reset_theme_button = QPushButton(tr("既定に戻す"))
@@ -199,7 +199,7 @@ class PreferencesDialog(ScreenFitDialog):
             "オフにすると、読みに行くこともしません。使う人の情報は、どちらでも送りません。"))
         self.startup_notices_checkbox.setChecked(bool(startup_notices))
         notice_row = QHBoxLayout()
-        notice_row.setContentsMargins(9, 0, 9, 0)  # 上下の枠の中身と左端をそろえる
+        notice_row.setContentsMargins(8, 0, 8, 0)  # 上下の枠の中身と左端をそろえる
         notice_row.addWidget(self.startup_notices_checkbox)
         layout.addLayout(notice_row)
 
@@ -208,7 +208,7 @@ class PreferencesDialog(ScreenFitDialog):
             "新しい版があるかを14日以上確認できていないときに、起動の少し後に画面の下で短く知らせます。"))
         self.update_stale_checkbox.setChecked(bool(update_stale_notice))
         update_stale_row = QHBoxLayout()
-        update_stale_row.setContentsMargins(9, 0, 9, 0)
+        update_stale_row.setContentsMargins(8, 0, 8, 0)
         update_stale_row.addWidget(self.update_stale_checkbox)
         layout.addLayout(update_stale_row)
 
@@ -289,8 +289,6 @@ class PreferencesDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         outer_layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def _needed_height(self):
         # スクロールする中身がタブごとにあるので、全体の大きさから決める
@@ -439,7 +437,8 @@ class PreferencesDialog(ScreenFitDialog):
     def _set_theme_color(self, color):
         self._theme_color = theme_color_or_default(color)
         self.theme_color_button.setStyleSheet(
-            f"background: {self._theme_color}; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px;")
+            f"background: {self._theme_color}; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px;"
+            "padding: 0;")
         self.theme_color_label.setText(self._theme_color)
 
     def _on_pick_theme_color(self):
@@ -888,7 +887,7 @@ class NoticeDialog(ScreenFitDialog):
         layout = self.add_scroll_body()
         layout.setSpacing(12)
         outer = self.layout()
-        outer.setContentsMargins(20, 18, 20, 16)
+        outer.setContentsMargins(24, 16, 24, 16)
         outer.setSpacing(12)
         # 文の量に合わせた高さにする(折り返す文は、幅が決まらないと高さも決まらない)
         outer.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
@@ -1326,8 +1325,6 @@ class AutosaveHistoryDialog(ScreenFitDialog):
         )
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def _on_double_clicked(self, item):
         self.history_list.setCurrentItem(item)
         self.accept()
@@ -1368,8 +1365,6 @@ class PluginParamDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         self.layout().addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def _build_widget(self, ptype, spec, default):
         if ptype == "int":

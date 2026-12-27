@@ -23,8 +23,8 @@ class RemovalNotice(BottomNotice):
         # 打鍵の途中に出ても、入力先を奪わない
         self.undo_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 8, 8, 8)
-        layout.setSpacing(14)
+        layout.setContentsMargins(12, 8, 8, 8)
+        layout.setSpacing(12)
         layout.addWidget(self.label, 1)
         layout.addWidget(self.undo_button)
 

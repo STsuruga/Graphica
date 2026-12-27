@@ -19,7 +19,7 @@ from graphica.core.plugin_api import (
 from graphica.core.plugin_catalog import DISABLED, FAILED, LOADED, NEW, build_plugin_catalog
 from graphica.core.plugin_manifest import PLUGIN_API_VERSION
 from graphica.core.plugin_updates import PUBLISHED_PLUGINS_URL
-from graphica.gui import app_settings, motion, notify
+from graphica.gui import app_settings, motion, notify, theme
 from graphica.gui.builders.common import discard_widget
 from graphica.gui.shell.dataset_page import LEFT_PANEL_WIDTH
 from graphica.gui.shell.icons import themed_icon
@@ -93,7 +93,7 @@ class PluginRow(QFrame):
         self.customContextMenuRequested.connect(lambda pos: page.show_row_menu(entry, self.mapToGlobal(pos)))
 
         grid = QGridLayout(self)
-        grid.setContentsMargins(6, 3, 4, 3)
+        grid.setContentsMargins(8, 4, 4, 4)
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(2)
         grid.setColumnStretch(1, 1)
@@ -177,7 +177,7 @@ def _icon_button(icon_name, tooltip, size=28):
     button.setProperty("iconOnly", True)
     button.setProperty("ghostButton", True)
     button.setProperty("iconName", icon_name)
-    button.setFixedSize(size, size)
+    theme.set_own_size(button, size, size)
     button.setIconSize(QSize(16, 16))
     button.setIcon(themed_icon(icon_name, size=16))
     button.setToolTip(tooltip)
@@ -229,7 +229,7 @@ class PluginPage(QWidget):
         head_box = QWidget()
         head_box.setFixedHeight(52)
         head = QHBoxLayout(head_box)
-        head.setContentsMargins(14, 0, 10, 0)
+        head.setContentsMargins(12, 0, 12, 0)
         title = QLabel(tr("プラグイン"))
         title.setObjectName("panel_title")
         head.addWidget(title)
@@ -267,12 +267,12 @@ class PluginPage(QWidget):
         foot = QFrame()
         foot.setObjectName("panel_foot")
         foot_layout = QHBoxLayout(foot)
-        foot_layout.setContentsMargins(8, 6, 8, 6)
+        foot_layout.setContentsMargins(8, 4, 8, 4)
         self.update_button = QPushButton(tr("更新を確認..."))
         self.update_button.setObjectName("side_page_row")
         self.update_button.setIconSize(QSize(16, 16))
         self.update_button.setIcon(themed_icon("refresh", size=16))
-        self.update_button.setFixedHeight(32)
+        theme.set_own_size(self.update_button, height=theme.CONTROL_HEIGHT)
         self.update_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.update_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.update_button.clicked.connect(lambda _checked=False: self._app._on_check_plugin_updates())
@@ -294,8 +294,8 @@ class PluginPage(QWidget):
     def _build_empty(self):
         empty = QWidget()
         layout = QVBoxLayout(empty)
-        layout.setContentsMargins(14, 8, 14, 8)
-        layout.setSpacing(10)
+        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setSpacing(8)
         self.empty_message = QLabel()
         self.empty_message.setObjectName("side_page_note")
         self.empty_message.setWordWrap(True)
@@ -314,8 +314,8 @@ class PluginPage(QWidget):
         head_box = QWidget()
         head_box.setFixedHeight(52)
         head = QHBoxLayout(head_box)
-        head.setContentsMargins(8, 0, 10, 0)
-        head.setSpacing(6)
+        head.setContentsMargins(8, 0, 12, 0)
+        head.setSpacing(8)
         self.back_button = _icon_button("arrow-left", tr("プラグインの一覧に戻る"))
         self.back_button.clicked.connect(lambda _checked=False: self.show_list())
         head.addWidget(self.back_button)

@@ -21,12 +21,11 @@ from PySide6.QtWidgets import (
     QWidget,
     QWidgetAction,
 )
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QMargins, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPixmap
-from graphica.gui import notify
+from graphica.gui import notify, theme
 from graphica.gui import icon_utils
 from graphica.gui.color_history import ask_color, get_color_with_history
-from graphica.gui.theme import apply_form_spacing
 from graphica.gui.mathtext_preview import FitWidthPixmapLabel
 from graphica.gui.widgets.number_field import NumberField
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
@@ -56,7 +55,6 @@ class LabelEditDialog(ScreenFitDialog):
         layout = QVBoxLayout(self)
 
         self.text_edit = QLineEdit(initial_text)
-        self.text_edit.setMinimumHeight(34)
         larger_font = QFont(self.text_edit.font())
         larger_font.setPointSize(larger_font.pointSize() + 1)
         self.text_edit.setFont(larger_font)
@@ -78,7 +76,7 @@ class LabelEditDialog(ScreenFitDialog):
             button.setIcon(icon_utils.icon(icon_name, size=16))
             button.setToolTip(tooltip)
             button.setProperty("iconOnly", True)
-            button.setFixedSize(28, 28)
+            theme.set_own_size(button, 28, 28)
             # フォーカスを取るとテキスト欄の選択が消える(下の説明)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             button_row.addWidget(button)
@@ -117,7 +115,7 @@ class LabelEditDialog(ScreenFitDialog):
         symbol_menu = QMenu(symbol_button)
         symbol_panel = QWidget()
         symbol_grid = QGridLayout(symbol_panel)
-        symbol_grid.setContentsMargins(6, 6, 6, 6)
+        symbol_grid.setContentsMargins(8, 8, 8, 8)
         symbol_grid.setSpacing(2)
         # 既定の大きさでは記号が読みにくい
         symbol_font = QFont(self.font())
@@ -154,7 +152,6 @@ class LabelEditDialog(ScreenFitDialog):
 
     def _refresh_preview(self):
         """テキスト欄の内容を描いてプレビューに出す(タイトル欄のプレビューと同じ描き方)。"""
-        from graphica.gui import theme
         from graphica.gui.mathtext_preview import render_mathtext_to_pixmap
 
         tokens = theme.current_tokens()
@@ -350,7 +347,6 @@ class ColorPaletteDialog(ScreenFitDialog):
             colors = BUILTIN_PALETTES[name]
         else:
             colors = self.palettes.get(name, [])
-        from graphica.gui import theme
         border_color = theme.current_tokens()["border_strong"]
         for color_hex in colors:
             item = QListWidgetItem()
@@ -358,7 +354,7 @@ class ColorPaletteDialog(ScreenFitDialog):
 
             row_widget = QWidget()
             row_layout = QHBoxLayout(row_widget)
-            row_layout.setContentsMargins(6, 2, 6, 2)
+            row_layout.setContentsMargins(8, 2, 8, 2)
             row_layout.setSpacing(8)
 
             swatch = QLabel()
@@ -370,7 +366,9 @@ class ColorPaletteDialog(ScreenFitDialog):
             row_layout.addWidget(swatch)
             row_layout.addWidget(QLabel(color_hex), 1)
 
-            item.setSizeHint(row_widget.sizeHint())
+            # 一覧の項目の余白の分も足す(足さないと、色見本の下が切れる)
+            padding = theme.LIST_ITEM_PADDING
+            item.setSizeHint(row_widget.sizeHint().grownBy(QMargins(padding, padding, padding, padding)))
             self.color_list.setItemWidget(item, row_widget)
 
     def _on_palette_selected(self, _name):
@@ -802,8 +800,6 @@ class TextAnnotationDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_text(self):
         return self.text_edit.text().strip()
 
@@ -854,8 +850,6 @@ class ArrowAnnotationDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """(ラベル, 形, 曲がり具合)"""
@@ -923,8 +917,6 @@ class InsetDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """{'corner', 'size', 'zoom_x_range'(昇順)}。Y範囲を指定したときだけ 'zoom_y_range'(昇順)も。"""

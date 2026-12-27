@@ -777,7 +777,7 @@ TRANSLATIONS = {
     "、": "; ",
     "環境設定...": "Preferences...",
     "しています(読みやすさの自動調整)。": " (automatic readability adjustment).",
-    "既定に戻す(アイコンの色)": "Reset to default (icon color)",
+    "既定に戻す(アイコンの色)": "Reset (icon color)",
     "アイコン": "Icon",
     "ティール": "Teal",
     "インディゴ": "Indigo",

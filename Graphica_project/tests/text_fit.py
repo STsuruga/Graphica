@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QLabel,
                                QPushButton, QRadioButton, QSpinBox, QStyle, QStyleOptionComboBox, QTabBar)
 
-from graphica.gui.widgets import ElidedLabel, ProgressButton, SectionHeader
+from graphica.gui.widgets import ClampedLabel, ElidedLabel, ProgressButton, SectionHeader
 
 # 入力欄の QLineEdit が文字の左右に必ず空ける分
 LINE_EDIT_INNER_MARGIN = 2 * 2
@@ -36,6 +36,10 @@ def _wrapped_label_room(label):
     metrics, room = label.fontMetrics(), label.contentsRect()
     yield max((metrics.horizontalAdvance(word) for word in re.findall(r"[!-~]+", label.text())), default=0), room.width()
     yield label.heightForWidth(label.width()), label.height()
+
+
+def _widest_line(metrics, text):
+    return max(metrics.horizontalAdvance(line) for line in text.split("\n"))
 
 
 def _needs(widget):
@@ -70,15 +74,17 @@ def _needs(widget):
             icon = 0 if widget.icon().isNull() else widget.iconSize().width() + 4
             frame = (2 * BUTTON_SIDE_ROOM if isinstance(widget, QPushButton)
                      else SEGMENT_FRAME if widget.objectName() == "segment" else 4)
-            yield widget.text(), metrics.horizontalAdvance(widget.text().replace("&", "")) + icon + frame, widget.width()
+            if widget.objectName() == "lite_more_button":
+                frame = 0  # 文字だけのリンク
+            yield widget.text(), _widest_line(metrics, widget.text().replace("&", "")) + icon + frame, widget.width()
     elif isinstance(widget, QTabBar):
         yield widget.tabText(0), widget.sizeHint().width(), widget.width()
-    elif isinstance(widget, QLabel) and not isinstance(widget, ElidedLabel) and widget.text() and "<" not in widget.text():
+    elif isinstance(widget, QLabel) and not isinstance(widget, (ElidedLabel, ClampedLabel)) and widget.text() and "<" not in widget.text():
         if widget.wordWrap():
             for need, room in _wrapped_label_room(widget):
                 yield widget.text(), need, room
         else:
-            yield widget.text(), metrics.horizontalAdvance(widget.text()), widget.contentsRect().width()
+            yield widget.text(), _widest_line(metrics, widget.text()), widget.contentsRect().width()
 
 
 def cut_texts(root, kinds=None):

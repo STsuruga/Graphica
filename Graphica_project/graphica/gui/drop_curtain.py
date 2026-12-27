@@ -14,7 +14,7 @@ from graphica.gui import motion, theme
 from graphica.gui.shell.icons import themed_icon
 from graphica.models.project import PROJECT_FILE_EXTENSIONS
 
-MARGIN = 14
+MARGIN = 16
 CARD_WIDTH = 460
 ICON_SIZE = 48
 
@@ -232,10 +232,10 @@ class DropCurtain(QWidget):
         width = min(CARD_WIDTH, self.width() - 4 * MARGIN)
         inner = width - 48
         lines = [
-            (message.title, self._font(18, bold=True), tokens["text_primary"], 14),
-            (message.detail, self._font(13), tokens["text_secondary"], 6),
-            (self._elided(message.files, inner), self._font(13, bold=True), tokens["text_primary"], 14),
-            (message.note, self._font(12), tokens["text_secondary"], 10),
+            (message.title, self._font(18, bold=True), tokens["text_primary"], 12),
+            (message.detail, self._font(13), tokens["text_secondary"], 8),
+            (self._elided(message.files, inner), self._font(13, bold=True), tokens["text_primary"], 12),
+            (message.note, self._font(12), tokens["text_secondary"], 8),
         ]
         flags = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap
         blocks = []

@@ -40,7 +40,7 @@ class UpdateStaleNotice(BottomNotice):
         self.open_button.clicked.connect(self.open_page_requested)
         self.never_button.clicked.connect(self.never_again_requested)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 8, 8, 8)
+        layout.setContentsMargins(12, 8, 8, 8)
         layout.setSpacing(8)
         layout.addLayout(texts, 1)
         layout.addSpacing(8)

@@ -1,4 +1,4 @@
-"""右の欄の文字が切れず、部品の高さがそろい、横にはみ出さないこと(日本語と英語)。
+"""画面と全部の窓の文字が切れず、部品の高さがそろい、横にはみ出さないこと(日本語と英語)。
 
 画面なし(offscreen)の Qt はフォントを1つも持たず、どの文字も同じ幅で測るので、起動時と同じ Yu Gothic UI を読み込む。
 無い環境(macOS など)では飛ばす。
@@ -9,15 +9,22 @@ import pandas as pd
 import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtGui import QFont, QFontDatabase
-from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QComboBox, QDoubleSpinBox, QLineEdit, QPushButton,
-                               QTabWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDoubleSpinBox, QLineEdit,
+                               QPushButton, QTabWidget)
 
 from graphica.__main__ import APP_FONT_FAMILIES, APP_FONT_POINT_SIZE
 from graphica.core import i18n
+from graphica.core.analysis import calculate_curve_fit
 from graphica.core.dataset import Dataset
 from graphica.gui import send_to_app, theme, ui_mode
+from graphica.gui.datasets.operations.fitting import dataset_from_fit
+from graphica.gui.dialogs import FitDialog
 from graphica.gui.dock_layout import inspector_forms
+from graphica.gui.shell.settings_popover import toggle_settings_popover
+from graphica.gui.update_stale_flow import failure_kind
 from graphica.gui.widgets import SegmentedControl
+from graphica.gui.widgets.update_stale_notice import UpdateStaleNotice
+from dialog_cases import dialog_factories
 from test_main_app_window import _make_isolated_main_app_window
 from text_fit import BUTTON_SIDE_ROOM, crowded_forms, cut_texts
 
@@ -187,3 +194,105 @@ def test_the_save_and_copy_buttons_keep_their_width_and_side_room_in_every_state
     assert len(widths) == 1
     panel.save_button.setFixedWidth(panel.save_button.width() - 4)
     assert any(panel.save_button._looks[0].text in text for text in cut_texts(panel))
+
+
+def _add_fit(tab):
+    source = tab.project.datasets[0]
+    source.df = pd.DataFrame({"時間_s": [1.0, 2.0, 3.0, 4.0], "温度_degC": [3.0, 5.1, 6.9, 9.0]})
+    kind = "線形 (y = ax + b)"
+    fit = calculate_curve_fit(source.x_data, source.y_data, kind)
+    tab._add_dataset(dataset_from_fit(source, fit, kind, *(None,) * 7, "linear", "curve_fit")[0])
+    tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(source))
+    _pump()
+
+
+def _panels(window, tab):
+    for page in ("table", "fit", "residual", "provenance", "log"):
+        tab.bottom_panel.show_page(page)
+        yield f"bottom_{page}", window
+    for page in ("analysis", "notes", "plugins", "layout", "datasets"):
+        tab.activity_rail.select_page(page)
+        yield f"left_{page}", window
+    toggle_settings_popover(tab, tab.settings_rail_button)
+    yield "settings_popover", tab.settings_popover
+    tab.settings_popover.hide()
+    tab.layout_popover.show()
+    yield "layout_popover", tab.layout_popover
+    tab.layout_popover.hide()
+    notice = UpdateStaleNotice(window, 16, failure_kind("x"))
+    notice.show_notice()
+    tab.removal_announcer.announce("「cooling_curve」を一覧から消しました")
+    yield "notices", window
+    notice.close()
+
+
+def _problems(shown):
+    """場所 -> 切れている文字と重なっている部品。"""
+    found = {}
+    for where, widget in shown:
+        _pump()
+        if bad := cut_texts(widget) + crowded_forms(widget):
+            found[where] = bad
+    return found
+
+
+def test_every_text_in_the_other_panels_fits(window):
+    tab = window.tab_widget.currentWidget()
+    _add_fit(tab)
+    assert _problems(_panels(window, tab)) == {}
+    window.set_ui_mode(ui_mode.LITE)
+    assert _problems([("lite", window)]) == {}
+
+
+def test_every_text_on_the_start_screen_fits(window):
+    tab = window.tab_widget.currentWidget()
+    tab.ui.dataset_list_widget.setCurrentItem(tab._get_dataset_tree_item(tab.project.datasets[0]))
+    tab.ui.dataset_list_widget.currentItem().setSelected(True)
+    tab._on_remove_dataset()
+    _pump()
+    assert tab.empty_state.screen.isVisible()
+    assert _problems([("start", window)]) == {}
+
+
+def _in_a_table(widget, root):
+    while (widget := widget.parentWidget()) is not None and widget is not root:
+        if isinstance(widget, QAbstractItemView):
+            return True
+    return False
+
+
+def _odd_heights(root):
+    """1行の部品のうち、決めた高さでないもの。大きさを自分で決めたボタン(flat)と、表の中の欄は除く。"""
+    kinds = (QPushButton, QComboBox, QLineEdit, QAbstractSpinBox)
+    return [f"{type(w).__name__} {w.objectName()} {w.height()}" for kind in kinds for w in root.findChildren(kind)
+            if w.isVisibleTo(root) and not isinstance(w.parent(), (QAbstractSpinBox, QComboBox))
+            and not (isinstance(w, QPushButton) and w.isFlat()) and not _in_a_table(w, root)
+            and w.objectName() != "plugin_row_button" and w.height() != theme.CONTROL_HEIGHT]
+
+
+def test_every_text_in_the_dialogs_fits_and_the_fields_have_one_height(language, app_look, tmp_path):
+    problems, heights = {}, {}
+    for name, make in dialog_factories(tmp_path).items():
+        dialog = make()
+        if hasattr(dialog, "param_checkbox"):
+            dialog.param_checkbox.setChecked(True)
+        dialog.show()
+        problems |= _problems([(name, dialog)])
+        if odd := _odd_heights(dialog):
+            heights[name] = odd
+        dialog.close()
+        dialog.deleteLater()
+    assert problems == {}
+    assert heights == {}
+
+
+def test_the_limits_of_a_coefficient_are_readable_without_scrolling(app_look):
+    dialog = FitDialog(x_min=0.0, x_max=10.0)
+    dialog.show()
+    _pump()
+    assert dialog.param_table.horizontalScrollBar().maximum() == 0
+    assert not cut_texts(dialog)
+    dialog.param_table.cellWidget(0, 4).setFixedWidth(90)
+    _pump()
+    assert any("-1000000000000" in text for text in cut_texts(dialog))
+    dialog.close()

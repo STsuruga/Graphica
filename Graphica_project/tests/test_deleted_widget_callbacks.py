@@ -1,5 +1,6 @@
 """閉じて消えた部品に、あとから届いた知らせが触らない。"""
 import sys
+import time
 
 import pytest
 import shiboken6
@@ -49,7 +50,10 @@ def test_the_copy_button_is_restored(errors):
     before = dialog.copy_button.text()
     dialog._on_copy()
     assert not dialog.copy_button.isEnabled()
-    QTest.qWait(1300)
+    # 混んでいる CI では、1.2 秒のタイマーが遅れて届く
+    deadline = time.monotonic() + 15
+    while not dialog.copy_button.isEnabled() and time.monotonic() < deadline:
+        QTest.qWait(50)
     assert dialog.copy_button.isEnabled() and dialog.copy_button.text() == before and errors == []
 
 

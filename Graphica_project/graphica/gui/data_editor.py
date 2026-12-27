@@ -121,7 +121,7 @@ class DataEditorDialog(ScreenFitDialog):
             button.setText("")
             button.setIcon(icon_utils.icon(icon_name, size=18))
             button.setProperty("iconOnly", True)
-            button.setFixedSize(34, 34)
+            theme.set_own_size(button, theme.CONTROL_HEIGHT, theme.CONTROL_HEIGHT)
             # フォーカスが残ると :focus の枠が次の操作まで出たままになる
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 

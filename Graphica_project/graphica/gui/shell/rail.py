@@ -63,7 +63,7 @@ class ActivityRail(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedWidth(RAIL_WIDTH)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(9, 8, 9, 8)
+        layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(RAIL_SPACING)
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)

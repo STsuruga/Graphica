@@ -28,7 +28,7 @@ class EmptyNote(QWidget):
         self._icon_name = icon_name
         self._icon_size = icon_size
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 12, 20, 12)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
         self._icon_label = QLabel()
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)

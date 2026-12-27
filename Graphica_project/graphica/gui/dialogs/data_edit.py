@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from graphica.core.safe_eval import column_reference
-from graphica.gui.theme import apply_form_spacing
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 
 
@@ -305,8 +304,6 @@ class ColumnStringOpsDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_mode(self):
         return self.mode_combo.currentText()
 
@@ -373,8 +370,6 @@ class FindReplaceDialog(ScreenFitDialog):
         self.status_label.setWordWrap(True)
         layout.addWidget(self.status_label)
 
-        apply_form_spacing(self)
-
     def get_search_text(self):
         return self.search_edit.text()
 
@@ -424,8 +419,6 @@ class RowFilterDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_formula(self):
         return self.formula_edit.text().strip()
@@ -514,8 +507,6 @@ class DuplicateXDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(方法 "average" | "remove", 出力名("remove" では使わない))"""
         mode = "average" if self.mode_combo.currentText() == self.MODE_AVERAGE else "remove"
@@ -563,8 +554,6 @@ class ReplicateErrorDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """(列名のリスト, 誤差の種類 'SD' / 'SEM' / '95%CI', 出力の列名のもと)"""
