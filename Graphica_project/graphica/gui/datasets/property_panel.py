@@ -9,7 +9,8 @@ from graphica.core.marker_style import MARKER_EDGE_COLOR, MARKER_FILL_COLOR, mar
 from graphica.gui.binding import Binder
 from graphica.gui.builders import canvas_area, property_sections, property_widgets
 from graphica.gui.shell import bottom_panel, inspector
-from graphica.gui.dataset_bindings import DATASET_PROPERTY_BINDINGS, NO_ERROR_COLUMN_LABEL, NO_MARKER
+from graphica.gui.dataset_bindings import (DATASET_PROPERTY_BINDINGS, NO_MARKER, chosen_error_column,
+                                           fill_error_column_combo)
 from graphica.gui.dataset_style_icon import NON_LINE_PLOT_TYPES, NON_MARKER_PLOT_TYPES
 
 logger = logging.getLogger(__name__)
@@ -353,12 +354,8 @@ class DatasetPropertyPanel:
             self._app.x_err_col_combo.blockSignals(True)
             self._app.y_err_col_combo.blockSignals(True)
 
-            self._app.x_err_col_combo.clear()
-            self._app.y_err_col_combo.clear()
-            self._app.x_err_col_combo.addItems([NO_ERROR_COLUMN_LABEL] + all_columns)
-            self._app.y_err_col_combo.addItems([NO_ERROR_COLUMN_LABEL] + all_columns)
-            self._app.x_err_col_combo.setCurrentText(dataset.x_err_col_name or NO_ERROR_COLUMN_LABEL)
-            self._app.y_err_col_combo.setCurrentText(dataset.y_err_col_name or NO_ERROR_COLUMN_LABEL)
+            fill_error_column_combo(self._app.x_err_col_combo, all_columns, dataset.x_err_col_name)
+            fill_error_column_combo(self._app.y_err_col_combo, all_columns, dataset.y_err_col_name)
 
             self._app.x_err_col_combo.blockSignals(False)
             self._app.y_err_col_combo.blockSignals(False)
@@ -587,10 +584,8 @@ class DatasetPropertyPanel:
         if dataset is None:
             return
 
-        new_x_err = self._app.x_err_col_combo.currentText()
-        new_y_err = self._app.y_err_col_combo.currentText()
-        new_x_err_col = None if (not new_x_err or new_x_err == NO_ERROR_COLUMN_LABEL) else new_x_err
-        new_y_err_col = None if (not new_y_err or new_y_err == NO_ERROR_COLUMN_LABEL) else new_y_err
+        new_x_err_col = chosen_error_column(self._app.x_err_col_combo)
+        new_y_err_col = chosen_error_column(self._app.y_err_col_combo)
 
         old_values, new_values = {}, {}
         if new_x_err_col != dataset.x_err_col_name:

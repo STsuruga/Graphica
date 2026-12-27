@@ -5,9 +5,10 @@
 変更は専用の処理が受ける(凡例名・色・第 2 Y 軸・描画先・2D・値域)。
 """
 from graphica.core.dataset import linestyle_name
+from graphica.core.i18n import tr
 from graphica.gui.binding import WATCH, Binding, check, found_text, item_data, number, shown_text
 
-# 誤差列の欄で「誤差列を使わない」を表す選択肢
+# 誤差列の欄で「誤差列を使わない」を表す選択肢の表示。同じ名前の列もありうるので、判定は文字でなく位置(先頭)でする
 NO_ERROR_COLUMN_LABEL = "(なし)"
 # データ点ラベルの内容の欄で「Y値そのもの」を表す選択肢
 POINT_LABEL_Y_VALUE_LABEL = "Y値"
@@ -21,6 +22,17 @@ MARKER_CHOICES = (
 )
 
 _PANEL = 'property_panel.'
+
+
+def fill_error_column_combo(combo, columns, current):
+    """先頭に「誤差列を使わない」、その後に列の名前を並べる。"""
+    combo.clear()
+    combo.addItems([tr(NO_ERROR_COLUMN_LABEL)] + columns)
+    combo.setCurrentIndex(columns.index(current) + 1 if current in columns else 0)
+
+
+def chosen_error_column(combo):
+    return combo.currentText() if combo.currentIndex() > 0 else None
 
 
 def _linestyle(key, widget):

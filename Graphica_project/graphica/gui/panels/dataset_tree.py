@@ -465,7 +465,7 @@ class DatasetTreePanel:
 
         self._app.x_col_combo.currentTextChanged.connect(self._app.property_panel.on_plot_column_changed)
         self._app.y_col_combo.currentTextChanged.connect(self._app.property_panel.on_plot_column_changed)
-        self._app.x_err_col_combo.currentTextChanged.connect(self._app.property_panel.on_error_column_changed)
-        self._app.y_err_col_combo.currentTextChanged.connect(self._app.property_panel.on_error_column_changed)
+        self._app.x_err_col_combo.currentIndexChanged.connect(self._app.property_panel.on_error_column_changed)
+        self._app.y_err_col_combo.currentIndexChanged.connect(self._app.property_panel.on_error_column_changed)
 
         self._app.z_col_combo.currentTextChanged.connect(self._app.property_panel.on_z_column_changed)

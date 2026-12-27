@@ -29,11 +29,11 @@ import graphica.gui.datasets.operations.processing as processing_module
 import graphica.gui.datasets.operations.fitting as fitting_module
 import graphica.gui.datasets.operations.transfer as transfer_module
 import graphica.gui.datasets.actions_menu as actions_menu_module
-import graphica.gui.datasets.property_panel as property_panel_module
 import graphica.gui.datasets.overlays as overlays_module
 import graphica.gui.datasets.plugin_runs as plugin_runs_module
 import graphica.gui.panels.dataset_tree as dataset_mixin_module
 import graphica.gui.panels.axis_settings as settings_mixin_module
+from graphica.gui.dataset_bindings import NO_ERROR_COLUMN_LABEL
 from graphica.gui.main_window import PlotterApp
 from graphica.gui.dialogs import (
     NormalizeDatasetDialog, PluginParamDialog, DatasetArithmeticDialog, SavGolDialog, ColumnCalculatorDialog, ColorPaletteDialog,
@@ -3980,7 +3980,7 @@ def test_error_column_changed_sets_and_clears_error_columns(tmp_path, monkeypatc
 
     assert ds.y_err_col_name == 'yerr'
 
-    window.y_err_col_combo.setCurrentText(property_panel_module.NO_ERROR_COLUMN_LABEL)
+    window.y_err_col_combo.setCurrentText(NO_ERROR_COLUMN_LABEL)
 
     assert ds.y_err_col_name is None
 
