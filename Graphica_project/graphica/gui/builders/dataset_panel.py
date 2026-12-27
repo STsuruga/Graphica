@@ -10,7 +10,7 @@ from graphica.core.i18n import tr
 from graphica.core.marker_style import (
     DEFAULT_MARKER_EDGE_WIDTH, MARKER_EDGE_COLOR, MARKER_EDGE_SAME, MARKER_FILL_COLOR, MARKER_FILL_HOLLOW,
     MARKER_FILL_SOLID)
-from graphica.gui import motion
+from graphica.gui import motion, theme
 from graphica.gui.builders import property_widgets
 from graphica.gui.builders.property_sections import put_switch_in_section_header
 from graphica.gui.builders.common import (
@@ -64,7 +64,7 @@ def build_dataset_list_buttons(app):
         button.setText("")
         button.setIcon(_svg_icon(icon_name, size=18))
         button.setProperty("iconOnly", True)
-        button.setFixedSize(34, 34)
+        theme.set_own_size(button, 34, 34)
         # フォーカスを持つと、押した後も :focus の枠が残って押されたままに見える
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
@@ -534,7 +534,7 @@ def replace_dataset_list_with_tree(app):
     container = QWidget(parent_widget)
     container_layout = QVBoxLayout(container)
     container_layout.setContentsMargins(0, 0, 0, 0)
-    container_layout.setSpacing(6)
+    container_layout.setSpacing(8)
 
     search_edit = QLineEdit(container)
     search_edit.setObjectName("dataset_search_edit")

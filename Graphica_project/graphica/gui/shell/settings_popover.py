@@ -89,7 +89,7 @@ class SettingsPopover(QFrame):
         body.setObjectName("settings_popover")
         outer.addWidget(body)
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(0)
 
         title_row = QHBoxLayout()
@@ -108,11 +108,11 @@ class SettingsPopover(QFrame):
         subtitle.setObjectName("settings_popover_sub")
         subtitle.setWordWrap(True)
         layout.addWidget(subtitle)
-        layout.addSpacing(10)
+        layout.addSpacing(12)
 
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
-        grid.setVerticalSpacing(6)
+        grid.setVerticalSpacing(8)
         self.swatches = []
         for index, (name, color) in enumerate(THEME_COLOR_PRESETS):
             swatch = _Swatch(tr(name), color)
@@ -128,7 +128,7 @@ class SettingsPopover(QFrame):
         custom_row.setSpacing(8)
         self.custom_button = QPushButton()
         self.custom_button.setObjectName("settings_custom_color")
-        self.custom_button.setFixedSize(34, 30)
+        theme.set_own_size(self.custom_button, 34, theme.CONTROL_HEIGHT)
         self.custom_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.custom_button.clicked.connect(self._on_custom)
         custom_text = QVBoxLayout()
@@ -149,9 +149,9 @@ class SettingsPopover(QFrame):
         layout.addWidget(custom_box)
 
         preview = QGridLayout()
-        preview.setContentsMargins(0, 10, 0, 0)
-        preview.setHorizontalSpacing(10)
-        preview.setVerticalSpacing(6)
+        preview.setContentsMargins(0, 12, 0, 0)
+        preview.setHorizontalSpacing(8)
+        preview.setVerticalSpacing(8)
         self.light_chip, self.dark_chip = _ColorChip(), _ColorChip()
         self.light_hex, self.dark_hex = QLabel(), QLabel()
         for row, (text, chip, hex_label) in enumerate(((tr("ライトで使う色"), self.light_chip, self.light_hex),
@@ -160,7 +160,7 @@ class SettingsPopover(QFrame):
             label.setObjectName("settings_popover_label")
             hex_label.setObjectName("settings_popover_mono")
             value = QHBoxLayout()
-            value.setSpacing(6)
+            value.setSpacing(8)
             value.addWidget(chip)
             value.addWidget(hex_label)
             value.addStretch(1)
@@ -171,7 +171,7 @@ class SettingsPopover(QFrame):
         self.note_label = QLabel()
         self.note_label.setObjectName("settings_popover_note")
         self.note_label.setWordWrap(True)
-        layout.addSpacing(10)
+        layout.addSpacing(12)
         layout.addWidget(self.note_label)
 
         buttons = QHBoxLayout()
@@ -200,7 +200,7 @@ class SettingsPopover(QFrame):
             swatch.setChecked(swatch.color == color)
             swatch.update()
         self.custom_button.setStyleSheet(
-            f"background: {color}; border: 1px solid {theme.current_tokens()['border_strong']}; border-radius: 7px;")
+            f"background: {color}; border: 1px solid {theme.current_tokens()['border_strong']}; border-radius: 7px; padding: 0;")
         self.hex_label.setText(color)
         light, dark, note = theme_color_preview(color)
         self.light_chip.set_color(light)
@@ -210,7 +210,8 @@ class SettingsPopover(QFrame):
         self.note_label.setText(note)
         self.note_label.setVisible(bool(note))
         self.close_button.setIcon(_svg_icon("x", size=14))
-        self.adjustSize()
+        # adjustSize() は、折り返す文字の高さを中身の幅で決めるので、窓の幅で決め直す
+        self.resize(POPOVER_WIDTH, self.layout().totalHeightForWidth(POPOVER_WIDTH))
 
     def _on_custom(self):
         # 色の画面を開くとポップアップは閉じる(フォーカスが外れる)ので、選び終えてから当てる

@@ -11,7 +11,7 @@ from graphica.core.i18n import tr
 from graphica.gui import ui_mode
 from graphica.gui.shell.icons import themed_icon
 from graphica.gui.shell.rail import RAIL_WIDTH
-from graphica.gui.theme import make_toggle_switch
+from graphica.gui.theme import CONTROL_HEIGHT, make_toggle_switch, set_own_size
 
 HEADER_HEIGHT = 48
 HEADER_BUTTON_SIZE = 30
@@ -109,7 +109,7 @@ class AppHeader(QWidget):
 
         layout = QHBoxLayout()
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(4)
         outer.addLayout(layout, 1)
 
         self.logo = QLabel()
@@ -131,7 +131,7 @@ class AppHeader(QWidget):
         layout.addStretch(1)
         self.search_button = self._make_search_button()
         layout.addWidget(self.search_button)
-        layout.addSpacing(10)
+        layout.addSpacing(8)
 
         # AI 連携がオンの間だけ出る印。押すと環境設定の「AI 連携」が開く
         self.ai_button = QPushButton("AI")
@@ -169,7 +169,7 @@ class AppHeader(QWidget):
         self.export_button.setToolTip(tr("エクスポート"))
         self.export_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.export_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.export_button.setFixedSize(34, 30)
+        set_own_size(self.export_button, 34, CONTROL_HEIGHT)
         self.export_button.setIconSize(QSize(17, 17))
         self.export_button.setIcon(themed_icon(EXPORT_ICON, size=17, token="on_accent"))
         layout.addWidget(self.export_button)
@@ -179,10 +179,10 @@ class AppHeader(QWidget):
         button.setObjectName("command_search")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        button.setFixedSize(SEARCH_WIDTH, 30)
+        set_own_size(button, SEARCH_WIDTH, CONTROL_HEIGHT)
         inner = QHBoxLayout(button)
-        inner.setContentsMargins(10, 0, 8, 0)
-        inner.setSpacing(6)
+        inner.setContentsMargins(8, 0, 8, 0)
+        inner.setSpacing(8)
         self.search_icon = QLabel()
         self.search_icon.setPixmap(themed_icon("search", size=15, token="text_muted").pixmap(15, 15))
         text = QLabel(tr("コマンドを検索"))

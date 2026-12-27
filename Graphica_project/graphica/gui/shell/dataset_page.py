@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QSizePo
 
 from graphica.core.analysis import sample_standard_deviation
 from graphica.core.i18n import tr
+from graphica.gui import theme
 from graphica.gui.builders.common import discard_widget
 from graphica.gui.dataset_style_icon import make_dataset_style_icon
 from graphica.gui.shell.icons import themed_icon
@@ -37,7 +38,7 @@ def _ghost(button, icon_name, size=30):
     button.setProperty("iconOnly", True)
     button.setProperty("ghostButton", True)
     button.setText("")
-    button.setFixedSize(size, size)
+    theme.set_own_size(button, size, size)
     button.setIconSize(QSize(18, 18))
     button.setIcon(themed_icon(icon_name))
     button.setProperty("iconName", icon_name)
@@ -83,8 +84,8 @@ class DatasetPage(QWidget):
 
         # 見出し
         head = QHBoxLayout()
-        head.setContentsMargins(14, 0, 10, 0)
-        head.setSpacing(6)
+        head.setContentsMargins(12, 0, 12, 0)
+        head.setSpacing(8)
         title = QLabel(tr("データセット"))
         title.setObjectName("panel_title")
         self.count_label = QLabel("0")
@@ -97,6 +98,7 @@ class DatasetPage(QWidget):
         head.addWidget(_ghost(app.new_folder_button, "folder-plus", size=28))
         add_button = app.ui.add_dataset_button
         add_button.setProperty("iconOnly", False)
+        add_button.setFlat(False)
         add_button.setProperty("primaryButton", True)
         add_button.setText(tr("追加"))
         add_button.setMinimumSize(0, 0)
@@ -130,8 +132,8 @@ class DatasetPage(QWidget):
         stats_layout.setContentsMargins(0, 0, 0, 0)
         stats_layout.setSpacing(0)
         stats_head = QHBoxLayout()
-        stats_head.setContentsMargins(14, 6, 14, 6)
-        stats_head.setSpacing(6)
+        stats_head.setContentsMargins(12, 8, 12, 8)
+        stats_head.setSpacing(8)
         self.stats_swatch = QLabel()
         self.stats_name = ElidedLabel("-")
         self.stats_name.setObjectName("stats_target_label")
@@ -142,14 +144,14 @@ class DatasetPage(QWidget):
         stats_layout.addWidget(self._card_row((("n", "点の数"), ("mean", "平均"), ("sd", "標準偏差"))))
         app.dataset_stats_advanced_row = self._card_row((("min", "最小"), ("max", "最大"), ("missing", "欠損")))
         stats_layout.addWidget(app.dataset_stats_advanced_row)
-        stats_layout.addSpacing(6)
+        stats_layout.addSpacing(4)
         layout.addWidget(self.stats_box)
 
         # 操作のボタンの行
         foot = QFrame()
         foot.setObjectName("panel_foot")
         foot_layout = QHBoxLayout(foot)
-        foot_layout.setContentsMargins(8, 6, 8, 6)
+        foot_layout.setContentsMargins(8, 4, 8, 4)
         foot_layout.setSpacing(2)
         for attr, icon_name in FOOT_BUTTONS:
             foot_layout.addWidget(_ghost(getattr(app, attr), icon_name))
@@ -201,8 +203,8 @@ class DatasetPage(QWidget):
         row = QWidget()
         row.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         grid = QGridLayout(row)
-        grid.setContentsMargins(12, 0, 12, 6)
-        grid.setSpacing(6)
+        grid.setContentsMargins(12, 0, 12, 8)
+        grid.setSpacing(8)
         for column, (key, label) in enumerate(entries):
             card = StatCard(tr(label))
             self.cards[key] = card

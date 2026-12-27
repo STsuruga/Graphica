@@ -109,7 +109,11 @@ class ScreenFitDialog(QDialog):
         if self._is_fixed_size():
             return layout.totalSizeHint().height()
         hidden = self._scroll_page.hidden_height() if self._scroll_page is not None else 0
-        return layout.totalMinimumSize().height() + hidden
+        needed = layout.totalMinimumSize().height()
+        if layout.hasHeightForWidth():
+            # 折り返す文は、今の幅で何行になるかで高さが決まる
+            needed = max(needed, layout.totalMinimumHeightForWidth(max(self.width(), layout.totalMinimumSize().width())))
+        return needed + hidden
 
     def _fit_height(self, screen):
         margins = self.windowHandle().frameMargins()

@@ -23,7 +23,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QPixmap
 from graphica.core.i18n import tr
 from graphica.gui import dialog_dirs
-from graphica.gui.theme import apply_form_spacing
 from graphica.core.cvd_simulation import CVD_TYPE_LABELS
 from graphica.gui.cvd_preview import simulate_qimage
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
@@ -145,8 +144,6 @@ class BatchExportDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         self.layout().addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def _on_add_project_files(self):
         paths, _ = dialog_dirs.get_open_file_names(
             self, dialog_dirs.PROJECT, "プロジェクトファイルを選択", "Graphica Project (*.gra *.graphica)"
@@ -248,8 +245,6 @@ class CaptionGeneratorDialog(ScreenFitDialog):
             widget.textChanged.connect(self._update_preview)
         self.width_combo.currentTextChanged.connect(self._update_preview)
         self._update_preview()
-
-        apply_form_spacing(self)
 
     def _on_browse_image(self):
         file_path, _ = dialog_dirs.get_open_file_name(

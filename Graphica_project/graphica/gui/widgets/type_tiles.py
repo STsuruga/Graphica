@@ -119,7 +119,7 @@ class _TypeTile(QToolButton):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setFixedHeight(48)
         # 文字は下に寄せ、上の空きに絵を描く
-        self.setStyleSheet("padding-top: 22px;")
+        self.setStyleSheet("padding-top: 22px;")  # 段階外: 絵の高さの分
 
     def sizeHint(self):
         return QSize(56, 48)
@@ -143,7 +143,7 @@ class TypeTileGroup(QWidget):
         super().__init__(parent)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        layout.setSpacing(4)
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
         self._group.idClicked.connect(self.setCurrentIndex)

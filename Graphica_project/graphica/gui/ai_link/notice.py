@@ -16,7 +16,7 @@ class AiNotice(QFrame):
         self.setObjectName("ai_notice")
         self.document_id = None
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(14, 8, 8, 8)
+        layout.setContentsMargins(12, 8, 8, 8)
         layout.setSpacing(12)
         self.label = QLabel()
         # AI のアプリが名乗った名前が入るので、書式として読ませない

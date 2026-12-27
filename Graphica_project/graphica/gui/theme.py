@@ -6,7 +6,7 @@ import tempfile
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractItemDelegate, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QFrame,
-                               QProxyStyle, QStyle, QStyledItemDelegate, QStyleFactory)
+                               QProxyStyle, QPushButton, QStyle, QStyledItemDelegate, QStyleFactory)
 
 from graphica.gui.icon_utils import icon as _svg_icon
 from graphica.gui import motion
@@ -33,6 +33,12 @@ FORM_ROW_SPACING = 8  # フォームの行の間
 # 1行の入力欄・選択欄・ふつうのボタン・セグメントの高さ。QSS の min-height は、上下の余白 4px と枠 1px を除いた分
 CONTROL_HEIGHT = 32
 CONTROL_CONTENT_HEIGHT = CONTROL_HEIGHT - 2 * (4 + 1)
+# 余白を指定しないレイアウトの値(解析などの窓はほとんどがこれ)
+WINDOW_MARGIN = 12
+BOX_MARGIN = 8
+LAYOUT_SPACING = 8
+TABLE_CELL_PADDING = 4  # 表のセルの左右
+LIST_ITEM_PADDING = 4
 # 選択の角丸を描くデリゲートが使う(一覧の項目と同じ段)
 DATASET_LIST_ITEM_RADIUS = RADIUS_MD
 
@@ -144,7 +150,7 @@ QToolTip {{
     background: {surface};
     color: {text_primary};
     border: 1px solid {border_strong};
-    padding: 4px 6px;
+    padding: 4px 8px;
     border-radius: {radius_sm};
 }}
 
@@ -156,7 +162,7 @@ QMenuBar {{
 }}
 QMenuBar::item {{
     background: transparent;
-    padding: 4px 10px;
+    padding: 4px 8px;
     border-radius: {radius_sm};
 }}
 QMenuBar::item:selected {{
@@ -170,7 +176,7 @@ QMenu {{
     padding: 4px;
 }}
 QMenu::item {{
-    padding: 6px 24px 6px 12px;
+    padding: 4px 24px 4px 12px;
     border-radius: {radius_sm};
 }}
 QMenu::item:selected {{
@@ -219,7 +225,7 @@ QToolButton#bottom_tab {{
     background: transparent;
     border: none;
     border-radius: {radius_md};
-    padding: 4px 10px;
+    padding: 4px 8px;
     color: {text_secondary};
 }}
 QToolButton#bottom_tab:hover {{
@@ -233,13 +239,13 @@ QLabel#bottom_badge {{
     background: {surface_2};
     color: {text_secondary};
     border-radius: {radius_sm};
-    padding: 0 6px;
+    padding: 0 8px;
     font-size: 10.5px;
 }}
 QLabel#fit_problems, QLabel#changed_source_note {{
     background: {warning_soft};
     border-radius: {radius_sm};
-    padding: 5px 8px;
+    padding: 4px 8px;
 }}
 QLabel#bottom_badge[ok="false"] {{
     background: {warning_soft};
@@ -269,16 +275,16 @@ QTableView#bottom_data_table {{
 }}
 QTableView#bottom_data_table::item {{
     border-bottom: 1px solid {border};
-    padding: 0 14px;
+    padding: 0 12px;
 }}
 QTableView#bottom_data_table QHeaderView::section {{
-    padding: 4px 14px;
+    padding: 4px 12px;
     font-weight: 600;
 }}
 QPlainTextEdit#bottom_log, QTextEdit#fit_info_textedit {{
     background: transparent;
     border: none;
-    padding: 6px 10px;
+    padding: 8px 12px;
 }}
 /* フィット結果の表: 桁がそろうよう等幅の数字。下のパネルの枠の中なので表の枠は付けない */
 QTableWidget#fit_result_table {{
@@ -291,7 +297,7 @@ QTableWidget#fit_result_table {{
 }}
 QTableWidget#fit_result_table::item {{
     border-bottom: 1px solid {border};
-    padding: 0 10px;
+    padding: 0 8px;
 }}
 QLabel#fit_result_title {{
     font-weight: 600;
@@ -366,17 +372,17 @@ QFrame#start_line {{
     border: none;
 }}
 QPushButton#start_open_button, QPushButton#start_sample_button {{
-    padding: 7px 16px;
+    padding: 4px 16px;
 }}
 QPushButton#start_open_button:focus {{
     border: 2px solid {text_primary};
-    padding: 6px 15px;
+    padding: 3px 15px; /* 段階外: 枠が 1px 太い分を引いて、大きさを変えない */
 }}
 QPushButton#start_sample_button:focus {{
     background: {surface};
     color: {text_primary};
     border: 2px solid {accent};
-    padding: 6px 15px;
+    padding: 3px 15px; /* 段階外: 枠が 1px 太い分を引いて、大きさを変えない */
 }}
 QPushButton#start_recent_row {{
     background: transparent;
@@ -397,7 +403,7 @@ QPushButton#start_link {{
     background: transparent;
     border: 1px solid transparent;
     border-radius: {radius_md};
-    padding: 5px 10px;
+    padding: 4px 8px;
     color: {accent_fg};
 }}
 QPushButton#start_link:hover {{
@@ -423,7 +429,7 @@ QToolButton#card_button {{
     background: transparent;
     border: none;
     border-radius: {radius_md};
-    padding: 3px;
+    padding: 4px;
 }}
 QToolButton#card_button:hover {{
     background: {surface_2};
@@ -437,13 +443,13 @@ QToolBar#plot_toolbar {{
     background: transparent;
     border: none;
     border-bottom: 1px solid {border};
-    padding: 0 0 6px 0;
+    padding: 0 0 8px 0;
     spacing: 0;
 }}
 QToolBar#plot_toolbar QToolButton {{
     border: none;
     border-radius: {radius_md};
-    padding: 3px 6px;
+    padding: 4px;
     margin: 0 2px 0 0;
     color: {text_primary};
     font-size: 12px;
@@ -454,7 +460,7 @@ QToolBar#plot_toolbar QToolButton[toolSegment="last"] {{
     background: {surface_2};
     border-radius: 0;
     margin: 0;
-    padding: 4px 7px;
+    padding: 4px 8px;
 }}
 QToolBar#plot_toolbar QToolButton[toolSegment="first"] {{
     border-top-left-radius: {radius_md};
@@ -496,12 +502,12 @@ QToolBar#plot_tool_rail {{
     border: 1px solid {border};
     border-radius: {radius_xl};
     padding: 4px;
-    spacing: 3px;
+    spacing: 4px;
 }}
 QToolBar#plot_tool_rail QToolButton {{
     border: none;
     border-radius: {radius_lg};
-    padding: 6px;
+    padding: 8px;
 }}
 QToolBar#plot_tool_rail QToolButton:hover {{
     background: {surface_2};
@@ -551,7 +557,7 @@ QStatusBar QLabel#status_text, QStatusBar QLabel#status_coordinates {{
     color: {text_secondary};
     font-size: 11px;
     background: transparent;
-    padding: 0 6px;
+    padding: 0 8px;
 }}
 QStatusBar QLabel#status_coordinates {{
     font-family: "Consolas", "Menlo", monospace;
@@ -593,7 +599,7 @@ QLabel#settings_popover_note {{
     color: {text_secondary};
     background: {surface_2};
     border-radius: {radius_md};
-    padding: 6px 8px;
+    padding: 8px;
     font-size: 11.5px;
 }}
 QFrame#settings_popover_row {{
@@ -626,7 +632,7 @@ QDockWidget {{
 }}
 QDockWidget::title {{
     background: {surface_2};
-    padding: 6px 8px;
+    padding: 8px;
     border-bottom: 1px solid {border};
     border-top-left-radius: {radius_lg};
     border-top-right-radius: {radius_lg};
@@ -665,8 +671,8 @@ QGroupBox {{
     border: none;
     border-top: 1px solid {border};
     border-radius: 0;
-    margin-top: 6px;
-    padding-top: 30px;
+    margin-top: 8px;
+    padding-top: 32px;
     font-weight: 500;
 }}
 QGroupBox::title {{
@@ -685,8 +691,8 @@ QGroupBox::title {{
 QDockWidget QGroupBox {{
     border: none;
     border-radius: 0;
-    margin-top: 18px;
-    padding-top: 6px;
+    margin-top: 16px;
+    padding-top: 8px;
 }}
 /* 折りたたみの中身のグループボックス(collapsibleBody)はタイトルを外のボタンに移したので、
    タイトル用の上の余白(margin-top と padding-top で 24px)を 0 にする。 */
@@ -818,7 +824,7 @@ QPushButton {{
     background: {surface};
     border: 1px solid {border_strong};
     border-radius: {radius_md};
-    padding: 5px 14px;
+    padding: 4px 12px;
 }}
 QPushButton:hover {{
     background: {surface_2};
@@ -842,16 +848,22 @@ QPushButton:focus, QToolButton:focus {{
     border: 1px solid {accent};
 }}
 
-/* --- 右の欄の1行の部品は、種類が違っても同じ高さにする --- */
-QDockWidget QPushButton, QDockWidget QLineEdit, QDockWidget QSpinBox, QDockWidget QDoubleSpinBox,
-QDockWidget QComboBox {{
+/* --- 1行の部品は、種類が違っても同じ高さにする。min-height は setFixedSize() より強いので、高さを自分で
+   決めるボタン(アイコンだけのものなど)は theme.set_own_size() で外す(flat は、ほかに使っていない目印) --- */
+QPushButton[flat="false"], QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {{
     min-height: {control_content_height}px;
-    padding-top: 4px;
-    padding-bottom: 4px;
 }}
 /* 上下のボタンの分だけ少し高くなるので、上限も決める */
-QDockWidget QSpinBox, QDockWidget QDoubleSpinBox {{
+QSpinBox, QDoubleSpinBox {{
     max-height: {control_content_height}px;
+}}
+/* 表の中の欄は、行の高さに合わせる */
+QAbstractItemView QLineEdit, QAbstractItemView QSpinBox, QAbstractItemView QDoubleSpinBox,
+QAbstractItemView QComboBox {{
+    min-height: 0;
+    max-height: 16777215px;
+    padding-top: 2px;
+    padding-bottom: 2px;
 }}
 /* --- アイコンだけの正方形のボタン(大きさは Python 側の setFixedSize) --- */
 QPushButton[iconOnly="true"] {{
@@ -902,7 +914,7 @@ QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-position: top right;
     width: 16px;
     height: 13px;
-    margin: 1px 2px 1px 1px;
+    margin: 1px 2px 1px 1px; /* 段階外: 入力欄の枠に触れない分だけ離す */
     border: 1px solid transparent;
     border-radius: {radius_sm};
     background: transparent;
@@ -912,7 +924,7 @@ QSpinBox::down-button, QDoubleSpinBox::down-button {{
     subcontrol-position: bottom right;
     width: 16px;
     height: 13px;
-    margin: 1px 2px 1px 1px;
+    margin: 1px 2px 1px 1px; /* 段階外: 入力欄の枠に触れない分だけ離す */
     border: 1px solid transparent;
     border-radius: {radius_sm};
     background: transparent;
@@ -998,17 +1010,17 @@ QHeaderView::section {{
     color: {text_secondary};
     border: none;
     border-bottom: 1px solid {border};
-    padding: 4px 6px;
+    padding: 4px 8px;
 }}
-QTreeWidget::item, QListWidget::item, QTableWidget::item {{
-    padding: 3px;
+QTableWidget::item {{
+    padding: 2px {table_cell_padding}px;
 }}
 QTreeWidget::item:selected, QListWidget::item:selected, QTableWidget::item:selected {{
     background: {accent_soft};
     color: {text_primary};
 }}
 QTreeWidget::item, QListWidget::item {{
-    padding: 5px 4px;
+    padding: {list_item_padding}px;
     border-radius: {radius_sm};
 }}
 
@@ -1034,7 +1046,8 @@ QLineEdit#dataset_search_edit {{
     border: none;
     background: {surface_2};
     border-radius: {radius_md};
-    padding: 5px 9px;
+    min-height: 24px; /* 枠が無い分を足して、ほかの欄と同じ高さにする */
+    padding: 4px 8px;
 }}
 
 /* --- タブ --- */
@@ -1058,7 +1071,7 @@ QLabel#subplot_target_name {{
 QTabBar::tab {{
     background: transparent;
     color: {text_secondary};
-    padding: 6px 14px;
+    padding: 8px 12px;
     margin-right: 2px;
     border-top-left-radius: {radius_md};
     border-top-right-radius: {radius_md};
@@ -1086,7 +1099,7 @@ QLabel#toast {{
     background: {text_primary};
     color: {surface};
     border-radius: {radius_md};
-    padding: 8px 14px;
+    padding: 8px 12px;
 }}
 /* AI が見た目を変えたことを知らせる帯(ai_link/notice.py) */
 QFrame#ai_notice {{
@@ -1355,7 +1368,7 @@ QLabel#kbd_hint {{
     background: {surface_2};
     border: none;
     border-radius: {radius_sm};
-    padding: 1px 5px;
+    padding: 2px 4px;
     font-size: 10.5px;
 }}
 /* 上部バーのモードの切り替え(「アドバンスド」とスイッチ) */
@@ -1452,7 +1465,7 @@ QLabel#count_pill {{
     background: {surface_2};
     color: {text_secondary};
     border-radius: 9px;
-    padding: 0 7px;
+    padding: 0 8px;
     font-size: 11px;
 }}
 QLabel#stats_target_label {{
@@ -1468,7 +1481,7 @@ QWidget#side_page_body {{
 QLabel#side_page_section {{
     color: {text_muted};
     font-size: 11.5px;
-    padding: 10px 6px 4px 6px;
+    padding: 12px 8px 4px 8px;
     background: transparent;
 }}
 QLabel#side_page_note {{
@@ -1534,7 +1547,8 @@ QPushButton#plugin_row_button {{
     background: {surface};
     border: 1px solid {border};
     border-radius: {radius_md};
-    padding: 2px 9px;
+    padding: 2px 8px;
+    min-height: 0;
 }}
 QPushButton#plugin_row_button:hover {{
     border-color: {accent_fg};
@@ -1547,7 +1561,7 @@ QLabel#plugin_restart_notice {{
     background: {accent_soft};
     color: {accent_fg};
     border-radius: {radius_md};
-    padding: 7px 10px;
+    padding: 8px 12px;
 }}
 QFrame#panel_foot {{
     background: transparent;
@@ -1560,7 +1574,7 @@ QToolButton#section_header {{
     background: transparent;
     border: none;
     border-radius: 0;
-    padding: 9px 0 5px 0;
+    padding: 8px 0 4px 0;
     text-align: left;
     font-weight: 600;
     color: {text_primary};
@@ -1596,6 +1610,8 @@ def build_qss(tokens: dict) -> str:
     format_args["spin_up_arrow_disabled_url"] = _spinbox_arrow_icon_url("up", tokens["text_muted"])
     format_args["spin_down_arrow_disabled_url"] = _spinbox_arrow_icon_url("down", tokens["text_muted"])
     _heading_pt, subheading_pt = heading_point_sizes()
+    format_args["table_cell_padding"] = TABLE_CELL_PADDING
+    format_args["list_item_padding"] = LIST_ITEM_PADDING
     format_args["control_content_height"] = CONTROL_CONTENT_HEIGHT
     format_args["subheading_pt"] = f"{subheading_pt:.1f}"
     for name, value in (("sm", RADIUS_SM), ("md", RADIUS_MD), ("lg", RADIUS_LG), ("xl", RADIUS_XL)):
@@ -1633,6 +1649,21 @@ def build_palette(tokens: dict) -> QPalette:
     return palette
 
 
+_LAYOUT_MARGINS = frozenset((QStyle.PixelMetric.PM_LayoutLeftMargin, QStyle.PixelMetric.PM_LayoutTopMargin,
+                             QStyle.PixelMetric.PM_LayoutRightMargin, QStyle.PixelMetric.PM_LayoutBottomMargin))
+_LAYOUT_SPACINGS = frozenset((QStyle.PixelMetric.PM_LayoutHorizontalSpacing, QStyle.PixelMetric.PM_LayoutVerticalSpacing))
+
+
+def set_own_size(button, width=None, height=None):
+    """1行の部品の高さ(QSS の min-height)を受けない、大きさを自分で決めるボタンにする。"""
+    if isinstance(button, QPushButton):
+        button.setFlat(True)
+    if width is not None:
+        button.setFixedWidth(width)
+    if height is not None:
+        button.setFixedHeight(height)
+
+
 def _is_toggle_switch(widget):
     """スイッチの見た目にするのはチェックボックスだけ。型を先に確かめる(Qt から渡る widget を、PySide が
     消えた別の部品の器と取り違えて返すことがあり、そのまま property() を呼ぶと例外が連鎖する)。"""
@@ -1667,6 +1698,10 @@ class _FlatThemeProxyStyle(QProxyStyle):
         return super().standardPixmap(standard_pixmap, option, widget)
 
     def pixelMetric(self, metric, option=None, widget=None):
+        if metric in _LAYOUT_MARGINS:
+            return WINDOW_MARGIN if widget is not None and widget.isWindow() else BOX_MARGIN
+        if metric in _LAYOUT_SPACINGS:
+            return LAYOUT_SPACING
         if _is_toggle_switch(widget):
             if metric == QStyle.PixelMetric.PM_IndicatorWidth:
                 return TOGGLE_SWITCH_SIZE[0]
@@ -1883,14 +1918,6 @@ def install_dock_focus_highlight(window):
     app.focusChanged.connect(_on_focus_changed)
     # 窓が破棄された後に接続が残らないように
     window.destroyed.connect(lambda: app.focusChanged.disconnect(_on_focus_changed))
-
-
-def apply_form_spacing(widget, spacing=12):
-    """フォームの行の間隔を spacing まで広げる(既に広いものは縮めない)。"""
-    from PySide6.QtWidgets import QFormLayout
-    for form_layout in widget.findChildren(QFormLayout):
-        if form_layout.verticalSpacing() < spacing:
-            form_layout.setVerticalSpacing(spacing)
 
 
 def install_rounded_combo_popups():

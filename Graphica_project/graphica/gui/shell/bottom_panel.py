@@ -79,7 +79,7 @@ class BottomPanel(QFrame):
         self.header.setObjectName("bottom_panel_header")
         self.header.setFixedHeight(HEADER_HEIGHT)
         self._header_layout = QHBoxLayout(self.header)
-        self._header_layout.setContentsMargins(6, 0, 6, 0)
+        self._header_layout.setContentsMargins(8, 0, 8, 0)
         self._header_layout.setSpacing(2)
         self._tab_end = 0  # タブとバッジを足す位置(右の名前の手前)
         self._group = QButtonGroup(self)

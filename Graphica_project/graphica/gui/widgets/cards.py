@@ -13,7 +13,7 @@ class StatCard(QFrame):
         super().__init__(parent)
         self.setObjectName("stat_card")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 6, 10, 7)
+        layout.setContentsMargins(8, 8, 8, 8)
         layout.setSpacing(0)
         self.label = QLabel(label, self)
         self.label.setObjectName("stat_card_label")

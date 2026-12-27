@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QBoxLayout, QFrame, QHBoxLayout, QLabel, QPushBut
                                QVBoxLayout, QWidget)
 
 from graphica.core.i18n import get_language, tr
-from graphica.gui import app_settings
+from graphica.gui import app_settings, theme
 from graphica.gui.shell.icons import themed_icon
 from graphica.gui.widgets import ElidedLabel
 from graphica.models.project import PROJECT_FILE_EXTENSIONS
@@ -72,7 +72,7 @@ class RecentFileRow(QPushButton):
         self.setAccessibleName(f"{name} {day}".strip())
         self._icon_name = "chart-line" if path.lower().endswith(PROJECT_FILE_EXTENSIONS) else "table"
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 0, 10, 0)
+        layout.setContentsMargins(8, 0, 8, 0)
         layout.setSpacing(8)
         self._icon_label = QLabel()
         self.name_label = ElidedLabel(name)
@@ -84,7 +84,7 @@ class RecentFileRow(QPushButton):
         layout.addWidget(self.day_label)
         for label in (self._icon_label, self.name_label, self.day_label):
             label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.setFixedHeight(32)
+        theme.set_own_size(self, height=theme.CONTROL_HEIGHT)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.refresh_icon()
 
@@ -107,7 +107,7 @@ class StartScreen(QWidget):
         self.recent_rows = []
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setContentsMargins(8, 8, 8, 8)
         self._scroll = QScrollArea()
         self._scroll.setObjectName("start_scroll")
         self._scroll.setWidgetResizable(True)
@@ -118,7 +118,7 @@ class StartScreen(QWidget):
         page.setObjectName("start_page")
         self._scroll.setWidget(page)
         centering = QHBoxLayout(page)
-        centering.setContentsMargins(10, 10, 10, 10)
+        centering.setContentsMargins(8, 8, 8, 8)
         self._column = QWidget()
         self._column.setMaximumWidth(CONTENT_WIDTH)
         centering.addStretch(1)
@@ -130,7 +130,7 @@ class StartScreen(QWidget):
         column.addStretch(1)
         column.addWidget(self._build_drop_box())
         column.addWidget(self._build_recent())
-        column.addSpacing(10)
+        column.addSpacing(8)
         self.empty_button = _button(tr("空のグラフから始める"), "start_link")
         self.empty_button.clicked.connect(self.empty_graph_requested)
         column.addWidget(self.empty_button, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -144,8 +144,8 @@ class StartScreen(QWidget):
         box = QFrame()
         box.setObjectName("start_drop_box")
         layout = QVBoxLayout(box)
-        layout.setContentsMargins(16, 26, 16, 24)
-        layout.setSpacing(6)
+        layout.setContentsMargins(16, 24, 16, 24)
+        layout.setSpacing(8)
         self._drop_icon = QLabel()
         self._drop_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title = QLabel(tr("ここにファイルを落とす"))
@@ -169,14 +169,14 @@ class StartScreen(QWidget):
         layout.addWidget(self._drop_icon)
         layout.addWidget(title)
         layout.addWidget(kinds)
-        layout.addSpacing(10)
+        layout.addSpacing(8)
         layout.addLayout(self._buttons)
         return box
 
     def _build_recent(self):
         self.recent_box = QWidget()
         layout = QVBoxLayout(self.recent_box)
-        layout.setContentsMargins(0, 18, 0, 0)
+        layout.setContentsMargins(0, 16, 0, 0)
         layout.setSpacing(0)
         line = QFrame()
         line.setObjectName("start_line")
@@ -186,7 +186,7 @@ class StartScreen(QWidget):
         self._rows_layout = QVBoxLayout()
         self._rows_layout.setSpacing(0)
         layout.addWidget(line)
-        layout.addSpacing(10)
+        layout.addSpacing(12)
         layout.addWidget(heading)
         layout.addSpacing(4)
         layout.addLayout(self._rows_layout)

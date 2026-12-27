@@ -324,7 +324,7 @@ class PagePreviewWindow(QWidget):
         side.addWidget(self.side_scroll, 1)
         note = _hint(tr("保存・コピーされるのはグラフだけです。"))
         note.setFixedWidth(SIDE_WIDTH)
-        note.setContentsMargins(SIDE_MARGIN, 8, SIDE_MARGIN, 6)
+        note.setContentsMargins(SIDE_MARGIN, 8, SIDE_MARGIN, 8)
         side.addWidget(note)
         side.addLayout(self._build_export_buttons())
         outer.addLayout(side)
@@ -347,11 +347,11 @@ class PagePreviewWindow(QWidget):
         layout.addWidget(self.page_size_label)
         self._build_margin_fields(layout)
 
-        layout.addSpacing(10)
+        layout.addSpacing(8)
         layout.addWidget(_heading(tr("グラフの大きさ")))
         fields = QGridLayout()
-        fields.setHorizontalSpacing(12)
-        fields.setVerticalSpacing(6)
+        fields.setHorizontalSpacing(8)
+        fields.setVerticalSpacing(8)
         fields.setColumnStretch(1, 1)
         self.width_spinbox, self.height_spinbox = QDoubleSpinBox(), QDoubleSpinBox()
         for row, (name, spinbox) in enumerate(((tr("幅"), self.width_spinbox), (tr("高さ"), self.height_spinbox))):
@@ -372,7 +372,7 @@ class PagePreviewWindow(QWidget):
         self.share_label = _hint()
         layout.addWidget(self.share_label)
         buttons = QGridLayout()
-        buttons.setSpacing(6)
+        buttons.setSpacing(8)
         self.full_width_button = QPushButton(tr("幅いっぱい"))
         self.full_width_button.setToolTip(tr(
             "用紙の幅(余白があるときは本文の幅)に合わせます。縦横比を固定していてはみ出すときは、高さに合わせます。"))
@@ -383,7 +383,7 @@ class PagePreviewWindow(QWidget):
         buttons.addWidget(self.center_button, 1, 0, 1, 2)
         layout.addLayout(buttons)
 
-        layout.addSpacing(10)
+        layout.addSpacing(8)
         layout.addWidget(_heading(tr("文字の大きさ")))
         self.scale_text_checkbox = theme.make_toggle_switch(QCheckBox(tr("文字も一緒に縮める")))
         self.scale_text_checkbox.setToolTip(panel.scale_text_checkbox.toolTip())
@@ -444,7 +444,7 @@ class PagePreviewWindow(QWidget):
 
         fields = QGridLayout()
         fields.setHorizontalSpacing(8)
-        fields.setVerticalSpacing(6)
+        fields.setVerticalSpacing(8)
         fields.setColumnStretch(1, 1)
         fields.setColumnStretch(3, 1)
         self.margin_spinboxes = PageMargins(*(QDoubleSpinBox() for _side in PageMargins._fields))
@@ -464,8 +464,8 @@ class PagePreviewWindow(QWidget):
         """「エクスポート」タブの下と同じボタン。処理も設定もタブのもの。"""
         panel = self._panel
         grid = QGridLayout()
-        grid.setContentsMargins(SIDE_MARGIN, 0, SIDE_MARGIN, 14)
-        grid.setSpacing(6)
+        grid.setContentsMargins(SIDE_MARGIN, 0, SIDE_MARGIN, 16)
+        grid.setSpacing(8)
         self.copy_format_segments = SegmentedControl()
         for fmt in COPY_FORMATS:
             self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))

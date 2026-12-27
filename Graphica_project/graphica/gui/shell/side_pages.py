@@ -7,6 +7,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
 from graphica.core.i18n import tr
+from graphica.gui import theme
 from graphica.gui.datasets.operations.processing import PROCESSING_OPERATIONS
 from graphica.gui.shell.dataset_page import LEFT_PANEL_WIDTH
 from graphica.gui.shell.icons import row_icon
@@ -42,7 +43,7 @@ class ActionListPage(QWidget):
         heading = QLabel(tr(title))
         heading.setObjectName("panel_title")
         heading.setFixedHeight(52)
-        heading.setContentsMargins(14, 0, 0, 0)
+        heading.setContentsMargins(12, 0, 0, 0)
         outer.addWidget(heading)
         scroll = QScrollArea()
         scroll.setObjectName("side_page_scroll")
@@ -77,7 +78,7 @@ class ActionListPage(QWidget):
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        button.setFixedHeight(ROW_HEIGHT)
+        theme.set_own_size(button, height=ROW_HEIGHT)
         button.setText(text)
         button.setAccessibleName(text)
         return button

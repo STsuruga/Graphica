@@ -30,7 +30,6 @@ from graphica.core.peak_areas import suggest_peak_settings
 from graphica.gui import notify
 from graphica.gui import dialog_dirs
 from graphica.core.atomic_write import write_csv_atomically
-from graphica.gui.theme import apply_form_spacing
 from graphica.gui.widgets.fit_param_table import FitParamTable
 from graphica.gui.widgets.number_field import NumberField
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
@@ -50,7 +49,7 @@ class _FitConditionRows:
         layout.addWidget(self.weighted_checkbox)
 
         weighting_form = QFormLayout()
-        weighting_form.setContentsMargins(20, 0, 0, 0)
+        weighting_form.setContentsMargins(24, 0, 0, 0)
         self.sigma_kind_combo = QComboBox()
         self.sigma_kind_combo.addItem(tr("誤差の大きさをそのまま使う"), "absolute")
         self.sigma_kind_combo.addItem(tr("点どうしの比だけを使う"), "relative")
@@ -335,7 +334,7 @@ class MultiPeakFitDialog(_FitConditionRows, ScreenFitDialog):
             "c・w: 幅(ガウシアンの c は標準偏差、ローレンツの c は半値半幅、w は半値全幅)。"))
         layout.addWidget(self.param_checkbox)
         self.param_table = FitParamTable()
-        self.param_table.setMinimumSize(540, 150)
+        self.param_table.setMinimumHeight(150)
         self.param_table.setVisible(False)
         self.param_checkbox.toggled.connect(self.param_table.setVisible)
         layout.addWidget(self.param_table)
@@ -514,8 +513,6 @@ class PeakSettingsDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addRow(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """distance_x は X の値のまま(点の数への換算は core.analysis)。height と prominence は無効なら None。"""
@@ -741,8 +738,6 @@ class BaselineCorrectionDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(手法, 手法の引数, 出力名, ベースラインも追加するか)。
 
@@ -826,8 +821,6 @@ class SavGolDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def _on_mode_changed(self, mode):
         self.output_name_edit.setText(f"{self._name}{self._SUFFIX_BY_MODE[mode]}")
 
@@ -900,8 +893,6 @@ class IntervalIntegralDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(積分の方法, (最小X, 最大X), ベースラインを引くか)"""
         method_text = self.method_combo.currentText()
@@ -945,8 +936,6 @@ class CumulativeIntegralDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """(積分の方法, 出力名)"""
@@ -1002,8 +991,6 @@ class NormalizeDatasetDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         """(基準の種類, 基準の X(MODE_X_VALUE のときだけ), 出力名)"""
@@ -1104,8 +1091,6 @@ class ResampleDatasetDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(グリッドの元, 元ごとの引数, 補間の方法, 外挿するか, 出力名)。
 
@@ -1189,8 +1174,6 @@ class OutlierDetectionDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(方法, しきい値か係数, マスクに適用するか)"""
         method = self._METHOD_KEY_BY_LABEL[self.method_combo.currentText()]
@@ -1266,8 +1249,6 @@ class HistogramKDEDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def _update_default_output_name(self, mode_text):
         # 利用者が書き換えた名前は上書きしない
         current = self.output_name_edit.text()
@@ -1328,8 +1309,6 @@ class DatasetArithmeticDialog(ScreenFitDialog):
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
 
-        apply_form_spacing(self)
-
     def get_settings(self):
         """(演算の種類, 出力名)"""
         return self.operation_combo.currentText(), self.output_name_edit.text().strip()
@@ -1364,8 +1343,6 @@ class XAxisAlignmentDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def get_settings(self):
         return self.output_name_edit.text().strip()

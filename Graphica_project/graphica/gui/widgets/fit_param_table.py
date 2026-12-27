@@ -3,6 +3,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QTableWidget, QTableWidgetItem
 
 from graphica.gui.widgets.number_field import NumberField
+from graphica.gui.widgets.table_columns import fit_columns_to_contents
+
+# 範囲を決めていないときに欄に入れておく値
+NO_LIMIT = 1e12
 
 
 class FitParamTable(QTableWidget):
@@ -17,6 +21,8 @@ class FitParamTable(QTableWidget):
         self.setHorizontalHeaderLabels(["パラメータ", "初期値/固定値", "固定", "範囲拘束", "最小", "最大"])
         self.verticalHeader().setVisible(False)
         self.setMaximumHeight(180)
+        # 「最小」「最大」の最初の値が、横にスクロールしなくても全部見える幅
+        self.setMinimumWidth(600)
 
     def set_params(self, names, values=None, keep=False):
         """行を作り直す。values は自動で決まる初期値(無ければ 1 と表示する)。keep なら、同じ名前の行の設定を引き継ぐ。"""
@@ -27,7 +33,7 @@ class FitParamTable(QTableWidget):
             self._fill_row(row, name, 1.0 if values is None else values[row])
             if name in kept:
                 self._restore_row(row, kept[name])
-        self.resizeColumnsToContents()
+        fit_columns_to_contents(self)
 
     def _fill_row(self, row, name, value):
         name_item = QTableWidgetItem(name)
@@ -42,8 +48,10 @@ class FitParamTable(QTableWidget):
         value_spin.lineEdit().textEdited.connect(lambda _t, w=value_spin: w.setProperty("_user_overridden", True))
         fixed_check, range_check = QCheckBox(), QCheckBox()
         min_spin, max_spin = NumberField(), NumberField()
-        min_spin.setValue(-1e12)
-        max_spin.setValue(1e12)
+        min_spin.setValue(-NO_LIMIT)
+        max_spin.setValue(NO_LIMIT)
+        for spin in (min_spin, max_spin):
+            spin.show_whole_value()
 
         def update_enabled(_checked=False):
             range_check.setEnabled(not fixed_check.isChecked())

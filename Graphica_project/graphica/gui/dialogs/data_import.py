@@ -25,8 +25,9 @@ from graphica.core import date_reading, number_reading
 from graphica.core.dataset import column_key
 from graphica.core.i18n import tr
 from graphica.gui import column_alignment, notify
-from graphica.gui.theme import apply_form_spacing, current_tokens
+from graphica.gui.theme import current_tokens
 from graphica.gui.widget_translation import translate_widget_texts
+from graphica.gui.widgets.table_columns import fit_columns_to_contents
 from graphica.gui.widgets.screen_fit_dialog import ScreenFitDialog
 from graphica.gui.workers import NO_HEADER_ROW, convert_column_type, take_detected_header_row
 
@@ -330,8 +331,6 @@ class ColumnPreviewDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         self.layout().addWidget(button_box)
-
-        apply_form_spacing(self)
         translate_widget_texts(self)
 
         if self.is_csv:
@@ -856,7 +855,7 @@ class ColumnTypeDialog(ScreenFitDialog):
             self.table.setCellWidget(row, 2, combo)
             self._override_combos[str(col_name)] = combo
 
-        self.table.resizeColumnsToContents()
+        fit_columns_to_contents(self.table)
         layout.addWidget(self.table)
 
         button_box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
@@ -925,7 +924,8 @@ class FolderImportDialog(ScreenFitDialog):
         self.resize(480, 340)
 
         layout = QVBoxLayout(self)
-        folder_label = QLabel(f"フォルダ: {folder_path}")
+        # 長い場所は区切りの所で折り返す(空白の無い文字は、そのままだと右が切れる)
+        folder_label = QLabel("フォルダ: " + re.sub(r"([\\/])", "\\1\u200b", str(folder_path)))
         folder_label.setWordWrap(True)
         layout.addWidget(folder_label)
         layout.addWidget(QLabel(f"対象ファイル: {len(file_names)}件"))
@@ -956,8 +956,6 @@ class FolderImportDialog(ScreenFitDialog):
         button_box.accepted.connect(self.accept)
         button_box.rejected.connect(self.reject)
         layout.addWidget(button_box)
-
-        apply_form_spacing(self)
 
     def _update_preview(self):
         """先頭のファイル名で取り出した結果をその場で見せる。"""
@@ -1015,8 +1013,6 @@ class NewDatasetDialog(ScreenFitDialog):
         button_box.accepted.connect(self._on_accept)
         button_box.rejected.connect(self.reject)
         layout.addRow(button_box)
-
-        apply_form_spacing(self)
 
     def _on_accept(self):
         from graphica.core.i18n import tr
