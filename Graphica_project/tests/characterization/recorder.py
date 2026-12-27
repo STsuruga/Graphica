@@ -133,6 +133,8 @@ class Normalizer:
                 self.replacements[variant] = token
 
     def text(self, value: str) -> str:
+        # 長いパスを折り返すための幅の無い文字が入っていると、一時パスを見つけられない
+        value = value.replace("\\\u200b", "\\").replace("/\u200b", "/")
         # 長いものから置き換えないと、一時パスの中の短いパスが先に当たる
         for old in sorted(self.replacements, key=len, reverse=True):
             if old and old in value:
