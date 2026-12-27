@@ -183,10 +183,6 @@ class DatasetTreePanel:
         message = self._removal_message(items)
         before = tree.picture_before_removal()
         self._app._remove_dataset_items_with_undo(items)
-        # Qt は隣の項目を今の項目にするだけで選ばない。選んでおけば、続けてそのまま操作できる
-        neighbour = tree.currentItem()
-        if neighbour is not None and not neighbour.isSelected():
-            tree.setCurrentItem(neighbour)
         tree.show_removal(before)
         self._app.removal_announcer.announce(message)
 

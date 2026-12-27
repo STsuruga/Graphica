@@ -8,7 +8,8 @@
 - 保存用のフォルダ構造は保存・比較の直前にツリーから作り、読み込みではそこからツリーを作り直す。
 - 削除の Undo は、消したものだけを元の位置に差し込む。間に読み込んだデータセットには触らない。
 """
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
+from PySide6.QtWidgets import QTreeWidgetItem
 
 _DATASET_ROLE = Qt.ItemDataRole.UserRole
 
@@ -16,6 +17,26 @@ _DATASET_ROLE = Qt.ItemDataRole.UserRole
 def item_dataset(item):
     """ツリーの項目のデータセット。フォルダなら None。"""
     return item.data(0, _DATASET_ROLE)
+
+
+def _target_of(item):
+    """選択を覚えておくときの印。データセットの行はデータセット、フォルダは項目そのもの。"""
+    dataset = item_dataset(item)
+    return item if dataset is None else dataset
+
+
+class Selection:
+    """選ばれている行と、その中で操作の対象になるもの。Dataset の == は使えないので、同一性で比べる。"""
+
+    def __init__(self, targets, current):
+        self.targets = targets
+        self.current = current
+
+    def __eq__(self, other):
+        return (isinstance(other, Selection) and self.current is other.current
+                and {id(t) for t in self.targets} == {id(t) for t in other.targets})
+
+    __hash__ = None
 
 
 class DatasetOrder:
@@ -82,6 +103,44 @@ class DatasetOrder:
     def selected_datasets(self):
         return [ds for item in self.tree.selectedItems() if (ds := item_dataset(item)) is not None]
 
+    def selection(self):
+        """今の選択(Selection)。後で select() に渡せる。"""
+        current = self.selected_current_item()
+        return Selection([_target_of(item) for item in self.tree.selectedItems()],
+                         _target_of(current) if current is not None else None)
+
+    def select(self, targets, current=None):
+        """targets のうち今ある行だけを選び、1つでも選べたら True。current は、その中で操作の対象にするもの。
+
+        選択の通知は出さないので、呼んだ側が欄を合わせる。Ctrl+Z の間は Ctrl が押されていて setCurrentItem() だけでは
+        選択が変わらないので、選択と今の項目を分けて決める。
+        """
+        leaves = {id(item_dataset(leaf)): leaf for leaf in self.dataset_items()}
+        items = {}
+        for target in targets:
+            # 足した行の項目はやり直すたびに作り直されるので、データセットから引く
+            item = target if isinstance(target, QTreeWidgetItem) else leaves.get(id(target))
+            if item is not None and item.treeWidget() is not None:
+                items[id(target)] = item
+        tree = self.tree
+        tree.blockSignals(True)
+        try:
+            tree.clearSelection()
+            for item in items.values():
+                item.setSelected(True)
+            if items:
+                tree.setCurrentItem(items.get(id(current)) or next(iter(items.values())), 0,
+                                    QItemSelectionModel.SelectionFlag.NoUpdate)
+        finally:
+            tree.blockSignals(False)
+        return bool(items)
+
+    def select_neighbour(self):
+        """消した行の隣(Qt が今の項目にしたもの)を選ぶ。続けてそのまま操作できるように。"""
+        neighbour = self.tree.currentItem()
+        if neighbour is not None:
+            self.select([_target_of(neighbour)])
+
     def target_folder(self):
         """選択中の項目がフォルダならそれ(新しいデータセットをその中に入れる)。"""
         item = self.selected_current_item()
@@ -124,8 +183,6 @@ class DatasetOrder:
         return len(self._project.datasets)
 
     def add_folder(self, name, parent_item=None):
-        from PySide6.QtWidgets import QTreeWidgetItem
-
         item = QTreeWidgetItem([name])
         item.setData(0, _DATASET_ROLE, None)
         if parent_item is not None:

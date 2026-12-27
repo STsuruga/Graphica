@@ -57,6 +57,13 @@ class DatasetPropertyPanel:
         self.update_ui_state()
         self._app._notify_plugins_selection_changed()
 
+    def on_dataset_rows_changed(self):
+        """行を足す・消すコマンドの後に呼ぶ。選択の通知は止めてあるので、変わっていればプラグインにもここで知らせる。"""
+        selection_changed = not self._selection_unchanged()
+        self.update_ui_state()
+        if selection_changed:
+            self._app._notify_plugins_selection_changed()
+
     def shown_dataset(self):
         """プロパティに出すデータセット。メニューの操作の対象と同じ(DatasetOrder.current_dataset())。"""
         return self._app._get_current_dataset()
