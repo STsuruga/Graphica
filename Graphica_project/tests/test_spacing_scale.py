@@ -15,18 +15,6 @@ GUI_DIR = Path(graphica.__file__).parent / "gui"
 SPACING_CALLS = {"setContentsMargins", "setSpacing", "setHorizontalSpacing", "setVerticalSpacing", "addSpacing"}
 REASON = re.compile(r"段階外:\s*\S+")
 
-# まだ段階にそろえていない所(次の PR で空にする)
-PENDING_FILES = {
-    "ai_link/notice.py", "builders/canvas_area.py", "builders/dataset_panel.py", "dialogs/app.py",
-    "dialogs/analysis.py", "dialogs/appearance.py", "page_preview.py", "shell/bottom_panel.py",
-    "shell/dataset_page.py", "shell/fit_result_view.py", "shell/header.py", "shell/layout_popover.py",
-    "shell/plugin_page.py", "shell/rail.py", "shell/settings_popover.py", "shell/side_pages.py",
-    "shell/empty_state.py", "shell/removal_notice.py", "widgets/update_stale_notice.py", "shell/start_screen.py", "widgets/cards.py", "widgets/type_tiles.py",
-}
-# QSS は、右の欄だけ済んでいる
-DONE_SELECTORS = re.compile(r"QDockWidget Q(Push|Line|Spin|Double|Combo)|inspector_|property_subsection|segment|sliderValue"
-                            r"|primaryButton|lite_more|mathtext_preview")
-
 
 def _module_numbers(tree):
     """モジュールの先頭で決めた整数の定数。"""
@@ -79,17 +67,27 @@ def test_the_layouts_use_the_spacing_scale():
     found = []
     for path in sorted(GUI_DIR.rglob("*.py")):
         name = path.relative_to(GUI_DIR).as_posix()
-        off = _off_scale_calls(path.read_text(encoding="utf-8"), name, known)
-        if name in PENDING_FILES:
-            assert off, f"{name} はもう済んでいるので PENDING_FILES から外す"
-        else:
-            found += off
+        found += _off_scale_calls(path.read_text(encoding="utf-8"), name, known)
     assert found == []
 
 
 def test_the_stylesheet_uses_the_spacing_scale():
-    found = [rule for rule in _off_scale_rules(theme._FLAT_QSS_TEMPLATE) if DONE_SELECTORS.search(rule.split(": ")[0])]
-    assert found == []
+    assert _off_scale_rules(theme._FLAT_QSS_TEMPLATE) == []
+
+
+def test_a_layout_without_its_own_margins_uses_the_scale(qapp):
+    from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+    theme._last_applied_dark = None
+    theme.apply_theme(qapp, dark=False)
+    window = QWidget()
+    outer = QVBoxLayout(window)
+    box = QWidget()
+    inner = QHBoxLayout(box)
+    outer.addWidget(box)
+    sides = [(m.left(), m.top(), m.right(), m.bottom()) for m in (outer.contentsMargins(), inner.contentsMargins())]
+    assert sides == [(theme.WINDOW_MARGIN,) * 4, (theme.BOX_MARGIN,) * 4]
+    assert (outer.spacing(), inner.spacing()) == (theme.LAYOUT_SPACING,) * 2
+    assert {theme.WINDOW_MARGIN, theme.BOX_MARGIN, theme.LAYOUT_SPACING} <= set(theme.SPACING_SCALE)
 
 
 @pytest.mark.parametrize("code,count", [
