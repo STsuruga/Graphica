@@ -41,13 +41,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    }
   ],
   "group_tree": {
@@ -56,7 +56,7 @@
     "B"
    ]
   },
-  "current": null,
+  "current": "A",
   "undo": {
    "texts": [
     "別のタブへ移動(2件)"

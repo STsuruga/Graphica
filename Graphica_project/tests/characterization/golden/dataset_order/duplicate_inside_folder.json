@@ -831,7 +831,7 @@
         "text": "c",
         "checked": "Unchecked",
         "hidden": false,
-        "selected": false
+        "selected": true
        }
       ]
      }

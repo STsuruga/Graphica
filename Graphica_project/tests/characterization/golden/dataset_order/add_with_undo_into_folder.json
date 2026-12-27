@@ -807,7 +807,7 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "F1",
@@ -860,7 +860,7 @@
     "D"
    ]
   },
-  "current": "c",
+  "current": "A",
   "undo": {
    "texts": [
     "追加の確認"

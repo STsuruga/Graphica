@@ -755,7 +755,7 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
@@ -770,7 +770,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "A",
   "undo": {
    "texts": [
     "ベースライン補正"

@@ -628,13 +628,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    }
   ],
   "group_tree": {
@@ -643,7 +643,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "A",
   "undo": {
    "texts": [
     "平均±SD生成"

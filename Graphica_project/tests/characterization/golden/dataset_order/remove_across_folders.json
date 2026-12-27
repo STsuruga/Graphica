@@ -370,13 +370,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "F1",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": true,
+    "selected": false,
     "children": [
      {
       "text": "B",
@@ -394,7 +394,7 @@
         "text": "c",
         "checked": "Unchecked",
         "hidden": false,
-        "selected": false
+        "selected": true
        }
       ]
      }
@@ -423,7 +423,7 @@
     "D"
    ]
   },
-  "current": null,
+  "current": "A",
   "undo": {
    "texts": [
     "2件のデータセットの削除"

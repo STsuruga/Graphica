@@ -850,7 +850,7 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
@@ -865,7 +865,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "A",
   "undo": {
    "texts": [
     "列「grp」で系列に分割 (2件)"

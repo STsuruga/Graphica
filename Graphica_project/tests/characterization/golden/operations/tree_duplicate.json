@@ -918,13 +918,13 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "bb",
@@ -940,7 +940,7 @@
     "bb"
    ]
   },
-  "current": "bb",
+  "current": "A",
   "undo": {
    "texts": [
     "データセットの複製"

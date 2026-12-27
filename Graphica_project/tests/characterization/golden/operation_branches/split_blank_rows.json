@@ -674,7 +674,7 @@
     "text": "群",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
@@ -689,7 +689,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "群",
   "undo": {
    "texts": [
     "列「grp」で系列に分割 (2件)"

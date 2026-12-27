@@ -186,7 +186,7 @@
             "visible": true,
             "enabled": false,
             "receivers": {
-             "currentTextChanged(QString)": 1
+             "currentIndexChanged(int)": 1
             },
             "children": [
              {
@@ -228,7 +228,7 @@
             "visible": true,
             "enabled": false,
             "receivers": {
-             "currentTextChanged(QString)": 1
+             "currentIndexChanged(int)": 1
             },
             "children": [
              {

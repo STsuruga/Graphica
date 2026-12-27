@@ -597,7 +597,7 @@
     "text": "A",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
@@ -612,7 +612,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "A",
   "undo": {
    "texts": [
     "共通X格子へのリサンプリング/補間"

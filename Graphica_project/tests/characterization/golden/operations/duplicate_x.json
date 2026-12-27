@@ -513,7 +513,7 @@
     "text": "重複",
     "checked": "Unchecked",
     "hidden": false,
-    "selected": false
+    "selected": true
    },
    {
     "text": "B",
@@ -528,7 +528,7 @@
     "B"
    ]
   },
-  "current": "B",
+  "current": "重複",
   "undo": {
    "texts": [
     "重複X値の検出"
