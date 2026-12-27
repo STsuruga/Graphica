@@ -6,7 +6,7 @@
   すぐ後(一覧と描画の重なりをそろえる。K-18)。保存済みの並びは変えないので、開いたプロジェクトの見た目は変わらない。
 - ドラッグの並べ替えのあとでだけ、描画順をツリーの順(深さ優先)に合わせる。同じフォルダの中の並べ替えだけ Undo できる。
 - 保存用のフォルダ構造は保存・比較の直前にツリーから作り、読み込みではそこからツリーを作り直す。
-- 削除の Undo は、描画順の全体と各項目の親・位置を控えて戻す。
+- 削除の Undo は、消したものだけを元の位置に差し込む。間に読み込んだデータセットには触らない。
 """
 from PySide6.QtCore import Qt
 
@@ -146,65 +146,89 @@ class DatasetOrder:
 
     # --- 消す ---
 
+    def _position_of(self, item):
+        """(親の項目か None, その中の位置)。"""
+        parent = item.parent()
+        return parent, (parent.indexOfChild(item) if parent is not None else self.tree.indexOfTopLevelItem(item))
+
+    def _insert_item(self, item, parent, index):
+        if parent is not None:
+            parent.insertChild(min(index, parent.childCount()), item)
+        else:
+            self.tree.insertTopLevelItem(min(index, self.tree.topLevelItemCount()), item)
+
     def removal(self, top_level_items):
         """項目(データセットかフォルダ)を消す手順と戻す手順。消すものが無ければ None。
 
-        戻すために、描画順の全体と各項目の親・位置を控える。外した項目はこの手順が持つので、同じものを差し戻せる。
-        戻り値は (消す手順, 戻す手順, 消えるデータセット)。
+        読み込みとフォルダの操作は Undo に載らないので、消してから戻すまでと、戻してからやり直すまでの間に、
+        データセットが増えたり動いたりしていることがある。位置は消すたびに控え、消していないものには触らない。
+        外した項目はこの手順が持ち、同じものを差し戻す。戻り値は (消す手順, 戻す手順, 消えるデータセット)。
         """
         tree = self.tree
-        snapshots = []  # [(item, parent_item_or_None, index_in_parent), ...]
-        for item in top_level_items:
-            parent = item.parent()
-            index = parent.indexOfChild(item) if parent is not None else tree.indexOfTopLevelItem(item)
-            if index == -1:
-                continue
-            snapshots.append((item, parent, index))
-        if not snapshots:
+        targets = [item for item in top_level_items if self._position_of(item)[1] != -1]
+        if not targets:
             return None
 
         removed_datasets = []
-        for item, _parent, _index in snapshots:
+        for item in targets:
             dataset = item_dataset(item)
             if dataset is not None:
                 removed_datasets.append(dataset)
             else:
                 removed_datasets.extend(item_dataset(leaf) for leaf in self.dataset_items(item))
+        removed_ids = {id(ds) for ds in removed_datasets}
 
-        datasets_before = list(self._project.datasets)
+        positions = []  # [(項目, 親の項目か None, 位置), ...]
+        datasets_before = []
 
         def remove():
             # 操作中に currentItemChanged が出ないように
             tree.blockSignals(True)
             try:
-                rows = sorted({row for ds in removed_datasets if (row := self.find_row(ds)) != -1}, reverse=True)
-                for row in rows:
-                    del self._project.datasets[row]
-                # 同じ親の中でずれないよう、後ろから外す
-                for item, parent, _index in sorted(snapshots, key=lambda s: s[2], reverse=True):
-                    if parent is not None:
-                        parent.removeChild(item)
-                    else:
-                        index = tree.indexOfTopLevelItem(item)
-                        if index != -1:
-                            tree.takeTopLevelItem(index)
+                for item in targets:
+                    if item_dataset(item) is None:
+                        self._move_out_all_but(removed_ids, item)
+                # フォルダの外へ動かされたものも消す
+                leaves = [leaf for leaf in self.dataset_items() if id(item_dataset(leaf)) in removed_ids]
+                in_tree = [item for item in targets if self._position_of(item)[1] != -1]
+                known = {id(item) for item in in_tree}
+                in_tree += [leaf for leaf in leaves if id(leaf) not in known]
+                positions[:] = [(item, *self._position_of(item)) for item in self.top_level_items(in_tree)]
+
+                datasets_before[:] = self._project.datasets
+                self._project.datasets[:] = [ds for ds in datasets_before if id(ds) not in removed_ids]
+                for item, _parent, _index in positions:
+                    self.detach_item(item)
             finally:
                 tree.blockSignals(False)
 
         def restore():
             tree.blockSignals(True)
             try:
-                for item, parent, index in sorted(snapshots, key=lambda s: s[2]):
-                    if parent is not None:
-                        parent.insertChild(min(index, parent.childCount()), item)
-                    else:
-                        tree.insertTopLevelItem(min(index, tree.topLevelItemCount()), item)
-                # リストの中身だけ差し替える(描画順も戻る)
-                self._project.datasets[:] = datasets_before
+                for item, parent, index in sorted(positions, key=lambda p: p[2]):
+                    self._insert_item(item, parent, index)
+                self._put_back_in_draw_order(datasets_before, removed_ids)
             finally:
                 tree.blockSignals(False)
 
         return remove, restore, removed_datasets
+
+    def _move_out_all_but(self, dataset_ids, folder):
+        """フォルダの中の、dataset_ids に無いデータセットを、フォルダのすぐ後ろに出す。"""
+        parent, index = self._position_of(folder)
+        if index == -1:
+            return
+        later = [leaf for leaf in self.dataset_items(folder) if id(item_dataset(leaf)) not in dataset_ids]
+        for offset, leaf in enumerate(later, start=1):
+            self.detach_item(leaf)
+            self._insert_item(leaf, parent, index + offset)
+
+    def _put_back_in_draw_order(self, datasets_before, removed_ids):
+        """消したデータセットを、それぞれ消す前に直前にあったもののすぐ後ろへ戻す。"""
+        datasets = self._project.datasets
+        for i, dataset in enumerate(datasets_before):
+            if id(dataset) in removed_ids:
+                datasets.insert(self.find_row(datasets_before[i - 1]) + 1 if i else 0, dataset)
 
     # --- 描画順とツリーの順 ---
 

@@ -387,10 +387,19 @@ class ReorderDatasetsCommand(QUndoCommand):
         self.new_order = list(new_order)
         self.on_applied = on_applied
 
+    def _arrange(self, order: "list[Dataset]") -> None:
+        """並べ替えたものどうしの順だけを変える。読み込みは Undo に載らないので、後から増えたものはその場に残す。"""
+        current = self.project.datasets
+        present = {id(ds) for ds in current}
+        arranged = [ds for ds in order if id(ds) in present]
+        moved = {id(ds) for ds in arranged}
+        following = iter(arranged)
+        self.project.datasets = [next(following) if id(ds) in moved else ds for ds in current]
+
     def redo(self) -> None:
-        self.project.datasets = list(self.new_order)
+        self._arrange(self.new_order)
         self.on_applied()
 
     def undo(self) -> None:
-        self.project.datasets = list(self.old_order)
+        self._arrange(self.old_order)
         self.on_applied()
