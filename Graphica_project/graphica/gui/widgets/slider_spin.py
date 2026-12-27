@@ -25,7 +25,7 @@ class SliderSpin(QWidget):
         self.slider.setCursor(Qt.CursorShape.PointingHandCursor)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
+        layout.setSpacing(8)
         layout.addWidget(self.slider, 1)
         layout.addWidget(spinbox)
         # 見本どおり、上下の矢印を消した数値だけの小さな欄にする(矢印の分の余白は QSS の sliderValue で外す)

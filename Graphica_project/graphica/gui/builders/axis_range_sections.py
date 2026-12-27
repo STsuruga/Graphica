@@ -93,7 +93,7 @@ def build_axis_range_sections(app):
         layout.addStretch(1)
     # タブの中の左右の余白をなくし、入力欄の左端をほかのタブ(プロパティ・凡例・エクスポート)とそろえる
     for tab in (app.ui.tab, app.ui.tab_2, app.ui.tab_3):
-        tab.layout().setContentsMargins(0, 10, 0, 0)
+        tab.layout().setContentsMargins(0, 4, 0, 0)
 
 
 def set_y2_in_use(app, in_use):

@@ -12,7 +12,7 @@
  ],
  "theme": {
   "style": "",
-  "stylesheet_sha256": "6f38491cc70bdbc18326fd6c90c1e40916f400016592aa6725f5daa62898721a",
+  "stylesheet_sha256": "10b0a97512a1001448885a8527b353b15db0571943036aa58ed9e790d855497d",
   "palette": {
    "Window": "#ff111417",
    "WindowText": "#ffe6e9ec",
@@ -3834,9 +3834,9 @@
                               "class": "QComboBox",
                               "items": [
                                "Custom",
-                               "Journal single column (85 mm)",
-                               "Journal 1.5 columns (114 mm)",
-                               "Journal double column (170 mm)"
+                               "Single column (85 mm)",
+                               "1.5 columns (114 mm)",
+                               "Double column (170 mm)"
                               ],
                               "current": 0,
                               "visible": false,
@@ -4198,7 +4198,7 @@
                              },
                              {
                               "class": "QCheckBox",
-                              "text": "Save/copy with all data points (no thinning)",
+                              "text": "Save/copy all data points (no thinning)",
                               "checked": true,
                               "visible": false,
                               "enabled": true,
@@ -6496,13 +6496,13 @@
                                      },
                                      {
                                       "class": "QLabel",
-                                      "text": "Tick length",
+                                      "text": "Tick length (pt)",
                                       "visible": false,
                                       "enabled": true
                                      },
                                      {
                                       "class": "QDoubleSpinBox",
-                                      "value": "3.5 pt",
+                                      "value": "3.5",
                                       "visible": false,
                                       "enabled": true,
                                       "tooltip": "Major tick length (pt)",
@@ -6513,7 +6513,7 @@
                                        {
                                         "class": "QLineEdit",
                                         "name": "qt_spinbox_lineedit",
-                                        "text": "3.5 pt",
+                                        "text": "3.5",
                                         "visible": false,
                                         "enabled": true,
                                         "receivers": {
@@ -9738,7 +9738,7 @@
                                  {
                                   "class": "QComboBox",
                                   "items": [
-                                   "Per step (step number × offset)",
+                                   "Per step",
                                    "Absolute shift"
                                   ],
                                   "current": 0,

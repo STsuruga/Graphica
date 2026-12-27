@@ -246,13 +246,21 @@ def test_the_button_and_the_menu_item_are_next_to_copy(tab):
     assert texts[texts.index("グラフをコピー(&C)") + 1] == "Folica に送る"
 
 
+def _save_button_bottom(panel):
+    """欄が一番低いときの、保存のボタンの下端。"""
+    panel.layout().activate()
+    below = panel.findChild(send_to_app.SendButton)
+    row = below.minimumSizeHint().height() + panel.layout().spacing() if below is not None else 0
+    return panel.minimumSizeHint().height() - row
+
+
 def test_the_button_does_not_push_the_save_button_down(tab, receiver, tmp_path, monkeypatch):
-    with_button = tab.export_preview_panel.minimumSizeHint().height()
+    with_button = _save_button_bottom(tab.export_preview_panel)
     monkeypatch.setattr(send_to_app, "_sender", None)
     monkeypatch.setattr(send_to_app, "find_app", lambda winreg=None: None)
     without = _make_isolated_main_app_window(tmp_path, monkeypatch).tab_widget.widget(0)
     assert _button(without) is None
-    assert with_button <= without.export_preview_panel.minimumSizeHint().height()
+    assert with_button <= _save_button_bottom(without.export_preview_panel)
 
 
 @pytest.fixture

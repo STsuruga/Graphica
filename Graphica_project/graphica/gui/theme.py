@@ -26,6 +26,13 @@ RADIUS_SM = 4
 RADIUS_MD = 7
 RADIUS_LG = 10
 RADIUS_XL = 14
+# 余白(margin・padding・spacing)はこの段階から選ぶ。2 は文字の際などの細部だけ。釣り合いのために外すときは、
+# その行に「段階外: 理由」と書く(tests/test_spacing_scale.py が QSS とコードの両方を調べる)
+SPACING_SCALE = (0, 2, 4, 8, 12, 16, 24, 32)
+FORM_ROW_SPACING = 8  # フォームの行の間
+# 1行の入力欄・選択欄・ふつうのボタン・セグメントの高さ。QSS の min-height は、上下の余白 4px と枠 1px を除いた分
+CONTROL_HEIGHT = 32
+CONTROL_CONTENT_HEIGHT = CONTROL_HEIGHT - 2 * (4 + 1)
 # 選択の角丸を描くデリゲートが使う(一覧の項目と同じ段)
 DATASET_LIST_ITEM_RADIUS = RADIUS_MD
 
@@ -707,9 +714,9 @@ QToolButton#property_subsection_toggle {{
     border: none;
     border-top: 1px solid {border};
     border-radius: 0;
-    /* 見本の節の見出し: 上に細い罫線、中身は 20px 字下げ(罫線はパディングを含む全幅に引かれる) */
-    padding: 9px 2px 5px 0;
-    margin-top: 4px;
+    /* 上に細い罫線(パディングを含む全幅に引かれる)。上下の余白を変えたら、見出しのスイッチの位置
+       (property_sections.SECTION_SWITCH_TOP_OFFSET)も合わせる */
+    padding: 8px 2px 8px 0;
     text-align: left;
     font-weight: 600;
     font-size: {subheading_pt}pt;
@@ -717,7 +724,6 @@ QToolButton#property_subsection_toggle {{
 }}
 QToolButton#property_subsection_toggle[firstSection="true"] {{
     border-top: none;
-    margin-top: 0;
 }}
 QToolButton#property_subsection_toggle:hover {{
     background: transparent;
@@ -755,7 +761,7 @@ QTabBar#inspector_tabs::tab {{
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0;
-    padding: 12px 0 9px 0;
+    padding: 12px 0 8px 0;
     margin-right: 16px;
     color: {text_secondary};
     font-weight: 400;
@@ -799,6 +805,7 @@ QPushButton#lite_more_button {{
     background: transparent;
     border: none;
     padding: 0;
+    min-height: 0;
     color: {accent_fg};
     font-weight: 600;
     text-align: left;
@@ -835,6 +842,17 @@ QPushButton:focus, QToolButton:focus {{
     border: 1px solid {accent};
 }}
 
+/* --- 右の欄の1行の部品は、種類が違っても同じ高さにする --- */
+QDockWidget QPushButton, QDockWidget QLineEdit, QDockWidget QSpinBox, QDockWidget QDoubleSpinBox,
+QDockWidget QComboBox {{
+    min-height: {control_content_height}px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}}
+/* 上下のボタンの分だけ少し高くなるので、上限も決める */
+QDockWidget QSpinBox, QDockWidget QDoubleSpinBox {{
+    max-height: {control_content_height}px;
+}}
 /* --- アイコンだけの正方形のボタン(大きさは Python 側の setFixedSize) --- */
 QPushButton[iconOnly="true"] {{
     padding: 4px;
@@ -874,7 +892,8 @@ QLabel#mathtext_preview_label[placeholderShown="true"] {{
 /* --- スピンボックスの上下ボタン: 矢印は width / height を指定するだけで描かれなくなるので、
    画像(image: url(...))で与える。 --- */
 QSpinBox, QDoubleSpinBox {{
-    padding-right: 20px;
+    /* 上下のボタンの幅は Qt が別に取る(ここでも空けると、その分だけ数字が切れる) */
+    padding-right: 0;
 }}
 /* 上下のボタンはそれぞれ独立した小さな角丸にして枠から少し離し、ふだんは透明にして矢印だけを見せる
    (ホバーと押下のときだけ背景を出す)。 */
@@ -1179,13 +1198,13 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
 QFrame#segmented_control {{
     background: {surface_2};
     border: 1px solid {border};
-    border-radius: 14px;
+    border-radius: 16px;
 }}
 QToolButton#segment {{
     background: transparent;
     border: none;
-    border-radius: 11px;
-    padding: 0 8px;
+    border-radius: 13px;
+    padding: 0 4px;
     color: {text_secondary};
 }}
 QToolButton#segment:hover {{
@@ -1248,7 +1267,7 @@ QSlider#slider_spin_slider::handle:horizontal:disabled {{
 }}
 /* スライダーの横の数値(矢印なし) */
 QDoubleSpinBox[sliderValue="true"], QSpinBox[sliderValue="true"] {{
-    padding: 3px 4px;
+    padding: 4px;
 }}
 /* 統計のカード */
 QFrame#stat_card {{
@@ -1351,7 +1370,7 @@ QPushButton[primaryButton="true"] {{
     border-radius: {radius_md};
     color: {on_accent};
     font-weight: 600;
-    padding: 5px 12px;
+    padding: 4px 12px;
 }}
 /* アイコンだけのエクスポート: 大きさは Python 側の setFixedSize、余白でアイコンが切れないように */
 QPushButton#header_export_button {{
@@ -1577,6 +1596,7 @@ def build_qss(tokens: dict) -> str:
     format_args["spin_up_arrow_disabled_url"] = _spinbox_arrow_icon_url("up", tokens["text_muted"])
     format_args["spin_down_arrow_disabled_url"] = _spinbox_arrow_icon_url("down", tokens["text_muted"])
     _heading_pt, subheading_pt = heading_point_sizes()
+    format_args["control_content_height"] = CONTROL_CONTENT_HEIGHT
     format_args["subheading_pt"] = f"{subheading_pt:.1f}"
     for name, value in (("sm", RADIUS_SM), ("md", RADIUS_MD), ("lg", RADIUS_LG), ("xl", RADIUS_XL)):
         format_args[f"radius_{name}"] = f"{value}px"

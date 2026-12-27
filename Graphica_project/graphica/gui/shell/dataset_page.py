@@ -16,7 +16,7 @@ from graphica.gui.dataset_style_icon import make_dataset_style_icon
 from graphica.gui.shell.icons import themed_icon
 from graphica.gui.widgets import ElidedLabel, StatCard
 
-LEFT_PANEL_WIDTH = 280
+LEFT_PANEL_WIDTH = 256
 # ボタンの行に残すもの(左から)。曲線フィット・ピーク検出・多峰フィット・新規作成は「…」のメニューへ
 FOOT_BUTTONS = (
     ("view_edit_data_button", "table"),

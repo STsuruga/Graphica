@@ -106,8 +106,8 @@ class SubplotTargetBar(QWidget):
         self._app = app
         self.combo = app.active_axis_combo
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 2, 0, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(0, 0, 0, 8)
+        layout.setSpacing(8)
         caption = QLabel(tr("対象"))
         caption.setObjectName("subplot_target_caption")
         layout.addWidget(caption, 0, Qt.AlignmentFlag.AlignVCenter)

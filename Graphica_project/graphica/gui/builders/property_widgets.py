@@ -150,8 +150,8 @@ def _build_lite_more_box(app):
     box = QFrame()
     box.setObjectName("lite_more_box")
     layout = QVBoxLayout(box)
-    layout.setContentsMargins(12, 10, 12, 10)
-    layout.setSpacing(6)
+    layout.setContentsMargins(12, 8, 12, 8)
+    layout.setSpacing(8)
 
     row = QHBoxLayout()
     row.setSpacing(8)

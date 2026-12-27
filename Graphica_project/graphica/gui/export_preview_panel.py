@@ -14,7 +14,7 @@ from PySide6.QtCore import Qt, QTimer, QByteArray, QMimeData, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
                                QLabel, QComboBox, QCheckBox, QDoubleSpinBox, QSpinBox,
-                               QMessageBox, QPushButton, QApplication)
+                               QMessageBox, QPushButton, QApplication, QSizePolicy)
 
 from graphica.core.i18n import tr
 from graphica.gui import motion, notify
@@ -28,6 +28,7 @@ from graphica.gui.export_size import (
     MIN_PREVIEW_DPI, ExportSizeFields, confirm_output_size, convert_length, preview_dpi, preview_too_large_text)
 from graphica.gui.export_text_sizes import figure_text_sizes
 from graphica.gui.send_to_app import add_send_button
+from graphica.gui.builders.common import INSPECTOR_SIDE_MARGIN, cap_combo_width
 from graphica.gui.builders.property_sections import build_section
 from graphica.gui.widgets import ComboMirror, Look, ProgressButton, SegmentedControl
 
@@ -35,8 +36,7 @@ logger = logging.getLogger(__name__)
 
 # 矢印の連打などで毎回重い描き直しが走らないよう、まとめるまでの待ち(ms)
 PREVIEW_DEBOUNCE_MS = 150
-PREVIEW_MIN_HEIGHT = 150
-PREVIEW_MIN_HEIGHT_WITH_SEND = 110
+PREVIEW_MIN_HEIGHT = 100  # 高さ 850 の窓で、保存のボタンが最初から見える高さ(余れば広がる)
 
 # 学術誌の段組の幅(mm)。高さは図ごとに違うので決めない
 SIZE_PRESET_CUSTOM = "カスタム"
@@ -52,7 +52,7 @@ EXPORT_UNITS = (
 MILLIMETRE_UNIT = "ミリメートル (mm)"
 INCH_UNIT = "インチ (in)"
 COPY_FORMATS = ("PNG", "SVG")
-COPY_FORMAT_SEGMENTS_WIDTH = 96
+COPY_FORMAT_SEGMENTS_WIDTH = 84
 # 「名前を付けて保存」の形式と拡張子。名前だけを入れたときは先頭の拡張子を付ける
 SAVE_FORMATS = (
     ("PNG", (".png",)), ("PDF", (".pdf",)), ("SVG", (".svg",)),
@@ -80,7 +80,7 @@ def _done_look(text):
 
 
 def make_copy_button():
-    button = ProgressButton(Look(tr("コピー"), "copy"), Look(tr("コピー中...")), _done_look(tr("コピーしました")))
+    button = ProgressButton(Look(tr("コピー"), "copy"), Look(tr("コピー中...")), _done_look(tr("コピー済み")))
     button.setProperty("resultTone", True)
     return button
 
@@ -150,9 +150,8 @@ class ExportPreviewPanel(QWidget):
         self._last_text_sizes = {}
 
         layout = QVBoxLayout(self)
-        # 左はほかのタブと同じ 16px。右は下のボタンの行が入るよう少し狭い
-        layout.setContentsMargins(16, 8, 14, 9)
-        layout.setSpacing(6)
+        layout.setContentsMargins(INSPECTOR_SIDE_MARGIN, 4, INSPECTOR_SIDE_MARGIN, 8)
+        layout.setSpacing(8)
 
         # ほかのタブと同じ開閉できる節(名前の列の幅もそろう)
         self._size_section = build_section(tr("大きさ"), opened=True, first=True)
@@ -162,6 +161,7 @@ class ExportPreviewPanel(QWidget):
         self.size_preset_combo.addItem(tr(SIZE_PRESET_CUSTOM), None)
         for label, width_mm in JOURNAL_COLUMN_WIDTHS_MM:
             self.size_preset_combo.addItem(tr(label), width_mm)
+        cap_combo_width(self.size_preset_combo)
         self.size_preset_combo.setToolTip(tr("学術誌の段の幅に合わせる(単位はミリメートルになる)"))
         form.addRow(tr("段幅"), self.size_preset_combo)
 
@@ -252,8 +252,11 @@ class ExportPreviewPanel(QWidget):
         self.full_resolution_checkbox.setChecked(True)
         form.addRow(self.full_resolution_checkbox)
 
-        layout.addWidget(self._size_section['section'])
-        layout.addWidget(self._options_section['section'])
+        sections = QVBoxLayout()
+        sections.setSpacing(0)  # 節の間は、節の中の余白が空ける(ほかのタブと同じ)
+        sections.addWidget(self._size_section['section'])
+        sections.addWidget(self._options_section['section'])
+        layout.addLayout(sections)
 
         self.preview_label = QLabel("プレビューがここに表示されます")
         self.preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -270,7 +273,6 @@ class ExportPreviewPanel(QWidget):
         self.full_resolution_checkbox.toggled.connect(self._update_thinned_label)
 
         button_row = QHBoxLayout()
-        # インスペクタは縦のスクロールバーの幅をいつも取っておくので、この行が入るように少し詰める
         button_row.setSpacing(4)
         # SVG はベクター画像を受け付けるアプリ(Illustrator、Inkscape など)に貼れる
         self.copy_format_combo = QComboBox()
@@ -278,8 +280,10 @@ class ExportPreviewPanel(QWidget):
         self.copy_format_segments = SegmentedControl()
         for fmt in COPY_FORMATS:
             self.copy_format_segments.addItem(fmt, fmt, tr("クリップボードにコピーする形式"))
-        self.copy_format_segments.setFixedWidth(COPY_FORMAT_SEGMENTS_WIDTH)
-        button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo))
+        # 隣のボタンの文字が先。余った幅だけをもらう
+        self.copy_format_segments.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.copy_format_segments.setMinimumWidth(COPY_FORMAT_SEGMENTS_WIDTH)
+        button_row.addWidget(_with_hidden_owner(self.copy_format_segments, self.copy_format_combo), 1)
         self.copy_format_mirror = ComboMirror(self.copy_format_segments, self.copy_format_combo)
 
         self.copy_button = make_copy_button()
@@ -291,9 +295,7 @@ class ExportPreviewPanel(QWidget):
         self.save_button.clicked.connect(self._on_save_clicked)
         button_row.addWidget(self.save_button)
         layout.addLayout(button_row)
-        if add_send_button(main_window, layout):
-            # 足した1行のぶん、低い画面で保存のボタンが下に隠れないように
-            self.preview_label.setMinimumHeight(PREVIEW_MIN_HEIGHT_WITH_SEND)
+        add_send_button(main_window, layout)
 
         self.unit_mirror = ComboMirror(self.unit_segments, self.unit_combo)
         self.size_preset_combo.currentIndexChanged.connect(self._on_size_preset_changed)

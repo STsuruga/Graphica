@@ -18,10 +18,10 @@ LINE_STYLE_PENS = {
 }
 
 
-SEGMENT_HEIGHT = 28
-# 溝の内側の余白と、板どうしの間。板の角丸は QSS の border-radius(溝の丸み 14 から余白を引いた値)
+SEGMENT_HEIGHT = theme.CONTROL_HEIGHT
+# 溝の内側の余白と、板どうしの間。板の角丸は QSS の border-radius(溝の丸み 16 から枠と余白を引いた値)
 SEGMENT_TRACK_PADDING = 2
-SEGMENT_RADIUS = 11
+SEGMENT_RADIUS = 13
 SEGMENT_SHADOW_ALPHA = 36
 
 

@@ -20,6 +20,10 @@ DATASET_TREE_VISIBILITY_COLUMN_WIDTH = 26  # 目のアイコン(16px)+クリッ�
 DOCK_LAYOUT_VERSION = 6
 
 
+# 右のインスペクタの中身の左右の余白(右は、いつも幅を取っておく縦のスクロールバーの手前まで)
+INSPECTOR_SIDE_MARGIN = 16
+
+
 # データセットのプロパティ欄の節。行は self._prop_form(キー).addRow で足す(番号指定の挿入はしない)。
 DATASET_PROPERTY_SECTIONS = (
     ('data',      'データ列'),
@@ -182,7 +186,7 @@ class _ClickableMathPreviewLabel(FitWidthPixmapLabel):
         super().__init__(parent)
         self.setObjectName("mathtext_preview_label")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMinimumHeight(28)
+        self.setMinimumHeight(theme.CONTROL_HEIGHT)
         self.setToolTip(tr("クリックして編集"))
         # QLabel は既定でホバーを追跡せず、QSS の :hover が効かない
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)

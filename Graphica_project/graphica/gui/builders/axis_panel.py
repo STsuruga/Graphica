@@ -14,7 +14,7 @@ from graphica.gui.widgets import ComboMirror, SegmentedControl
 from graphica.gui.widgets.eye_toggle import EYE_TOGGLE_SIZE, EyeToggle
 
 
-GRID_STYLE_SPINBOX_MIN_WIDTH = 80
+GRID_STYLE_SPINBOX_MIN_WIDTH = 72
 LEGEND_MAX_COLUMNS = 10
 
 LEGEND_LOCATION_CHOICES = (
@@ -146,11 +146,12 @@ def build_tick_grid_and_colorbar_controls(app):
 
         # 線の種類の行の下に、太さと透明度(名前は欄の中の前置きにして、欄の幅を取る)
         numbers_layout = QHBoxLayout()
-        numbers_layout.setSpacing(6)
-        for spinbox in (width_spinbox, alpha_spinbox):
+        numbers_layout.setSpacing(4)
+        # 前置きの長い太さ(英語の「Width 10.0」)に広めに分ける
+        for spinbox, share in ((width_spinbox, 4), (alpha_spinbox, 3)):
             # 前置きの文字の分だけ最小の幅が広がり、行が折り返すので、最小の幅は決めておく
             spinbox.setMinimumWidth(GRID_STYLE_SPINBOX_MIN_WIDTH)
-            numbers_layout.addWidget(spinbox, 1)
+            numbers_layout.addWidget(spinbox, share)
         row_layout = QVBoxLayout()
         row_layout.setSpacing(4)
         row_layout.addWidget(segments_field)
@@ -186,19 +187,18 @@ def build_tick_grid_and_colorbar_controls(app):
         _grid_style_anchor = _grid_style_label
 
     # 目盛線の長さ(pt)。「目盛の太さ」の直後。補助目盛の最小値(-0.5)は「自動」(主目盛 × MINOR_TICK_LENGTH_RATIO)
-    app.tick_length_label = QLabel(tr("目盛の長さ"))
+    # 単位は名前の側に書く(欄の中に付けると、2つ並ぶ狭い欄で数字が切れる)
+    app.tick_length_label = QLabel(tr("目盛の長さ (pt)"))
     app.major_tick_length_spinbox = QDoubleSpinBox()
     app.major_tick_length_spinbox.setRange(0.0, 20.0)
     app.major_tick_length_spinbox.setSingleStep(0.5)
     app.major_tick_length_spinbox.setDecimals(1)
-    app.major_tick_length_spinbox.setSuffix(" pt")
     app.major_tick_length_spinbox.setValue(DEFAULT_MAJOR_TICK_LENGTH)
     app.major_tick_length_spinbox.setToolTip(tr("主目盛の線の長さ(pt)"))
     app.minor_tick_length_spinbox = QDoubleSpinBox()
     app.minor_tick_length_spinbox.setRange(MINOR_TICK_LENGTH_AUTO, 20.0)
     app.minor_tick_length_spinbox.setSingleStep(0.5)
     app.minor_tick_length_spinbox.setDecimals(1)
-    app.minor_tick_length_spinbox.setSuffix(" pt")
     app.minor_tick_length_spinbox.setSpecialValueText(tr("自動"))
     app.minor_tick_length_spinbox.setValue(MINOR_TICK_LENGTH_AUTO)
     app.minor_tick_length_spinbox.setToolTip(
@@ -206,9 +206,10 @@ def build_tick_grid_and_colorbar_controls(app):
     # QDoubleSpinBox を2つ並べると最小幅が約306pxになり、フォームの列幅を広げてドックに横スクロールが出る
     # (tests/test_main_window.py が検出)。すぐ上の目盛方向の欄と同じ幅に揃える
     for _tick_length_spin in (app.major_tick_length_spinbox, app.minor_tick_length_spinbox):
-        # 「20.0 pt」が切れない幅(右の上下ボタンの 20px と左右の余白の分を足す)
-        _tick_length_spin.setMinimumWidth(_tick_length_spin.fontMetrics().horizontalAdvance("20.0 pt") + 34)
+        # 「20.0」が切れない幅(上下のボタンと左右の余白の分を足す)
+        _tick_length_spin.setMinimumWidth(_tick_length_spin.fontMetrics().horizontalAdvance("20.0") + 34)
     tick_length_layout = QHBoxLayout()
+    tick_length_layout.setSpacing(4)
     tick_length_layout.addWidget(app.major_tick_length_spinbox)
     tick_length_layout.addWidget(app.minor_tick_length_spinbox)
     _insert_form_row_after(app.ui.formLayout_3, app.ui.tick_width_spinbox,

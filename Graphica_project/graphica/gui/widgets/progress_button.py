@@ -22,7 +22,7 @@ class Look(NamedTuple):
 class ProgressButton(QPushButton):
     """絵と文字を真ん中に並べる。幅は状態で変えず、狭くて入らない絵や文字は省く。"""
 
-    def __init__(self, idle, busy, done, *, done_ms=1600, margin=5, before_size=14, after_size=17, gap=5):
+    def __init__(self, idle, busy, done, *, done_ms=1600, margin=8, before_size=14, after_size=17, gap=5):
         super().__init__()
         self._looks = (idle, busy, done)
         self._margin, self._before_size, self._after_size, self._gap = margin, before_size, after_size, gap
@@ -115,7 +115,9 @@ class ProgressButton(QPushButton):
 
     def sizeHint(self):
         self.ensurePolished()
-        width = max(self._width_of(look) for look in self._looks)
+        idle, busy, done = self._looks
+        # 終わったときのチェックは、入るときだけ出す(狭い行で、ふだんの絵と文字を優先する)
+        width = max(self._width_of(idle), self._width_of(busy), self._width_of(done, with_icons=False))
         return QSize(width + 2 * self._margin, super().sizeHint().height())
 
     def minimumSizeHint(self):
@@ -124,12 +126,13 @@ class ProgressButton(QPushButton):
         return QSize(self._width_of(self._looks[0], with_icons=False) + 2 * self._margin, self.sizeHint().height())
 
     def _fitting_look(self):
-        look, room = self._look, self.width() - 6
+        look, room = self._look, self.width() - 2 * self._margin
         if self._width_of(look) <= room:
             return look
-        if look is self._looks[2]:
+        without_icons = look._replace(before=None, after=None)
+        if look is self._looks[2] and self._width_of(without_icons) > room:
             return look._replace(text="")  # チェックだけでも終わったことは分かる
-        return look._replace(before=None, after=None)
+        return without_icons
 
     def paintEvent(self, _event):
         tokens = theme.current_tokens()
